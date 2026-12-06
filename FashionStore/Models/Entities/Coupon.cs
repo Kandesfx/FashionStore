@@ -78,6 +78,9 @@ namespace FashionStore.Models.Entities
         [DataType(DataType.DateTime)]
         [Display(Name = "Ngày cập nhật")]
         public DateTime? UpdatedDate { get; set; }
+
+        [Timestamp]
+        public byte[] RowVersion { get; set; }
     }
 }
 

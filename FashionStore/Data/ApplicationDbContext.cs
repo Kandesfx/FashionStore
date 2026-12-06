@@ -19,37 +19,46 @@ namespace FashionStore.Data
         public DbSet<User> Users { get; set; }
         public DbSet<Role> Roles { get; set; }
         public DbSet<Category> Categories { get; set; }
+        public DbSet<Brand> Brands { get; set; }
+        public DbSet<Material> Materials { get; set; }
+        public DbSet<Size> Sizes { get; set; }
+        public DbSet<Color> Colors { get; set; }
         public DbSet<Product> Products { get; set; }
         public DbSet<ProductVariant> ProductVariants { get; set; }
+        public DbSet<ProductImage> ProductImages { get; set; }
         public DbSet<Order> Orders { get; set; }
         public DbSet<OrderDetail> OrderDetails { get; set; }
         public DbSet<Cart> Carts { get; set; }
         public DbSet<CartItem> CartItems { get; set; }
-        
+        public DbSet<Wishlist> Wishlists { get; set; }
+
         // Payment & Shipping
         public DbSet<Payment> Payments { get; set; }
         public DbSet<Refund> Refunds { get; set; }
         public DbSet<Shipment> Shipments { get; set; }
         public DbSet<Return> Returns { get; set; }
-        
-        // Inventory
+
+        // Inventory & Suppliers
+        public DbSet<Supplier> Suppliers { get; set; }
+        public DbSet<StockReceipt> StockReceipts { get; set; }
+        public DbSet<StockReceiptDetail> StockReceiptDetails { get; set; }
         public DbSet<InventoryTransaction> InventoryTransactions { get; set; }
-        
+
         // Promotions & Coupons
         public DbSet<Promotion> Promotions { get; set; }
+        public DbSet<PromotionTarget> PromotionTargets { get; set; }
         public DbSet<Coupon> Coupons { get; set; }
         public DbSet<CouponUsage> CouponUsages { get; set; }
-        
+
         // Permissions & Audit
         public DbSet<Permission> Permissions { get; set; }
         public DbSet<RolePermission> RolePermissions { get; set; }
         public DbSet<AuditLog> AuditLogs { get; set; }
-        
+
         // Customer Management
         public DbSet<Address> Addresses { get; set; }
-        
-        // Media & Collections
-        public DbSet<Media> Media { get; set; }
+
+        // Collections
         public DbSet<Collection> Collections { get; set; }
         public DbSet<ProductCollection> ProductCollections { get; set; }
         
@@ -109,6 +118,32 @@ namespace FashionStore.Data
 
             modelBuilder.Entity<OrderDetail>()
                 .Property(od => od.SubTotal)
+                .HasColumnType("decimal")
+                .HasPrecision(18, 2);
+
+            modelBuilder.Entity<OrderDetail>()
+                .Property(od => od.CostPrice)
+                .HasColumnType("decimal")
+                .HasPrecision(18, 2);
+
+            // Inventory & StockReceipt decimal properties
+            modelBuilder.Entity<InventoryTransaction>()
+                .Property(it => it.UnitCost)
+                .HasColumnType("decimal")
+                .HasPrecision(18, 2);
+
+            modelBuilder.Entity<StockReceipt>()
+                .Property(sr => sr.TotalAmount)
+                .HasColumnType("decimal")
+                .HasPrecision(18, 2);
+
+            modelBuilder.Entity<StockReceiptDetail>()
+                .Property(srd => srd.UnitCost)
+                .HasColumnType("decimal")
+                .HasPrecision(18, 2);
+
+            modelBuilder.Entity<StockReceiptDetail>()
+                .Property(srd => srd.SubTotal)
                 .HasColumnType("decimal")
                 .HasPrecision(18, 2);
 
@@ -211,11 +246,23 @@ namespace FashionStore.Data
                 .HasForeignKey(u => u.RoleId)
                 .WillCascadeOnDelete(false);
 
-            // Product - Category relationship
+            // Product - Category, Brand, Material relationships
             modelBuilder.Entity<Product>()
                 .HasRequired(p => p.Category)
                 .WithMany(c => c.Products)
                 .HasForeignKey(p => p.CategoryId)
+                .WillCascadeOnDelete(false);
+
+            modelBuilder.Entity<Product>()
+                .HasOptional(p => p.Brand)
+                .WithMany(b => b.Products)
+                .HasForeignKey(p => p.BrandId)
+                .WillCascadeOnDelete(false);
+
+            modelBuilder.Entity<Product>()
+                .HasOptional(p => p.Material)
+                .WithMany(m => m.Products)
+                .HasForeignKey(p => p.MaterialId)
                 .WillCascadeOnDelete(false);
 
             // Order - User relationship
@@ -239,12 +286,31 @@ namespace FashionStore.Data
                 .HasForeignKey(od => od.ProductId)
                 .WillCascadeOnDelete(false);
 
-            // ProductVariant - Product relationship
+            // OrderDetail - ProductVariant relationship (optional)
+            modelBuilder.Entity<OrderDetail>()
+                .HasOptional(od => od.ProductVariant)
+                .WithMany()
+                .HasForeignKey(od => od.ProductVariantId)
+                .WillCascadeOnDelete(false);
+
+            // ProductVariant - Product, Size, Color relationships
             modelBuilder.Entity<ProductVariant>()
                 .HasRequired(pv => pv.Product)
                 .WithMany(p => p.ProductVariants)
                 .HasForeignKey(pv => pv.ProductId)
                 .WillCascadeOnDelete(true);
+
+            modelBuilder.Entity<ProductVariant>()
+                .HasOptional(pv => pv.SizeRef)
+                .WithMany(s => s.ProductVariants)
+                .HasForeignKey(pv => pv.SizeId)
+                .WillCascadeOnDelete(false);
+
+            modelBuilder.Entity<ProductVariant>()
+                .HasOptional(pv => pv.ColorRef)
+                .WithMany(c => c.ProductVariants)
+                .HasForeignKey(pv => pv.ColorId)
+                .WillCascadeOnDelete(false);
 
             // Payment - Order relationship
             modelBuilder.Entity<Payment>()
@@ -316,6 +382,65 @@ namespace FashionStore.Data
                 .HasForeignKey(it => it.OrderId)
                 .WillCascadeOnDelete(false);
 
+            // InventoryTransaction - StockReceipt relationship
+            modelBuilder.Entity<InventoryTransaction>()
+                .HasOptional(it => it.StockReceipt)
+                .WithMany()
+                .HasForeignKey(it => it.StockReceiptId)
+                .WillCascadeOnDelete(false);
+
+            // StockReceipt - Supplier & User relationships
+            modelBuilder.Entity<StockReceipt>()
+                .HasRequired(sr => sr.Supplier)
+                .WithMany(s => s.StockReceipts)
+                .HasForeignKey(sr => sr.SupplierId)
+                .WillCascadeOnDelete(false);
+
+            modelBuilder.Entity<StockReceipt>()
+                .HasOptional(sr => sr.ReceivedBy)
+                .WithMany()
+                .HasForeignKey(sr => sr.ReceivedByUserId)
+                .WillCascadeOnDelete(false);
+
+            // StockReceiptDetail - StockReceipt, Product, ProductVariant relationships
+            modelBuilder.Entity<StockReceiptDetail>()
+                .HasRequired(srd => srd.StockReceipt)
+                .WithMany(sr => sr.Details)
+                .HasForeignKey(srd => srd.StockReceiptId)
+                .WillCascadeOnDelete(true);
+
+            modelBuilder.Entity<StockReceiptDetail>()
+                .HasRequired(srd => srd.Product)
+                .WithMany()
+                .HasForeignKey(srd => srd.ProductId)
+                .WillCascadeOnDelete(false);
+
+            modelBuilder.Entity<StockReceiptDetail>()
+                .HasOptional(srd => srd.ProductVariant)
+                .WithMany()
+                .HasForeignKey(srd => srd.ProductVariantId)
+                .WillCascadeOnDelete(false);
+
+            // PromotionTarget - Promotion relationship
+            modelBuilder.Entity<PromotionTarget>()
+                .HasRequired(pt => pt.Promotion)
+                .WithMany(p => p.Targets)
+                .HasForeignKey(pt => pt.PromotionId)
+                .WillCascadeOnDelete(true);
+
+            // Wishlist - User & Product relationships
+            modelBuilder.Entity<Wishlist>()
+                .HasRequired(w => w.User)
+                .WithMany(u => u.Wishlists)
+                .HasForeignKey(w => w.UserId)
+                .WillCascadeOnDelete(true);
+
+            modelBuilder.Entity<Wishlist>()
+                .HasRequired(w => w.Product)
+                .WithMany(p => p.Wishlists)
+                .HasForeignKey(w => w.ProductId)
+                .WillCascadeOnDelete(true);
+
             // InventoryTransaction - User (CreatedBy) relationship
             modelBuilder.Entity<InventoryTransaction>()
                 .HasOptional(it => it.CreatedBy)
@@ -372,19 +497,23 @@ namespace FashionStore.Data
                 .HasForeignKey(a => a.UserId)
                 .WillCascadeOnDelete(true);
 
-            // Media - Product relationship
-            modelBuilder.Entity<Media>()
-                .HasOptional(m => m.Product)
-                .WithMany(p => p.Media)
-                .HasForeignKey(m => m.ProductId)
+            // ProductImage - Product, Color, ProductVariant relationships
+            modelBuilder.Entity<ProductImage>()
+                .HasRequired(pi => pi.Product)
+                .WithMany(p => p.ProductImages)
+                .HasForeignKey(pi => pi.ProductId)
                 .WillCascadeOnDelete(true);
 
-            // Media - ProductVariant relationship
-            // Không dùng cascade delete để tránh multiple cascade paths (Product -> Media và Product -> ProductVariant -> Media)
-            modelBuilder.Entity<Media>()
-                .HasOptional(m => m.ProductVariant)
+            modelBuilder.Entity<ProductImage>()
+                .HasOptional(pi => pi.Color)
+                .WithMany(c => c.ProductImages)
+                .HasForeignKey(pi => pi.ColorId)
+                .WillCascadeOnDelete(false);
+
+            modelBuilder.Entity<ProductImage>()
+                .HasOptional(pi => pi.ProductVariant)
                 .WithMany()
-                .HasForeignKey(m => m.ProductVariantId)
+                .HasForeignKey(pi => pi.ProductVariantId)
                 .WillCascadeOnDelete(false);
 
             // ProductCollection - Product relationship
@@ -572,10 +701,70 @@ namespace FashionStore.Data
                 .HasIndex(a => a.UserId)
                 .HasName("IX_Addresses_UserId");
 
-            // Media indexes
-            modelBuilder.Entity<Media>()
-                .HasIndex(m => m.ProductId)
-                .HasName("IX_Media_ProductId");
+            // ProductImage indexes
+            modelBuilder.Entity<ProductImage>()
+                .HasIndex(pi => pi.ProductId)
+                .HasName("IX_ProductImages_ProductId");
+
+            // Fashion catalog & inventory indexes / unique constraints
+            modelBuilder.Entity<Brand>()
+                .HasIndex(b => b.BrandName)
+                .IsUnique()
+                .HasName("IX_Brands_BrandName");
+
+            modelBuilder.Entity<Material>()
+                .HasIndex(m => m.MaterialName)
+                .IsUnique()
+                .HasName("IX_Materials_MaterialName");
+
+            modelBuilder.Entity<Color>()
+                .HasIndex(c => c.ColorName)
+                .IsUnique()
+                .HasName("IX_Colors_ColorName");
+
+            modelBuilder.Entity<Size>()
+                .HasIndex(s => new { s.SizeCode, s.SizeGroup })
+                .IsUnique()
+                .HasName("IX_Sizes_SizeCode_SizeGroup");
+
+            modelBuilder.Entity<Supplier>()
+                .HasIndex(s => s.SupplierCode)
+                .IsUnique()
+                .HasName("IX_Suppliers_SupplierCode");
+
+            modelBuilder.Entity<StockReceipt>()
+                .HasIndex(sr => sr.ReceiptCode)
+                .IsUnique()
+                .HasName("IX_StockReceipts_ReceiptCode");
+
+            modelBuilder.Entity<StockReceipt>()
+                .HasIndex(sr => sr.SupplierId)
+                .HasName("IX_StockReceipts_SupplierId");
+
+            modelBuilder.Entity<Wishlist>()
+                .HasIndex(w => new { w.UserId, w.ProductId })
+                .IsUnique()
+                .HasName("IX_Wishlists_UserId_ProductId");
+
+            modelBuilder.Entity<Product>()
+                .HasIndex(p => p.BrandId)
+                .HasName("IX_Products_BrandId");
+
+            modelBuilder.Entity<Product>()
+                .HasIndex(p => p.MaterialId)
+                .HasName("IX_Products_MaterialId");
+
+            modelBuilder.Entity<Product>()
+                .HasIndex(p => p.TargetGender)
+                .HasName("IX_Products_TargetGender");
+
+            modelBuilder.Entity<ProductVariant>()
+                .HasIndex(pv => new { pv.ProductId, pv.SizeId, pv.ColorId })
+                .HasName("IX_ProductVariants_ProductId_SizeId_ColorId");
+
+            modelBuilder.Entity<PromotionTarget>()
+                .HasIndex(pt => new { pt.PromotionId, pt.TargetType, pt.TargetId })
+                .HasName("IX_PromotionTargets_PromotionId_Target");
 
             // ProductCollection unique constraint
             modelBuilder.Entity<ProductCollection>()

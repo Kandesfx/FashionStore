@@ -1,11 +1,12 @@
 using System;
+using System.IO;
 using System.Net;
-using System.Web;
+using System.Text;
 using System.Web.Mvc;
 using FashionStore.Filters;
-using FashionStore.Models.Momo;
-using FashionStore.Models.ViewModels;
+using FashionStore.Models.SePay;
 using FashionStore.Services.Interfaces;
+using Newtonsoft.Json;
 
 namespace FashionStore.Controllers
 {
@@ -13,193 +14,80 @@ namespace FashionStore.Controllers
     public class PaymentController : Controller
     {
         private readonly IOrderService _orderService;
-        private readonly IMomoPaymentService _momoPaymentService;
-        private readonly ICartService _cartService;
+        private readonly ISePayService _sePayService;
 
-        public PaymentController(IOrderService orderService, IMomoPaymentService momoPaymentService, ICartService cartService)
+        public PaymentController(IOrderService orderService, ISePayService sePayService)
         {
             _orderService = orderService;
-            _momoPaymentService = momoPaymentService;
-            _cartService = cartService;
+            _sePayService = sePayService;
         }
 
-        // Trang hiển thị QR/PayUrl MoMo
-        public ActionResult MomoQr()
+        // GET: Payment/SePayQr?orderId=5
+        [HttpGet]
+        public ActionResult SePayQr(int orderId)
         {
-            var model = TempData["MomoPayment"] as MomoPaymentViewModel;
-            if (model == null || string.IsNullOrEmpty(model.PayUrl))
+            var userId = Session["UserId"] != null ? (int)Session["UserId"] : 0;
+            var isAdmin = string.Equals(Session["Role"]?.ToString(), "Admin", StringComparison.OrdinalIgnoreCase);
+
+            var order = _orderService.GetById(orderId);
+            if (order == null || (order.UserId != userId && !isAdmin))
             {
-                TempData["Error"] = "Không tìm thấy thông tin thanh toán MoMo. Vui lòng thử lại.";
-                return RedirectToAction("Checkout", "Order");
+                return HttpNotFound();
             }
 
+            if (string.Equals(order.Status, "Paid", StringComparison.OrdinalIgnoreCase))
+            {
+                return RedirectToAction("Confirmation", "Order", new { orderId = order.Id });
+            }
+
+            if (!string.Equals(order.Status, "Pending", StringComparison.OrdinalIgnoreCase))
+            {
+                TempData["ErrorMessage"] = $"Đơn hàng #{order.Id} hiện ở trạng thái {order.Status}, không thể thanh toán.";
+                return RedirectToAction("Details", "Order", new { id = order.Id });
+            }
+
+            var model = _sePayService.CreatePaymentViewModel(order.Id, order.TotalAmount);
             return View(model);
         }
 
+        // POST: Payment/SePayWebhook
         [AllowAnonymous]
         [HttpPost]
-        public ActionResult MomoIpn(MomoIpnRequest request)
+        public ActionResult SePayWebhook()
         {
-            // Log để debug
-            System.Diagnostics.Debug.WriteLine("=== MOMO IPN CALLED ===");
-            System.Diagnostics.Debug.WriteLine($"OrderId: {request?.OrderId}, ResultCode: {request?.ResultCode}");
-            
-            if (!_momoPaymentService.ValidateIpn(request))
+            var authHeader = Request.Headers["Authorization"];
+            if (!_sePayService.ValidateWebhookApiKey(authHeader))
             {
-                System.Diagnostics.Debug.WriteLine("IPN validation failed - Invalid signature");
-                return Json(new
-                {
-                    partnerCode = request?.PartnerCode,
-                    requestId = request?.RequestId,
-                    orderId = request?.OrderId,
-                    errorCode = 5,
-                    message = "Invalid signature"
-                });
-            }
-            
-            System.Diagnostics.Debug.WriteLine("IPN validation passed");
-
-            // Tìm đơn hàng
-            if (!int.TryParse(request.OrderId, out var orderId))
-            {
-                return Json(new
-                {
-                    partnerCode = request.PartnerCode,
-                    requestId = request.RequestId,
-                    orderId = request.OrderId,
-                    errorCode = 6,
-                    message = "Invalid orderId"
-                });
+                Response.StatusCode = (int)HttpStatusCode.Unauthorized;
+                return Json(new { success = false, message = "Unauthorized" });
             }
 
-            var order = _orderService.GetById(orderId);
-            if (order == null)
+            string rawBody;
+            Request.InputStream.Position = 0;
+            using (var reader = new StreamReader(Request.InputStream, Encoding.UTF8))
             {
-                return Json(new
-                {
-                    partnerCode = request.PartnerCode,
-                    requestId = request.RequestId,
-                    orderId = request.OrderId,
-                    errorCode = 7,
-                    message = "Order not found"
-                });
+                rawBody = reader.ReadToEnd();
             }
 
-            // Đối chiếu số tiền (MoMo trả về Amount là long VND, Order.TotalAmount là decimal)
-            var orderAmountInVnd = (long)order.TotalAmount;
-            if (orderAmountInVnd != request.Amount)
+            if (string.IsNullOrWhiteSpace(rawBody))
             {
-                _orderService.UpdateOrderStatus(orderId, "Failed");
-                return Json(new
-                {
-                    partnerCode = request.PartnerCode,
-                    requestId = request.RequestId,
-                    orderId = request.OrderId,
-                    errorCode = 8,
-                    message = "Amount mismatch"
-                });
+                Response.StatusCode = (int)HttpStatusCode.BadRequest;
+                return Json(new { success = false, message = "Empty payload" });
             }
 
-            if (request.ResultCode == 0)
+            SePayWebhookPayload payload;
+            try
             {
-                System.Diagnostics.Debug.WriteLine($"Updating order {orderId} to Paid status");
-                _orderService.UpdateOrderStatus(orderId, "Paid");
-                // Clear cart when payment is successful
-                if (order.UserId > 0)
-                {
-                    _cartService.ClearCart(order.UserId);
-                }
-                System.Diagnostics.Debug.WriteLine($"Order {orderId} updated to Paid successfully");
+                payload = JsonConvert.DeserializeObject<SePayWebhookPayload>(rawBody);
             }
-            else
+            catch (JsonException)
             {
-                System.Diagnostics.Debug.WriteLine($"Updating order {orderId} to Failed status (ResultCode: {request.ResultCode})");
-                _orderService.UpdateOrderStatus(orderId, "Failed");
+                Response.StatusCode = (int)HttpStatusCode.BadRequest;
+                return Json(new { success = false, message = "Invalid JSON payload" });
             }
 
-            return Json(new
-            {
-                partnerCode = request.PartnerCode,
-                requestId = request.RequestId,
-                orderId = request.OrderId,
-                errorCode = 0,
-                message = "Successful"
-            });
-        }
-
-        [AllowAnonymous]
-        public ActionResult MomoReturn()
-        {
-            // Log để debug
-            System.Diagnostics.Debug.WriteLine("=== MOMO RETURN CALLED ===");
-            System.Diagnostics.Debug.WriteLine($"QueryString: {Request.QueryString}");
-            
-            // Xử lý kết quả từ redirect URL và cập nhật trạng thái đơn hàng
-            var resultCode = Request.QueryString["resultCode"];
-            var message = Request.QueryString["message"];
-            var orderIdStr = Request.QueryString["orderId"];
-            
-            System.Diagnostics.Debug.WriteLine($"ResultCode: {resultCode}, OrderId: {orderIdStr}, Message: {message}");
-
-            ViewBag.ResultCode = resultCode;
-            ViewBag.Message = message;
-            ViewBag.OrderId = orderIdStr;
-
-            // Lấy thông tin đơn hàng nếu có orderId
-            if (!string.IsNullOrEmpty(orderIdStr) && int.TryParse(orderIdStr, out var orderId))
-            {
-                var order = _orderService.GetById(orderId);
-                if (order != null)
-                {
-                    // Cập nhật trạng thái đơn hàng dựa trên resultCode từ redirect URL
-                    // (IPN có thể không được gọi nếu dùng localhost)
-                    if (string.Equals(resultCode, "0"))
-                    {
-                        // Thanh toán thành công
-                        System.Diagnostics.Debug.WriteLine($"MomoReturn: Updating order {orderId} to Paid status");
-                        if (order.Status != "Paid")
-                        {
-                            _orderService.UpdateOrderStatus(orderId, "Paid");
-                            // Clear cart when payment is successful
-                            if (order.UserId > 0)
-                            {
-                                _cartService.ClearCart(order.UserId);
-                            }
-                            System.Diagnostics.Debug.WriteLine($"MomoReturn: Order {orderId} updated to Paid successfully");
-                        }
-                        else
-                        {
-                            System.Diagnostics.Debug.WriteLine($"MomoReturn: Order {orderId} already Paid");
-                        }
-                        ViewBag.Message = "Thanh toán đã được xử lý thành công. Đơn hàng của bạn đang được chuẩn bị.";
-                    }
-                    else if (!string.IsNullOrEmpty(resultCode) && !string.Equals(resultCode, "0"))
-                    {
-                        // Thanh toán thất bại
-                        if (order.Status == "Pending")
-                        {
-                            _orderService.UpdateOrderStatus(orderId, "Failed");
-                        }
-                        ViewBag.Message = "Thanh toán không thành công. Vui lòng thử lại hoặc chọn phương thức thanh toán khác.";
-                    }
-                    else if (string.IsNullOrEmpty(message))
-                    {
-                        if (string.Equals(resultCode, "0"))
-                        {
-                            ViewBag.Message = "Thanh toán đã được xử lý thành công. Đơn hàng của bạn đang được chuẩn bị.";
-                        }
-                        else
-                        {
-                            ViewBag.Message = "Thanh toán không thành công. Vui lòng thử lại hoặc chọn phương thức thanh toán khác.";
-                        }
-                    }
-
-                    ViewBag.Order = order;
-                }
-            }
-
-            return View();
+            var result = _sePayService.ProcessWebhook(payload);
+            return Json(new { success = result.Success, message = result.Message });
         }
     }
 }
-

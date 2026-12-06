@@ -45,6 +45,15 @@ namespace FashionStore.Models.Entities
 
         public virtual Order Order { get; set; }
 
+        [ForeignKey("StockReceipt")]
+        public int? StockReceiptId { get; set; }
+
+        public virtual StockReceipt StockReceipt { get; set; }
+
+        [Range(0, double.MaxValue)]
+        [Display(Name = "Đơn giá vốn")]
+        public decimal? UnitCost { get; set; }
+
         [ForeignKey("CreatedBy")]
         public int? CreatedByUserId { get; set; }
 

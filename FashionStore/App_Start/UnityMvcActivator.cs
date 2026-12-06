@@ -23,8 +23,8 @@ namespace FashionStore
 
             DependencyResolver.SetResolver(new UnityDependencyResolver(UnityConfig.Container));
 
-            // TODO: Uncomment if you want to use PerRequestLifetimeManager
-            // Microsoft.Web.Infrastructure.DynamicModuleHelper.DynamicModuleUtility.RegisterModule(typeof(UnityPerRequestHttpModule));
+            // Register PerRequestLifetimeManager module so DbContext/UnitOfWork are scoped and disposed per request
+            Microsoft.Web.Infrastructure.DynamicModuleHelper.DynamicModuleUtility.RegisterModule(typeof(UnityPerRequestHttpModule));
         }
 
         /// <summary>

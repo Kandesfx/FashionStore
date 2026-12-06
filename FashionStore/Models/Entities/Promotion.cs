@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
@@ -70,6 +71,9 @@ namespace FashionStore.Models.Entities
         [DataType(DataType.DateTime)]
         [Display(Name = "Ngày cập nhật")]
         public DateTime? UpdatedDate { get; set; }
+
+        // Navigation properties
+        public virtual ICollection<PromotionTarget> Targets { get; set; }
     }
 }
 

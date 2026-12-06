@@ -68,7 +68,7 @@ namespace FashionStore.Services.Implementations
             if (model.OrderId.HasValue)
             {
                 var order = _unitOfWork.Orders.GetById(model.OrderId.Value);
-                if (order != null && order.UserId == userId && order.Status == "Completed")
+                if (order != null && order.UserId == userId && order.Status == "Delivered")
                 {
                     var orderDetail = _unitOfWork.OrderDetails.Find(od => 
                         od.OrderId == order.Id && od.ProductId == model.ProductId).FirstOrDefault();
@@ -404,7 +404,7 @@ namespace FashionStore.Services.Implementations
                 return false;
 
             var order = _unitOfWork.Orders.GetById(orderId.Value);
-            if (order == null || order.UserId != userId || order.Status != "Completed")
+            if (order == null || order.UserId != userId || order.Status != "Delivered")
                 return false;
 
             var orderDetail = _unitOfWork.OrderDetails.Find(od => 

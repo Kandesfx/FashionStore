@@ -457,15 +457,15 @@
             </p>
             <div class="profile-stats">
                 <div class="stat-item">
-                    <span class="stat-value">0</span>
+                    <span class="stat-value">@(ViewBag.OrderCount ?? 0)</span>
                     <span class="stat-label">Đơn hàng</span>
                 </div>
                 <div class="stat-item">
-                    <span class="stat-value">0đ</span>
+                    <span class="stat-value">@(((decimal)(ViewBag.TotalSpent ?? 0m)).ToString("N0"))đ</span>
                     <span class="stat-label">Tổng chi tiêu</span>
                 </div>
                 <div class="stat-item">
-                    <span class="stat-value">0</span>
+                    <span class="stat-value">@(ViewBag.WishlistCount ?? 0)</span>
                     <span class="stat-label">Yêu thích</span>
                 </div>
             </div>
@@ -495,7 +495,7 @@
                             </a>
                         </li>
                         <li class="menu-item">
-                            <a href="#" class="menu-link">
+                            <a href="@Url.Action("Index", "Wishlist")" class="menu-link">
                                 <span class="menu-icon"><i class="fas fa-heart"></i></span>
                                 Sản phẩm yêu thích
                             </a>

@@ -19,6 +19,20 @@ namespace FashionStore.Services.Interfaces
         IEnumerable<Product> SearchProductsLive(string searchTerm, int limit = 5);
         IEnumerable<Product> GetProductsWithPaging(int page, int pageSize, out int totalCount);
         IEnumerable<Product> FilterProducts(int? categoryId, decimal? minPrice, decimal? maxPrice, bool? featured);
+        IEnumerable<Product> FilterCatalog(
+            int? categoryId,
+            int? brandId,
+            int? materialId,
+            string targetGender,
+            int? sizeId,
+            int? colorId,
+            decimal? minPrice,
+            decimal? maxPrice,
+            string keyword,
+            string sortBy,
+            int page,
+            int pageSize,
+            out int totalCount);
         
         bool CheckStock(int productId, int quantity);
         void UpdateStock(int productId, int quantity);

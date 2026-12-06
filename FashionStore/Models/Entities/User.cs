@@ -93,6 +93,7 @@ namespace FashionStore.Models.Entities
         public virtual ICollection<ReviewComment> ReviewComments { get; set; }
         public virtual ICollection<ReviewHelpful> ReviewHelpfuls { get; set; }
         public virtual ICollection<ReviewReport> ReviewReports { get; set; }
+        public virtual ICollection<Wishlist> Wishlists { get; set; }
     }
 }
 

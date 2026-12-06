@@ -1,0 +1,73 @@
+@model IEnumerable<FashionStore.Models.Entities.Brand>
+@{
+    ViewBag.Title = "Quản lý thương hiệu";
+    Layout = "~/Views/Shared/_AdminLayout.cshtml";
+    var counts = ViewBag.ProductCounts as System.Collections.Generic.Dictionary<int, int> ?? new System.Collections.Generic.Dictionary<int, int>();
+}
+
+<div class="admin-card">
+    <div class="card-header">
+        <h5 class="card-title"><i class="fas fa-copyright me-2"></i>Danh sách thương hiệu</h5>
+        <a href="@Url.Action("Create", "AdminBrand")" class="btn btn-primary btn-sm">
+            <i class="fas fa-plus me-1"></i>Thêm thương hiệu
+        </a>
+    </div>
+
+    <div class="table-responsive p-3">
+        <table class="table table-hover align-middle">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Thương hiệu</th>
+                    <th>Xuất xứ</th>
+                    <th>Slug</th>
+                    <th>Thứ tự</th>
+                    <th>Số SP</th>
+                    <th>Trạng thái</th>
+                    <th class="text-end">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model != null && Model.Any())
+                {
+                    foreach (var item in Model)
+                    {
+                        var prodCount = counts.ContainsKey(item.Id) ? counts[item.Id] : 0;
+                        <tr>
+                            <td>#@item.Id</td>
+                            <td><strong>@item.BrandName</strong></td>
+                            <td>@(item.OriginCountry ?? "-")</td>
+                            <td><code>@(item.Slug ?? "-")</code></td>
+                            <td>@item.DisplayOrder</td>
+                            <td><span class="badge bg-info text-dark">@prodCount</span></td>
+                            <td>
+                                @if (item.IsActive)
+                                {
+                                    <span class="badge bg-success">Hiển thị</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-secondary">Đang ẩn</span>
+                                }
+                            </td>
+                            <td class="text-end">
+                                <a href="@Url.Action("Edit", "AdminBrand", new { id = item.Id })" class="btn btn-sm btn-outline-primary">
+                                    <i class="fas fa-edit"></i>
+                                </a>
+                                @using (Html.BeginForm("Delete", "AdminBrand", new { id = item.Id }, FormMethod.Post, new { @class = "d-inline", onsubmit = "return confirm('Bạn có chắc muốn ẩn thương hiệu này?');" }))
+                                {
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="btn btn-sm btn-outline-danger"><i class="fas fa-trash"></i></button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                }
+                else
+                {
+                    <tr><td colspan="8" class="text-center text-muted py-4">Chưa có thương hiệu nào.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

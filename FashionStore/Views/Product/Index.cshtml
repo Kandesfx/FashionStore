@@ -612,6 +612,7 @@
         <div class="row">
             <!-- Sidebar -->
             <div class="col-lg-3">
+                <div id="catalogAntiForgery" style="display:none;">@Html.AntiForgeryToken()</div>
                 <button class="filter-toggle" onclick="toggleSidebar()">
                     <i class="fas fa-filter me-2"></i>
                     Bộ Lọc & Sắp Xếp
@@ -643,7 +644,18 @@
                                 foreach (var category in ViewBag.Categories)
                                 {
                                     <li class="category-item">
-                                        <a href="@Url.Action("Index", "Product", new { categoryId = category.Id })"
+                                        <a href="@Url.Action("Index", "Product", new {
+                                               categoryId = category.Id,
+                                               brandId = ViewBag.CurrentBrandId,
+                                               materialId = ViewBag.CurrentMaterialId,
+                                               gender = ViewBag.CurrentGender,
+                                               sizeId = ViewBag.CurrentSizeId,
+                                               colorId = ViewBag.CurrentColorId,
+                                               minPrice = ViewBag.MinPrice,
+                                               maxPrice = ViewBag.MaxPrice,
+                                               q = ViewBag.SearchTerm,
+                                               sortBy = ViewBag.SortBy
+                                           })"
                                            class="category-link @(ViewBag.CurrentCategoryId != null && (int)ViewBag.CurrentCategoryId == category.Id ? "active" : "")">
                                             <span>
                                                 <span class="category-icon"></span>
@@ -656,6 +668,120 @@
                         </ul>
                     </div>
 
+                    <!-- Multi-attribute Filter Form -->
+                    <div class="filter-card">
+                        <h3 class="filter-title">
+                            <i class="fas fa-sliders-h me-2" style="color: #c9a063;"></i>
+                            Bộ Lọc Chi Tiết
+                        </h3>
+                        <form method="get" action="@Url.Action("Index", "Product")">
+                            @if (ViewBag.CurrentCategoryId != null)
+                            {
+                                <input type="hidden" name="categoryId" value="@ViewBag.CurrentCategoryId" />
+                            }
+                            @if (!string.IsNullOrEmpty(ViewBag.SortBy as string))
+                            {
+                                <input type="hidden" name="sortBy" value="@ViewBag.SortBy" />
+                            }
+
+                            <div class="mb-3">
+                                <label class="form-label small fw-semibold">Từ khóa</label>
+                                <input type="text" name="q" class="form-control form-control-sm" value="@ViewBag.SearchTerm" placeholder="Tìm tên / SKU..." />
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label small fw-semibold">Giới tính</label>
+                                <select name="gender" class="form-select form-select-sm">
+                                    <option value="">Tất cả</option>
+                                    @if (ViewBag.GenderOptions != null)
+                                    {
+                                        foreach (string g in ViewBag.GenderOptions)
+                                        {
+                                            <option value="@g" @(string.Equals(ViewBag.CurrentGender as string, g, StringComparison.OrdinalIgnoreCase) ? "selected" : "")>@g</option>
+                                        }
+                                    }
+                                </select>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label small fw-semibold">Thương hiệu</label>
+                                <select name="brandId" class="form-select form-select-sm">
+                                    <option value="">Tất cả thương hiệu</option>
+                                    @if (ViewBag.Brands != null)
+                                    {
+                                        foreach (var b in ViewBag.Brands)
+                                        {
+                                            <option value="@b.Id" @(ViewBag.CurrentBrandId != null && (int)ViewBag.CurrentBrandId == b.Id ? "selected" : "")>@b.BrandName</option>
+                                        }
+                                    }
+                                </select>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label small fw-semibold">Chất liệu</label>
+                                <select name="materialId" class="form-select form-select-sm">
+                                    <option value="">Tất cả chất liệu</option>
+                                    @if (ViewBag.Materials != null)
+                                    {
+                                        foreach (var m in ViewBag.Materials)
+                                        {
+                                            <option value="@m.Id" @(ViewBag.CurrentMaterialId != null && (int)ViewBag.CurrentMaterialId == m.Id ? "selected" : "")>@m.MaterialName</option>
+                                        }
+                                    }
+                                </select>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label small fw-semibold">Kích cỡ (Size)</label>
+                                <select name="sizeId" class="form-select form-select-sm">
+                                    <option value="">Tất cả size</option>
+                                    @if (ViewBag.Sizes != null)
+                                    {
+                                        foreach (var s in ViewBag.Sizes)
+                                        {
+                                            <option value="@s.Id" @(ViewBag.CurrentSizeId != null && (int)ViewBag.CurrentSizeId == s.Id ? "selected" : "")>@s.SizeCode (@s.SizeGroup)</option>
+                                        }
+                                    }
+                                </select>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label small fw-semibold d-block">Màu sắc</label>
+                                <select name="colorId" class="form-select form-select-sm">
+                                    <option value="">Tất cả màu sắc</option>
+                                    @if (ViewBag.Colors != null)
+                                    {
+                                        foreach (var c in ViewBag.Colors)
+                                        {
+                                            <option value="@c.Id" @(ViewBag.CurrentColorId != null && (int)ViewBag.CurrentColorId == c.Id ? "selected" : "")>@c.ColorName</option>
+                                        }
+                                    }
+                                </select>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label small fw-semibold">Khoảng giá (đ)</label>
+                                <div class="row g-2">
+                                    <div class="col-6">
+                                        <input type="number" name="minPrice" class="form-control form-control-sm" min="0" step="50000" value="@ViewBag.MinPrice" placeholder="Từ" />
+                                    </div>
+                                    <div class="col-6">
+                                        <input type="number" name="maxPrice" class="form-control form-control-sm" min="0" step="50000" value="@ViewBag.MaxPrice" placeholder="Đến" />
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="d-grid gap-2">
+                                <button type="submit" class="btn btn-dark btn-sm">
+                                    <i class="fas fa-search me-1"></i> Áp dụng bộ lọc
+                                </button>
+                                <a href="@Url.Action("Index", "Product")" class="btn btn-outline-secondary btn-sm">
+                                    Xóa bộ lọc
+                                </a>
+                            </div>
+                        </form>
+                    </div>
+
                     <!-- Sort Filter -->
                     <div class="filter-card">
                         <h3 class="filter-title">
@@ -663,22 +789,22 @@
                             Sắp Xếp
                         </h3>
                         <div class="sort-list">
-                            <a href="@Url.Action("Index", "Product", new { categoryId = ViewBag.CurrentCategoryId, sortBy = "newest" })"
+                            <a href="@Url.Action("Index", "Product", new { categoryId = ViewBag.CurrentCategoryId, brandId = ViewBag.CurrentBrandId, materialId = ViewBag.CurrentMaterialId, gender = ViewBag.CurrentGender, sizeId = ViewBag.CurrentSizeId, colorId = ViewBag.CurrentColorId, minPrice = ViewBag.MinPrice, maxPrice = ViewBag.MaxPrice, q = ViewBag.SearchTerm, sortBy = "newest" })"
                                class="sort-link @(ViewBag.SortBy == null || ViewBag.SortBy == "newest" ? "active" : "")">
                                 <i class="fas fa-clock"></i>
                                 Mới nhất
                             </a>
-                            <a href="@Url.Action("Index", "Product", new { categoryId = ViewBag.CurrentCategoryId, sortBy = "price-asc" })"
+                            <a href="@Url.Action("Index", "Product", new { categoryId = ViewBag.CurrentCategoryId, brandId = ViewBag.CurrentBrandId, materialId = ViewBag.CurrentMaterialId, gender = ViewBag.CurrentGender, sizeId = ViewBag.CurrentSizeId, colorId = ViewBag.CurrentColorId, minPrice = ViewBag.MinPrice, maxPrice = ViewBag.MaxPrice, q = ViewBag.SearchTerm, sortBy = "price-asc" })"
                                class="sort-link @(ViewBag.SortBy == "price-asc" ? "active" : "")">
                                 <i class="fas fa-arrow-up"></i>
                                 Giá tăng dần
                             </a>
-                            <a href="@Url.Action("Index", "Product", new { categoryId = ViewBag.CurrentCategoryId, sortBy = "price-desc" })"
+                            <a href="@Url.Action("Index", "Product", new { categoryId = ViewBag.CurrentCategoryId, brandId = ViewBag.CurrentBrandId, materialId = ViewBag.CurrentMaterialId, gender = ViewBag.CurrentGender, sizeId = ViewBag.CurrentSizeId, colorId = ViewBag.CurrentColorId, minPrice = ViewBag.MinPrice, maxPrice = ViewBag.MaxPrice, q = ViewBag.SearchTerm, sortBy = "price-desc" })"
                                class="sort-link @(ViewBag.SortBy == "price-desc" ? "active" : "")">
                                 <i class="fas fa-arrow-down"></i>
                                 Giá giảm dần
                             </a>
-                            <a href="@Url.Action("Index", "Product", new { categoryId = ViewBag.CurrentCategoryId, sortBy = "name-asc" })"
+                            <a href="@Url.Action("Index", "Product", new { categoryId = ViewBag.CurrentCategoryId, brandId = ViewBag.CurrentBrandId, materialId = ViewBag.CurrentMaterialId, gender = ViewBag.CurrentGender, sizeId = ViewBag.CurrentSizeId, colorId = ViewBag.CurrentColorId, minPrice = ViewBag.MinPrice, maxPrice = ViewBag.MaxPrice, q = ViewBag.SearchTerm, sortBy = "name-asc" })"
                                class="sort-link @(ViewBag.SortBy == "name-asc" ? "active" : "")">
                                 <i class="fas fa-sort-alpha-down"></i>
                                 Tên A-Z
@@ -694,7 +820,8 @@
                     @if (ViewBag.Products != null && ((System.Collections.IEnumerable)ViewBag.Products).Cast<object>().Any())
                     {
                         var productList = ((System.Collections.IEnumerable)ViewBag.Products).Cast<dynamic>().ToList();
-                        var totalProducts = productList.Count();
+                        var totalProducts = ViewBag.TotalCount != null ? (int)ViewBag.TotalCount : productList.Count();
+                        var wishlistIds = ViewBag.WishlistProductIds as System.Collections.Generic.HashSet<int> ?? new System.Collections.Generic.HashSet<int>();
 
                         <!-- Products Header -->
                         <div class="products-header">
@@ -725,12 +852,19 @@
                                                 </span>
                                             }
                                             <div class="product-actions">
-                                                <button class="action-btn" title="Yêu thích">
-                                                    <i class="far fa-heart"></i>
+                                                @{
+                                                    bool isFav = wishlistIds.Contains((int)product.Id);
+                                                }
+                                                <button type="button"
+                                                        class="action-btn btn-wishlist-card"
+                                                        data-product-id="@product.Id"
+                                                        title="Yêu thích"
+                                                        style="@(isFav ? "background:#e74c3c;color:#fff;" : "")">
+                                                    <i class="@(isFav ? "fas" : "far") fa-heart"></i>
                                                 </button>
-                                                <button class="action-btn" title="Xem nhanh">
+                                                <a class="action-btn" href="@Url.Action("Details", "Product", new { id = product.Id })" title="Xem nhanh">
                                                     <i class="far fa-eye"></i>
-                                                </button>
+                                                </a>
                                             </div>
                                             <img src="@product.ImageUrl" alt="@product.ProductName" class="product-image" 
                                                  data-original="@product.ImageUrl" 
@@ -743,7 +877,13 @@
                                         <div class="product-info">
                                             @if (product.Category != null)
                                             {
-                                                <div class="product-category">@product.Category.CategoryName</div>
+                                                <div class="product-category">
+                                                    @product.Category.CategoryName
+                                                    @if (product.Brand != null)
+                                                    {
+                                                        <span> • @product.Brand.BrandName</span>
+                                                    }
+                                                </div>
                                             }
                                             <h4 class="product-name">@product.ProductName</h4>
                                             <div class="product-rating">
@@ -787,7 +927,7 @@
                                     @if (ViewBag.CurrentPage > 1)
                                     {
                                         <li class="page-item">
-                                            <a class="page-link-custom" href="@Url.Action("Index", "Product", new { categoryId = ViewBag.CurrentCategoryId, sortBy = ViewBag.SortBy, page = ViewBag.CurrentPage - 1 })">
+                                            <a class="page-link-custom" href="@Url.Action("Index", "Product", new { categoryId = ViewBag.CurrentCategoryId, brandId = ViewBag.CurrentBrandId, materialId = ViewBag.CurrentMaterialId, gender = ViewBag.CurrentGender, sizeId = ViewBag.CurrentSizeId, colorId = ViewBag.CurrentColorId, minPrice = ViewBag.MinPrice, maxPrice = ViewBag.MaxPrice, q = ViewBag.SearchTerm, sortBy = ViewBag.SortBy, page = ViewBag.CurrentPage - 1 })">
                                                 <i class="fas fa-chevron-left"></i>
                                             </a>
                                         </li>
@@ -796,14 +936,14 @@
                                     @for (int i = 1; i <= ViewBag.TotalPages; i++)
                                     {
                                         <li class="page-item @(i == ViewBag.CurrentPage ? "active" : "")">
-                                            <a class="page-link-custom" href="@Url.Action("Index", "Product", new { categoryId = ViewBag.CurrentCategoryId, sortBy = ViewBag.SortBy, page = i })">@i</a>
+                                            <a class="page-link-custom" href="@Url.Action("Index", "Product", new { categoryId = ViewBag.CurrentCategoryId, brandId = ViewBag.CurrentBrandId, materialId = ViewBag.CurrentMaterialId, gender = ViewBag.CurrentGender, sizeId = ViewBag.CurrentSizeId, colorId = ViewBag.CurrentColorId, minPrice = ViewBag.MinPrice, maxPrice = ViewBag.MaxPrice, q = ViewBag.SearchTerm, sortBy = ViewBag.SortBy, page = i })">@i</a>
                                         </li>
                                     }
 
                                     @if (ViewBag.CurrentPage < ViewBag.TotalPages)
                                     {
                                         <li class="page-item">
-                                            <a class="page-link-custom" href="@Url.Action("Index", "Product", new { categoryId = ViewBag.CurrentCategoryId, sortBy = ViewBag.SortBy, page = ViewBag.CurrentPage + 1 })">
+                                            <a class="page-link-custom" href="@Url.Action("Index", "Product", new { categoryId = ViewBag.CurrentCategoryId, brandId = ViewBag.CurrentBrandId, materialId = ViewBag.CurrentMaterialId, gender = ViewBag.CurrentGender, sizeId = ViewBag.CurrentSizeId, colorId = ViewBag.CurrentColorId, minPrice = ViewBag.MinPrice, maxPrice = ViewBag.MaxPrice, q = ViewBag.SearchTerm, sortBy = ViewBag.SortBy, page = ViewBag.CurrentPage + 1 })">
                                                 <i class="fas fa-chevron-right"></i>
                                             </a>
                                         </li>
@@ -843,21 +983,49 @@
         overlay.classList.toggle('active');
     }
 
-    // Wishlist button
-    document.querySelectorAll('.action-btn').forEach(btn => {
-        if (btn.querySelector('.fa-heart')) {
-            btn.addEventListener('click', function(e) {
-                e.preventDefault();
-                const icon = this.querySelector('i');
-                icon.classList.toggle('far');
-                icon.classList.toggle('fas');
+    // Wishlist toggle (persistent)
+    document.querySelectorAll('.btn-wishlist-card').forEach(btn => {
+        btn.addEventListener('click', function (e) {
+            e.preventDefault();
+            const productId = this.getAttribute('data-product-id');
+            const tokenEl = document.querySelector('#catalogAntiForgery input[name="__RequestVerificationToken"]');
+            const token = tokenEl ? tokenEl.value : '';
+            const button = this;
+            const icon = button.querySelector('i');
 
-                if (icon.classList.contains('fas')) {
-                    this.style.background = '#e74c3c';
-                    this.style.color = 'white';
+            const body = new URLSearchParams();
+            body.append('__RequestVerificationToken', token);
+            body.append('productId', productId);
+
+            fetch('@Url.Action("Toggle", "Wishlist")', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+                body: body.toString()
+            })
+            .then(r => r.json())
+            .then(res => {
+                if (res && res.requireLogin) {
+                    if (confirm(res.message + ' Chuyển đến trang đăng nhập?')) {
+                        window.location.href = '@Url.Action("Login", "Account")';
+                    }
+                    return;
                 }
-            });
-        }
+                if (res && res.success) {
+                    if (res.isInWishlist) {
+                        icon.classList.remove('far');
+                        icon.classList.add('fas');
+                        button.style.background = '#e74c3c';
+                        button.style.color = '#fff';
+                    } else {
+                        icon.classList.remove('fas');
+                        icon.classList.add('far');
+                        button.style.background = '';
+                        button.style.color = '';
+                    }
+                }
+            })
+            .catch(() => { });
+        });
     });
 
     // View toggle

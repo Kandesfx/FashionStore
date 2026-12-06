@@ -13,6 +13,15 @@ namespace FashionStore.Repositories.Implementations
         {
         }
 
+        public override Product GetById(int id)
+        {
+            return _dbSet
+                .Include(p => p.Category)
+                .Include(p => p.Brand)
+                .Include(p => p.Material)
+                .FirstOrDefault(p => p.Id == id);
+        }
+
         public IEnumerable<Product> GetFeaturedProducts()
         {
             return _dbSet

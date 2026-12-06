@@ -680,9 +680,10 @@
                         <h3 class="summary-title">Tổng Đơn Hàng</h3>
 
                         @{
-                            var subtotal = cartItems.Sum(item => (decimal)item.SubTotal);
-                            var shipping = subtotal >= 500000 ? 0 : 30000;
-                            var total = subtotal + shipping;
+                            var subtotal = Model.TotalAmount;
+                            var shipping = Model.ShippingFee;
+                            var discount = Model.DiscountAmount;
+                            var total = Model.GrandTotal;
                         }
 
                         <div class="summary-row">
@@ -712,13 +713,21 @@
                             </div>
                         }
 
+                        @if (discount > 0)
+                        {
+                            <div class="summary-row">
+                                <span class="summary-label">Giảm giá @(!string.IsNullOrEmpty(Model.CouponCode) ? $"({Model.CouponCode})" : "")</span>
+                                <span class="summary-value text-success">-@discount.ToString("N0")đ</span>
+                            </div>
+                        }
+
                         <div class="summary-divider"></div>
 
                         <!-- Coupon -->
                         <div class="coupon-section">
                             <label class="coupon-label">Mã giảm giá</label>
                             <div class="coupon-input-group">
-                                <input type="text" class="coupon-input" placeholder="Nhập mã giảm giá" id="couponCode">
+                                <input type="text" class="coupon-input" placeholder="Nhập mã giảm giá" id="couponCode" value="@(Model.CouponCode ?? "")">
                                 <button class="btn-apply-coupon" onclick="applyCoupon()">
                                     Áp dụng
                                 </button>
@@ -763,6 +772,16 @@
     </div>
 </section>
 
+<!-- Coupon modal -->
+<div id="cartAntiForgery" style="display:none;">@Html.AntiForgeryToken()</div>
+<div id="couponModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.45); z-index:1050; align-items:center; justify-content:center;">
+    <div style="background:#fff; border-radius:8px; padding:20px 24px; max-width:360px; width:90%; box-shadow:0 10px 30px rgba(0,0,0,0.15); text-align:center;">
+        <h5 style="margin-bottom:12px;">Thông báo</h5>
+        <p id="couponModalMessage" style="margin-bottom:18px; color:#333;">...</p>
+        <button type="button" onclick="hideCouponModal()" style="padding:8px 16px; background:#0d6efd; color:#fff; border:none; border-radius:4px;">OK</button>
+    </div>
+</div>
+
 @section scripts {
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
     <script>
@@ -783,6 +802,7 @@
             url: '/Cart/UpdateCartItem',
             type: 'POST',
             data: {
+                __RequestVerificationToken: $('#cartAntiForgery input[name="__RequestVerificationToken"]').val(),
                 cartItemId: cartItemId,
                 quantity: newQty
             },
@@ -808,7 +828,10 @@
         $.ajax({
             url: '/Cart/RemoveCartItem',
             type: 'POST',
-            data: { cartItemId: cartItemId },
+            data: {
+                __RequestVerificationToken: $('#cartAntiForgery input[name="__RequestVerificationToken"]').val(),
+                cartItemId: cartItemId
+            },
             success: function(response) {
                 if (response.success) {
                     location.reload();
@@ -827,24 +850,26 @@
         var couponCode = document.getElementById('couponCode').value.trim();
 
         if (!couponCode) {
-            alert('Vui lòng nhập mã giảm giá');
+            showCouponModal('Vui lòng nhập mã giảm giá');
             return;
         }
 
         $.ajax({
             url: '/Cart/ApplyCoupon',
             type: 'POST',
-            data: { couponCode: couponCode },
+            data: {
+                __RequestVerificationToken: $('#cartAntiForgery input[name="__RequestVerificationToken"]').val(),
+                couponCode: couponCode
+            },
             success: function(response) {
                 if (response.success) {
-                    alert('Áp dụng mã giảm giá thành công!');
-                    location.reload();
+                    showCouponModal('Áp dụng mã giảm giá thành công!', true);
                 } else {
-                    alert(response.message || 'Mã giảm giá không hợp lệ');
+                    showCouponModal(response.message || 'Mã giảm giá không hợp lệ');
                 }
             },
             error: function() {
-                alert('Có lỗi xảy ra. Vui lòng thử lại!');
+                showCouponModal('Có lỗi xảy ra. Vui lòng thử lại!');
             }
         });
     }
@@ -858,6 +883,23 @@
     if (typeof updateCartBadge === 'function') {
         var itemCount = @(ViewBag.CartItems != null ? ((System.Collections.IEnumerable)ViewBag.CartItems).Cast<object>().Sum(item => (int)((dynamic)item).Quantity) : 0);
         updateCartBadge(itemCount);
+    }
+
+    function showCouponModal(message, reloadAfterClose) {
+        var modal = document.getElementById('couponModal');
+        var msg = document.getElementById('couponModalMessage');
+        if (msg) msg.innerText = message || '';
+        modal.style.display = 'flex';
+        modal.dataset.reload = reloadAfterClose ? '1' : '';
+    }
+
+    function hideCouponModal() {
+        var modal = document.getElementById('couponModal');
+        var shouldReload = modal.dataset.reload === '1';
+        modal.style.display = 'none';
+        if (shouldReload) {
+            location.reload();
+        }
     }
     </script>
 }

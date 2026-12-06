@@ -32,7 +32,29 @@ namespace FashionStore.Services.Implementations
 
         public IEnumerable<Category> GetActiveCategories()
         {
-            return _categoryRepository.Find(c => c.IsActive);
+            return _categoryRepository.Query(asNoTracking: true)
+                .Where(c => c.IsActive)
+                .OrderBy(c => c.DisplayOrder)
+                .ThenBy(c => c.CategoryName)
+                .ToList();
+        }
+
+        public IEnumerable<Category> GetRootCategories()
+        {
+            return _categoryRepository.Query(asNoTracking: true)
+                .Where(c => c.IsActive && !c.ParentCategoryId.HasValue)
+                .OrderBy(c => c.DisplayOrder)
+                .ThenBy(c => c.CategoryName)
+                .ToList();
+        }
+
+        public IEnumerable<Category> GetSubCategories(int parentCategoryId)
+        {
+            return _categoryRepository.Query(asNoTracking: true)
+                .Where(c => c.IsActive && c.ParentCategoryId == parentCategoryId)
+                .OrderBy(c => c.DisplayOrder)
+                .ThenBy(c => c.CategoryName)
+                .ToList();
         }
 
         public void Add(Category category)
@@ -43,6 +65,8 @@ namespace FashionStore.Services.Implementations
             if (string.IsNullOrWhiteSpace(category.CategoryName))
                 throw new ArgumentException("Tên danh mục không được để trống");
 
+            category.CategoryName = category.CategoryName.Trim();
+            category.CreatedDate = DateTime.Now;
             _categoryRepository.Add(category);
             _unitOfWork.Complete();
         }
@@ -56,11 +80,19 @@ namespace FashionStore.Services.Implementations
             if (existingCategory == null)
                 throw new InvalidOperationException("Danh mục không tồn tại");
 
-            existingCategory.CategoryName = category.CategoryName;
+            if (category.ParentCategoryId.HasValue && category.ParentCategoryId.Value == category.Id)
+                throw new InvalidOperationException("Danh mục không thể tự làm danh mục cha của chính mình");
+
+            existingCategory.CategoryName = category.CategoryName?.Trim();
             existingCategory.Description = category.Description;
             existingCategory.ImageUrl = category.ImageUrl;
+            existingCategory.ParentCategoryId = category.ParentCategoryId;
+            existingCategory.Slug = category.Slug;
+            existingCategory.MetaTitle = category.MetaTitle;
+            existingCategory.MetaDescription = category.MetaDescription;
             existingCategory.DisplayOrder = category.DisplayOrder;
             existingCategory.IsActive = category.IsActive;
+            existingCategory.UpdatedDate = DateTime.Now;
 
             _categoryRepository.Update(existingCategory);
             _unitOfWork.Complete();
@@ -72,6 +104,9 @@ namespace FashionStore.Services.Implementations
             if (category == null)
                 throw new InvalidOperationException("Danh mục không tồn tại");
 
+            if (_categoryRepository.Exists(c => c.ParentCategoryId == id && c.IsActive))
+                throw new InvalidOperationException("Không thể xóa danh mục đang có danh mục con");
+
             // Check if category has products
             var productCount = GetProductCount(id);
             if (productCount > 0)
@@ -79,6 +114,7 @@ namespace FashionStore.Services.Implementations
 
             // Soft delete
             category.IsActive = false;
+            category.UpdatedDate = DateTime.Now;
             _categoryRepository.Update(category);
             _unitOfWork.Complete();
         }

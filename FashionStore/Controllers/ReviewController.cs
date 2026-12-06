@@ -1,12 +1,13 @@
 using System;
 using System.Linq;
 using System.Web.Mvc;
+using FashionStore.Filters;
 using FashionStore.Models.ViewModels;
 using FashionStore.Services.Interfaces;
 
 namespace FashionStore.Controllers
 {
-    [Authorize]
+    [AuthorizeRole("User", "Admin")]
     public class ReviewController : Controller
     {
         private readonly IProductReviewService _reviewService;

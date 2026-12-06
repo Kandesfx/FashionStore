@@ -15,9 +15,10 @@ namespace FashionStore.Filters
 
         protected override bool AuthorizeCore(HttpContextBase httpContext)
         {
-            var session = httpContext.Session;
-            if (session["UserId"] == null)
+            if (httpContext == null || httpContext.Session == null || httpContext.Session["UserId"] == null)
                 return false;
+
+            var session = httpContext.Session;
 
             var userRole = session["Role"]?.ToString();
             if (string.IsNullOrEmpty(userRole))
@@ -34,7 +35,7 @@ namespace FashionStore.Filters
 
         protected override void HandleUnauthorizedRequest(AuthorizationContext filterContext)
         {
-            if (filterContext.HttpContext.Session["UserId"] == null)
+            if (filterContext.HttpContext.Session == null || filterContext.HttpContext.Session["UserId"] == null)
             {
                 filterContext.Result = new RedirectResult("~/Account/Login");
             }

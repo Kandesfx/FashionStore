@@ -1,4 +1,3 @@
-//using System.Web.Http;
 using FashionStore.Models.Entities;
 using FashionStore.Services.Interfaces;
 using System;
@@ -7,8 +6,6 @@ using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Web.Http;
-using FashionStore.Data;
-using FashionStore.Repositories.Implementations;
 
 namespace FashionStore.Controllers.Api
 {
@@ -19,7 +16,6 @@ namespace FashionStore.Controllers.Api
 
         public ProductsApiController(IProductService productService = null)
         {
-            // Try to get from dependency resolver if not injected
             if (productService == null)
             {
                 try
@@ -27,23 +23,12 @@ namespace FashionStore.Controllers.Api
                     var resolver = GlobalConfiguration.Configuration.DependencyResolver;
                     productService = (IProductService)resolver?.GetService(typeof(IProductService));
                 }
-                catch
+                catch (Exception ex)
                 {
-                    // If DI fails, create service manually (fallback)
-                    try
-                    {
-                        var context = new Data.ApplicationDbContext();
-                        var unitOfWork = new Repositories.Implementations.UnitOfWork(context);
-                        var productRepo = new Repositories.Implementations.ProductRepository(context);
-                        productService = new Services.Implementations.ProductService(productRepo, unitOfWork);
-                    }
-                    catch
-                    {
-                        // Last resort - will be null and handled in methods
-                    }
+                    System.Diagnostics.Debug.WriteLine($"Error resolving IProductService: {ex.Message}");
                 }
             }
-            
+
             _productService = productService;
         }
 
@@ -60,11 +45,18 @@ namespace FashionStore.Controllers.Api
         {
             try
             {
+                if (page < 1) page = 1;
+                if (pageSize < 1) pageSize = 12;
+                if (pageSize > 100) pageSize = 100;
+
                 IEnumerable<Product> products;
 
                 if (categoryId.HasValue || minPrice.HasValue || maxPrice.HasValue || featured.HasValue)
                 {
-                    products = _productService.FilterProducts(categoryId, minPrice, maxPrice, featured);
+                    products = _productService
+                        .FilterProducts(categoryId, minPrice, maxPrice, featured)
+                        .Skip((page - 1) * pageSize)
+                        .Take(pageSize);
                 }
                 else
                 {
@@ -97,7 +89,8 @@ namespace FashionStore.Controllers.Api
             }
             catch (Exception ex)
             {
-                return InternalServerError(ex);
+                System.Diagnostics.Debug.WriteLine($"Error in GetProducts: {ex}");
+                return ResponseMessage(Request.CreateErrorResponse(HttpStatusCode.InternalServerError, "Đã xảy ra lỗi hệ thống. Vui lòng thử lại sau."));
             }
         }
 
@@ -139,7 +132,8 @@ namespace FashionStore.Controllers.Api
             }
             catch (Exception ex)
             {
-                return InternalServerError(ex);
+                System.Diagnostics.Debug.WriteLine($"Error in GetProduct: {ex}");
+                return ResponseMessage(Request.CreateErrorResponse(HttpStatusCode.InternalServerError, "Đã xảy ra lỗi hệ thống. Vui lòng thử lại sau."));
             }
         }
 
@@ -171,7 +165,8 @@ namespace FashionStore.Controllers.Api
             }
             catch (Exception ex)
             {
-                return InternalServerError(ex);
+                System.Diagnostics.Debug.WriteLine($"Error in GetProductsByCategory: {ex}");
+                return ResponseMessage(Request.CreateErrorResponse(HttpStatusCode.InternalServerError, "Đã xảy ra lỗi hệ thống. Vui lòng thử lại sau."));
             }
         }
 
@@ -202,7 +197,8 @@ namespace FashionStore.Controllers.Api
             }
             catch (Exception ex)
             {
-                return InternalServerError(ex);
+                System.Diagnostics.Debug.WriteLine($"Error in GetFeaturedProducts: {ex}");
+                return ResponseMessage(Request.CreateErrorResponse(HttpStatusCode.InternalServerError, "Đã xảy ra lỗi hệ thống. Vui lòng thử lại sau."));
             }
         }
 
@@ -249,14 +245,13 @@ namespace FashionStore.Controllers.Api
             }
             catch (Exception ex)
             {
-                // Log the exception details for debugging
                 System.Diagnostics.Debug.WriteLine($"Error in SearchLive: {ex.Message}");
                 System.Diagnostics.Debug.WriteLine($"Stack Trace: {ex.StackTrace}");
                 if (ex.InnerException != null)
                 {
                     System.Diagnostics.Debug.WriteLine($"Inner Exception: {ex.InnerException.Message}");
                 }
-                return ResponseMessage(Request.CreateErrorResponse(HttpStatusCode.InternalServerError, $"Error: {ex.Message}"));
+                return ResponseMessage(Request.CreateErrorResponse(HttpStatusCode.InternalServerError, "Đã xảy ra lỗi hệ thống. Vui lòng thử lại sau."));
             }
         }
     }

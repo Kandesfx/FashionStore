@@ -11,10 +11,22 @@ namespace FashionStore.Controllers
     public class AccountController : Controller
     {
         private readonly IUserService _userService;
+        private readonly IOrderService _orderService;
+        private readonly IWishlistService _wishlistService;
 
-        public AccountController(IUserService userService)
+        public AccountController(IUserService userService, IOrderService orderService, IWishlistService wishlistService)
         {
             _userService = userService;
+            _orderService = orderService;
+            _wishlistService = wishlistService;
+        }
+
+        private void PopulateProfileStats(int userId)
+        {
+            var orders = _orderService.GetOrdersByUser(userId).ToList();
+            ViewBag.OrderCount = orders.Count;
+            ViewBag.TotalSpent = orders.Where(o => o.Status != "Cancelled" && o.Status != "Failed").Sum(o => o.TotalAmount);
+            ViewBag.WishlistCount = _wishlistService.GetWishlistCount(userId);
         }
 
         // GET: Account/Login
@@ -25,18 +37,15 @@ namespace FashionStore.Controllers
                 return RedirectToAction("Index", "Home");
             }
 
-            // Đọc cookie ghi nhớ đăng nhập (không truyền username để lấy tài khoản đầu tiên nếu có)
-            var loginData = CookieHelper.GetLoginCookie(Request);
-            
-            if (loginData != null && !string.IsNullOrEmpty(loginData.Username) && !string.IsNullOrEmpty(loginData.Password))
+            // Chỉ điền sẵn tên đăng nhập đã ghi nhớ (không điền/lưu mật khẩu)
+            var rememberedUsername = CookieHelper.GetRememberedUsername(Request);
+            if (!string.IsNullOrEmpty(rememberedUsername))
             {
-                var model = new LoginViewModel
+                return View(new LoginViewModel
                 {
-                    Username = loginData.Username,
-                    Password = loginData.Password,
+                    Username = rememberedUsername,
                     RememberMe = true
-                };
-                return View(model);
+                });
             }
 
             return View(new LoginViewModel());
@@ -49,6 +58,14 @@ namespace FashionStore.Controllers
         {
             if (!ModelState.IsValid)
             {
+                return View(model);
+            }
+
+            // Kiểm tra khóa tạm thời khi đăng nhập sai nhiều lần
+            if (Session["LoginLockoutUntil"] is DateTime lockoutUntil && lockoutUntil > DateTime.Now)
+            {
+                var remainingMinutes = Math.Max(1, (int)Math.Ceiling((lockoutUntil - DateTime.Now).TotalMinutes));
+                ModelState.AddModelError("", $"Bạn đã đăng nhập sai quá nhiều lần. Vui lòng thử lại sau khoảng {remainingMinutes} phút.");
                 return View(model);
             }
 
@@ -67,47 +84,43 @@ namespace FashionStore.Controllers
                     Session["Username"] = user.Username;
                     Session["Role"] = user.Role?.RoleName ?? "User";
                     Session["FullName"] = user.FullName;
-                    
-                    // Reset số lần đăng nhập sai khi đăng nhập thành công
-                    Session.Remove("LoginFailedAttempts");
 
-                    // Lưu hoặc xóa cookie ghi nhớ đăng nhập
-                    // Trong ASP.NET MVC, CheckBoxFor tạo 2 inputs:
-                    // 1. Hidden input với name="RememberMe" và value="false"
-                    // 2. Checkbox input với name="RememberMe" và value="true" (chỉ khi được tích)
-                    // Nếu checkbox được tích, Request.Form["RememberMe"] sẽ có giá trị "true,false"
-                    // Nếu checkbox không được tích, Request.Form["RememberMe"] sẽ chỉ có "false"
-                    
+                    // Reset bộ đếm đăng nhập sai khi thành công
+                    Session.Remove("LoginFailedAttempts");
+                    Session.Remove("LoginLockoutUntil");
+
                     bool rememberMe = false;
                     string rememberMeFormValue = Request.Form["RememberMe"];
-                    
-                    // Kiểm tra từ Request.Form trước
-                    if (!string.IsNullOrEmpty(rememberMeFormValue))
+                    if (!string.IsNullOrEmpty(rememberMeFormValue) && rememberMeFormValue.Contains("true"))
                     {
-                        // Nếu có "true" trong giá trị (checkbox được tích)
-                        if (rememberMeFormValue.Contains("true"))
-                        {
-                            rememberMe = true;
-                        }
+                        rememberMe = true;
                     }
-                    // Nếu không tìm thấy trong Form, dùng giá trị từ Model
                     else if (model.RememberMe)
                     {
                         rememberMe = true;
                     }
-                    
-                    // Lưu cookie
-                    CookieHelper.SaveLoginCookie(Response, Request, model.Username, model.Password, rememberMe);
+
+                    // Chỉ lưu tên đăng nhập, tuyệt đối không lưu mật khẩu
+                    CookieHelper.SaveRememberedUsername(Response, Request, model.Username, rememberMe);
 
                     return RedirectToAction("Index", "Home");
                 }
                 else
                 {
-                    // Tăng số lần đăng nhập sai
                     int failedAttempts = Session["LoginFailedAttempts"] != null ? (int)Session["LoginFailedAttempts"] : 0;
-                    Session["LoginFailedAttempts"] = failedAttempts + 1;
-                    
-                    ModelState.AddModelError("", "Tên đăng nhập hoặc mật khẩu không đúng");
+                    failedAttempts++;
+
+                    if (failedAttempts >= 5)
+                    {
+                        Session["LoginLockoutUntil"] = DateTime.Now.AddMinutes(5);
+                        Session["LoginFailedAttempts"] = 0;
+                        ModelState.AddModelError("", "Bạn đã nhập sai quá 5 lần liên tiếp. Tài khoản tạm khóa trong 5 phút.");
+                    }
+                    else
+                    {
+                        Session["LoginFailedAttempts"] = failedAttempts;
+                        ModelState.AddModelError("", "Tên đăng nhập hoặc mật khẩu không đúng");
+                    }
                 }
             }
             catch (System.Exception ex)
@@ -239,9 +252,7 @@ namespace FashionStore.Controllers
         // GET: Account/Logout
         public ActionResult Logout()
         {
-            // KHÔNG xóa cookie ghi nhớ đăng nhập khi logout
-            // Cookie sẽ được giữ lại để người dùng có thể đăng nhập lại nhanh chóng
-            
+            CookieHelper.RemoveLoginCookie(Response);
             Session.Clear();
             Session.Abandon();
             return RedirectToAction("Index", "Home");
@@ -263,6 +274,7 @@ namespace FashionStore.Controllers
                 Email = user.Email
             };
 
+            PopulateProfileStats(userId);
             return View(model);
         }
 
@@ -272,14 +284,15 @@ namespace FashionStore.Controllers
         [AuthorizeRole("User", "Admin")]
         public ActionResult UserProfile(UserProfileViewModel model)
         {
+            var userId = (int)Session["UserId"];
             if (!ModelState.IsValid)
             {
+                PopulateProfileStats(userId);
                 return View(model);
             }
 
             try
             {
-                var userId = (int)Session["UserId"];
                 _userService.UpdateProfile(userId, model);
                 
                 // Update session
@@ -293,6 +306,7 @@ namespace FashionStore.Controllers
                 ModelState.AddModelError("", ex.Message);
             }
 
+            PopulateProfileStats(userId);
             return View(model);
         }
 
@@ -373,6 +387,8 @@ namespace FashionStore.Controllers
                 Session["ResetCode"] = resetCode;
                 Session["ResetEmail"] = model.Email;
                 Session["ResetCodeExpiry"] = DateTime.Now.AddMinutes(10); // 10 minutes expiry
+                Session["ResetCodeAttempts"] = 0;
+                Session["LastResendCodeTime"] = DateTime.Now;
 
                 // Không hiển thị mã OTP trên màn hình (đã gửi qua email)
                 TempData["SuccessMessage"] = "Mã xác nhận đã được gửi đến email của bạn. Vui lòng kiểm tra hộp thư.";
@@ -445,9 +461,27 @@ namespace FashionStore.Controllers
 
             if (storedCode != model.Code || storedEmail != model.Email)
             {
-                ModelState.AddModelError("", "Mã xác nhận không đúng. Vui lòng thử lại.");
+                int attempts = Session["ResetCodeAttempts"] != null ? (int)Session["ResetCodeAttempts"] : 0;
+                attempts++;
+                if (attempts >= 5)
+                {
+                    Session.Remove("ResetCode");
+                    Session.Remove("ResetEmail");
+                    Session.Remove("ResetCodeExpiry");
+                    Session.Remove("ResetCodeAttempts");
+                    ModelState.AddModelError("", "Bạn đã nhập sai mã OTP quá 5 lần. Vui lòng yêu cầu gửi lại mã mới.");
+                }
+                else
+                {
+                    Session["ResetCodeAttempts"] = attempts;
+                    ModelState.AddModelError("", $"Mã xác nhận không đúng (còn {5 - attempts} lần thử).");
+                }
                 return View(model);
             }
+
+            // Vô hiệu hóa mã OTP ngay sau khi xác thực thành công
+            Session.Remove("ResetCode");
+            Session.Remove("ResetCodeAttempts");
 
             // Code verified - create token and redirect to reset password
             var token = Guid.NewGuid().ToString();
@@ -531,6 +565,7 @@ namespace FashionStore.Controllers
 
         // POST: Account/ResendCode
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public JsonResult ResendCode(ResendCodeViewModel model)
         {
             try
@@ -538,6 +573,16 @@ namespace FashionStore.Controllers
                 if (string.IsNullOrEmpty(model?.Email))
                 {
                     return Json(new { success = false, message = "Email không được để trống" });
+                }
+
+                if (Session["LastResendCodeTime"] is DateTime lastSent)
+                {
+                    var elapsed = (DateTime.Now - lastSent).TotalSeconds;
+                    if (elapsed < 60)
+                    {
+                        var waitSeconds = Math.Max(1, (int)Math.Ceiling(60 - elapsed));
+                        return Json(new { success = false, message = $"Vui lòng đợi {waitSeconds} giây trước khi yêu cầu gửi lại mã." });
+                    }
                 }
 
                 // Kiểm tra email có tồn tại không
@@ -548,47 +593,18 @@ namespace FashionStore.Controllers
                 }
 
                 var resetCode = _userService.GenerateResetToken(model.Email);
-                
+
                 Session["ResetCode"] = resetCode;
                 Session["ResetEmail"] = model.Email;
                 Session["ResetCodeExpiry"] = DateTime.Now.AddMinutes(10);
+                Session["ResetCodeAttempts"] = 0;
+                Session["LastResendCodeTime"] = DateTime.Now;
 
                 return Json(new { success = true, message = "Mã xác nhận mới đã được gửi đến email của bạn!" });
             }
             catch (System.Exception ex)
             {
                 return Json(new { success = false, message = ex.Message });
-            }
-        }
-
-        // GET: Account/GetRememberedPassword
-        [HttpGet]
-        public JsonResult GetRememberedPassword(string username)
-        {
-            try
-            {
-                if (string.IsNullOrEmpty(username))
-                {
-                    return Json(new { success = false, message = "Username không được để trống" }, JsonRequestBehavior.AllowGet);
-                }
-
-                // Đọc cookie theo username
-                var loginData = CookieHelper.GetLoginCookie(Request, username);
-                
-                if (loginData != null && !string.IsNullOrEmpty(loginData.Password))
-                {
-                    return Json(new { 
-                        success = true, 
-                        username = loginData.Username,
-                        password = loginData.Password 
-                    }, JsonRequestBehavior.AllowGet);
-                }
-
-                return Json(new { success = false, message = "Không tìm thấy thông tin đăng nhập đã lưu cho tài khoản này" }, JsonRequestBehavior.AllowGet);
-            }
-            catch (System.Exception ex)
-            {
-                return Json(new { success = false, message = ex.Message }, JsonRequestBehavior.AllowGet);
             }
         }
     }

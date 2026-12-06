@@ -1,4 +1,5 @@
 using System;
+using System.Data.Entity;
 
 namespace FashionStore.Repositories.Interfaces
 {
@@ -22,8 +23,19 @@ namespace FashionStore.Repositories.Interfaces
         ICouponRepository Coupons { get; }
         ICouponUsageRepository CouponUsages { get; }
         IProductVariantRepository ProductVariants { get; }
-        
+        IPaymentRepository Payments { get; }
+        IBrandRepository Brands { get; }
+        IMaterialRepository Materials { get; }
+        ISizeRepository Sizes { get; }
+        IColorRepository Colors { get; }
+        IProductImageRepository ProductImages { get; }
+        ISupplierRepository Suppliers { get; }
+        IStockReceiptRepository StockReceipts { get; }
+        IPromotionTargetRepository PromotionTargets { get; }
+        IWishlistRepository Wishlists { get; }
+
         int Complete();
+        DbContextTransaction BeginTransaction();
     }
 }
 

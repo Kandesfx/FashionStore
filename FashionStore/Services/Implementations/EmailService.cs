@@ -59,7 +59,10 @@ namespace FashionStore.Services.Implementations
 </body>
 </html>";
 
-            SendEmail(toEmail, subject, body);
+            if (!SendEmail(toEmail, subject, body))
+            {
+                throw new InvalidOperationException("Không thể gửi email xác nhận. Vui lòng kiểm tra cấu hình SMTP hoặc thử lại sau.");
+            }
         }
 
         public bool SendEmail(string toEmail, string subject, string body)

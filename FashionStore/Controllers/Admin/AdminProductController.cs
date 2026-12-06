@@ -1,5 +1,7 @@
 using System;
 using System.Linq;
+using System.IO;
+using System.Collections.Generic;
 using System.Web.Mvc;
 using FashionStore.Filters;
 using FashionStore.Models.Entities;
@@ -14,12 +16,24 @@ namespace FashionStore.Controllers.Admin
         private readonly IProductService _productService;
         private readonly ICategoryService _categoryService;
         private readonly IProductVariantService _productVariantService;
+        private readonly IBrandService _brandService;
+        private readonly IMaterialService _materialService;
+        private readonly IAttributeService _attributeService;
 
-        public AdminProductController(IProductService productService, ICategoryService categoryService, IProductVariantService productVariantService)
+        public AdminProductController(
+            IProductService productService,
+            ICategoryService categoryService,
+            IProductVariantService productVariantService,
+            IBrandService brandService,
+            IMaterialService materialService,
+            IAttributeService attributeService)
         {
             _productService = productService;
             _categoryService = categoryService;
             _productVariantService = productVariantService;
+            _brandService = brandService;
+            _materialService = materialService;
+            _attributeService = attributeService;
         }
 
         // GET: Admin/Product
@@ -47,11 +61,103 @@ namespace FashionStore.Controllers.Admin
             return View("~/Views/Admin/Product/Details.cshtml", product);
         }
 
+        private List<string> GetImageOptions()
+        {
+            try
+            {
+                var images = new List<string>();
+                var imageFolder = Server.MapPath("~/Image");
+                if (Directory.Exists(imageFolder))
+                {
+                    var supportedExtensions = new[] { ".jpg", ".jpeg", ".png", ".gif", ".webp" };
+                    images = Directory
+                        .GetFiles(imageFolder)
+                        .Where(f =>
+                        {
+                            var extension = Path.GetExtension(f).ToLower();
+                            var fileNameWithoutExt = Path.GetFileNameWithoutExtension(f);
+                            // Chỉ lấy ảnh chính, bỏ qua các file _detail
+                            return supportedExtensions.Contains(extension)
+                                && fileNameWithoutExt.IndexOf("_detail", StringComparison.OrdinalIgnoreCase) < 0;
+                        })
+                        .Select(f => "/Image/" + Path.GetFileName(f))
+                        .OrderBy(f => f)
+                        .ToList();
+                }
+                return images;
+            }
+            catch
+            {
+                return new List<string>();
+            }
+        }
+
+        private List<string> GetDetailImageOptions(string suffix)
+        {
+            try
+            {
+                var detailImages = new List<string>();
+                var imageFolder = Server.MapPath("~/Image");
+                if (Directory.Exists(imageFolder))
+                {
+                    detailImages = Directory
+                        .GetFiles(imageFolder)
+                        .Where(f => Path.GetFileName(f).EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
+                        .Select(f => "/Image/" + Path.GetFileName(f))
+                        .OrderBy(f => f)
+                        .ToList();
+                }
+                return detailImages;
+            }
+            catch
+            {
+                return new List<string>();
+            }
+        }
+
+        private void PopulateDropdowns()
+        {
+            ViewBag.Categories = _categoryService.GetActiveCategories();
+            ViewBag.Brands = _brandService.GetActiveBrands();
+            ViewBag.Materials = _materialService.GetActiveMaterials();
+            ViewBag.Sizes = _attributeService.GetActiveSizes();
+            ViewBag.Colors = _attributeService.GetActiveColors();
+            ViewBag.GenderOptions = new[] { "Nam", "Nữ", "Unisex", "Trẻ em" };
+            ViewBag.SeasonOptions = new[] { "Xuân-Hè", "Thu-Đông", "Quanh năm" };
+            ViewBag.ImageOptions = GetImageOptions();
+            ViewBag.Detail1Options = GetDetailImageOptions("detail1.jpg");
+            ViewBag.Detail2Options = GetDetailImageOptions("detail2.jpg");
+        }
+
+        private List<ProductVariant> BuildVariantsFromInput(List<ProductVariantInput> inputs)
+        {
+            if (inputs == null || !inputs.Any())
+                return new List<ProductVariant>();
+
+            var sizeMap = _attributeService.GetAllSizes().ToDictionary(s => s.Id, s => s.SizeCode);
+            var colorMap = _attributeService.GetAllColors().ToDictionary(c => c.Id, c => c.ColorName);
+
+            return inputs
+                .Where(v => v.SizeId.HasValue || v.ColorId.HasValue || !string.IsNullOrWhiteSpace(v.SKU) || !string.IsNullOrWhiteSpace(v.Size) || !string.IsNullOrWhiteSpace(v.Color))
+                .Select(v => new ProductVariant
+                {
+                    SKU = v.SKU,
+                    SizeId = v.SizeId,
+                    ColorId = v.ColorId,
+                    Size = v.SizeId.HasValue && sizeMap.ContainsKey(v.SizeId.Value) ? sizeMap[v.SizeId.Value] : v.Size,
+                    Color = v.ColorId.HasValue && colorMap.ContainsKey(v.ColorId.Value) ? colorMap[v.ColorId.Value] : v.Color,
+                    Price = v.Price,
+                    Stock = v.Stock,
+                    IsActive = true,
+                    CreatedDate = DateTime.Now
+                }).ToList();
+        }
+
         // GET: Admin/Product/Create
         public ActionResult Create()
         {
-            ViewBag.Categories = _categoryService.GetActiveCategories();
-            return View("~/Views/Admin/Product/Create.cshtml");
+            PopulateDropdowns();
+            return View("~/Views/Admin/Product/Create.cshtml", new ProductViewModel { IsActive = true });
         }
 
         // POST: Admin/Product/Create
@@ -61,7 +167,7 @@ namespace FashionStore.Controllers.Admin
         {
             if (!ModelState.IsValid)
             {
-                ViewBag.Categories = _categoryService.GetActiveCategories();
+                PopulateDropdowns();
                 return View("~/Views/Admin/Product/Create.cshtml", model);
             }
 
@@ -73,8 +179,16 @@ namespace FashionStore.Controllers.Admin
                     Description = model.Description,
                     Price = model.Price,
                     DiscountPrice = model.DiscountPrice,
+                    CostPrice = model.CostPrice,
                     CategoryId = model.CategoryId,
+                    BrandId = model.BrandId,
+                    MaterialId = model.MaterialId,
+                    TargetGender = model.TargetGender,
+                    Season = model.Season,
+                    SKU = model.SKU,
                     ImageUrl = model.ImageUrl,
+                    Detail1 = model.Detail1,
+                    Detail2 = model.Detail2,
                     Stock = model.Stock,
                     Featured = model.Featured,
                     IsActive = model.IsActive,
@@ -84,21 +198,9 @@ namespace FashionStore.Controllers.Admin
                 _productService.Add(product);
 
                 // Save variants
-                if (model.Variants != null && model.Variants.Any())
+                var variants = BuildVariantsFromInput(model.Variants);
+                if (variants.Any())
                 {
-                    var variants = model.Variants
-                        .Where(v => !string.IsNullOrWhiteSpace(v.SKU) || !string.IsNullOrWhiteSpace(v.Size) || !string.IsNullOrWhiteSpace(v.Color))
-                        .Select(v => new ProductVariant
-                        {
-                            SKU = v.SKU,
-                            Size = v.Size,
-                            Color = v.Color,
-                            Price = v.Price,
-                            Stock = v.Stock,
-                            IsActive = true,
-                            CreatedDate = DateTime.Now
-                        }).ToList();
-
                     _productVariantService.ReplaceVariants(product.Id, variants);
                 }
                 return RedirectToAction("Index");
@@ -106,7 +208,7 @@ namespace FashionStore.Controllers.Admin
             catch (System.Exception ex)
             {
                 ModelState.AddModelError("", ex.Message);
-                ViewBag.Categories = _categoryService.GetActiveCategories();
+                PopulateDropdowns();
                 return View("~/Views/Admin/Product/Create.cshtml", model);
             }
         }
@@ -124,6 +226,8 @@ namespace FashionStore.Controllers.Admin
                 .Select(v => new ProductVariantInput
                 {
                     SKU = v.SKU,
+                    SizeId = v.SizeId,
+                    ColorId = v.ColorId,
                     Size = v.Size,
                     Color = v.Color,
                     Price = v.Price,
@@ -137,15 +241,23 @@ namespace FashionStore.Controllers.Admin
                 Description = product.Description,
                 Price = product.Price,
                 DiscountPrice = product.DiscountPrice,
+                CostPrice = product.CostPrice,
                 CategoryId = product.CategoryId,
+                BrandId = product.BrandId,
+                MaterialId = product.MaterialId,
+                TargetGender = product.TargetGender,
+                Season = product.Season,
+                SKU = product.SKU,
                 ImageUrl = product.ImageUrl,
+                Detail1 = product.Detail1,
+                Detail2 = product.Detail2,
                 Stock = product.Stock,
                 Featured = product.Featured,
                 IsActive = product.IsActive,
                 Variants = variants
             };
 
-            ViewBag.Categories = _categoryService.GetActiveCategories();
+            PopulateDropdowns();
             return View("~/Views/Admin/Product/Edit.cshtml", model);
         }
 
@@ -156,7 +268,7 @@ namespace FashionStore.Controllers.Admin
         {
             if (!ModelState.IsValid)
             {
-                ViewBag.Categories = _categoryService.GetActiveCategories();
+                PopulateDropdowns();
                 return View("~/Views/Admin/Product/Edit.cshtml", model);
             }
 
@@ -172,8 +284,16 @@ namespace FashionStore.Controllers.Admin
                 product.Description = model.Description;
                 product.Price = model.Price;
                 product.DiscountPrice = model.DiscountPrice;
+                product.CostPrice = model.CostPrice;
                 product.CategoryId = model.CategoryId;
+                product.BrandId = model.BrandId;
+                product.MaterialId = model.MaterialId;
+                product.TargetGender = model.TargetGender;
+                product.Season = model.Season;
+                product.SKU = model.SKU;
                 product.ImageUrl = model.ImageUrl;
+                product.Detail1 = model.Detail1;
+                product.Detail2 = model.Detail2;
                 product.Stock = model.Stock;
                 product.Featured = model.Featured;
                 product.IsActive = model.IsActive;
@@ -183,19 +303,7 @@ namespace FashionStore.Controllers.Admin
                 // Save variants
                 if (model.Variants != null)
                 {
-                    var variants = model.Variants
-                        .Where(v => !string.IsNullOrWhiteSpace(v.SKU) || !string.IsNullOrWhiteSpace(v.Size) || !string.IsNullOrWhiteSpace(v.Color))
-                        .Select(v => new ProductVariant
-                        {
-                            SKU = v.SKU,
-                            Size = v.Size,
-                            Color = v.Color,
-                            Price = v.Price,
-                            Stock = v.Stock,
-                            IsActive = true,
-                            CreatedDate = DateTime.Now
-                        }).ToList();
-
+                    var variants = BuildVariantsFromInput(model.Variants);
                     _productVariantService.ReplaceVariants(product.Id, variants);
                 }
                 return RedirectToAction("Index");
@@ -203,7 +311,7 @@ namespace FashionStore.Controllers.Admin
             catch (System.Exception ex)
             {
                 ModelState.AddModelError("", ex.Message);
-                ViewBag.Categories = _categoryService.GetActiveCategories();
+                PopulateDropdowns();
                 return View("~/Views/Admin/Product/Edit.cshtml", model);
             }
         }

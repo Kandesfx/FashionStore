@@ -590,90 +590,6 @@
         }
     }
 
-/* MoMo Modal */
-.momo-modal-backdrop {
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    background: rgba(0,0,0,0.55);
-    display: none;
-    z-index: 1050;
-}
-
-.momo-modal-backdrop.is-open {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.momo-modal {
-    background: #fff;
-    border-radius: 14px;
-    box-shadow: 0 12px 44px rgba(0,0,0,0.16);
-    max-width: 520px;
-    width: 90%;
-    padding: 24px;
-    position: relative;
-    text-align: center;
-}
-
-.momo-modal .close-btn {
-    position: absolute;
-    top: 12px;
-    right: 12px;
-    border: none;
-    background: transparent;
-    font-size: 20px;
-    cursor: pointer;
-    color: #666;
-}
-
-.momo-modal .momo-amount {
-    font-size: 22px;
-    font-weight: 700;
-    color: #a50064;
-    margin: 6px 0 14px;
-}
-
-.momo-modal .qr-box {
-    display: inline-block;
-    padding: 14px;
-    border: 1px dashed #e0e0e0;
-    border-radius: 12px;
-    background: #fafafa;
-}
-
-.momo-modal .qr-box img {
-    width: 240px;
-    height: 240px;
-}
-
-.momo-modal .momo-actions {
-    display: flex;
-    gap: 10px;
-    justify-content: center;
-    flex-wrap: wrap;
-    margin-top: 14px;
-}
-
-.momo-modal .btn-momo {
-    background: linear-gradient(135deg, #a50064, #d81b60);
-    color: #fff;
-    border: none;
-    padding: 10px 16px;
-    border-radius: 10px;
-    font-weight: 600;
-    text-decoration: none;
-    transition: all 0.2s ease;
-}
-
-.momo-modal .btn-momo:hover {
-    opacity: 0.92;
-    color: #fff;
-}
-
 /* Payment Success Modal Styles */
 .payment-result-modal-backdrop {
     position: fixed;
@@ -922,14 +838,14 @@
                                 </label>
                             </div>
                             <div class="payment-option">
-                                @Html.RadioButtonFor(m => m.PaymentMethod, "MoMo", new { id = "payment-momo" })
-                                <label for="payment-momo" class="payment-label">
+                                @Html.RadioButtonFor(m => m.PaymentMethod, "SePay", new { id = "payment-sepay" })
+                                <label for="payment-sepay" class="payment-label">
                                     <div class="payment-icon">
-                                        <i class="fas fa-mobile-alt"></i>
+                                        <i class="fas fa-qrcode"></i>
                                     </div>
                                     <div class="payment-info">
-                                        <h5>MoMo</h5>
-                                        <p>Ví điện tử MoMo</p>
+                                        <h5>Chuyển khoản ngân hàng (SePay VietQR)</h5>
+                                        <p>Quét mã QR ngân hàng, tự động xác nhận</p>
                                     </div>
                                 </label>
                             </div>
@@ -1029,464 +945,64 @@
     </div>
 </section>
 
-@if (ViewBag.MomoPayment != null)
-{
-    var momo = (FashionStore.Models.ViewModels.MomoPaymentViewModel)ViewBag.MomoPayment;
-    // Ưu tiên deeplink, sau đó payUrl; chỉ fallback qrCodeUrl nếu thiếu
-    var qrData = !string.IsNullOrEmpty(momo.Deeplink)
-        ? momo.Deeplink
-        : (!string.IsNullOrEmpty(momo.PayUrl) ? momo.PayUrl : momo.QrCodeUrl);
-    var qrImage = $"https://api.qrserver.com/v1/create-qr-code/?size=280x280&data={System.Web.HttpUtility.UrlEncode(qrData)}";
-    <div id="momo-modal-backdrop" class="momo-modal-backdrop" data-show="@((ViewBag.ShowMomoModal == true).ToString().ToLower())" data-order-id="@momo.OrderId">
-        <div class="momo-modal">
-            <button type="button" id="momo-modal-close" class="close-btn">&times;</button>
-            <div class="momo-header" style="display:flex;align-items:center;justify-content:center;gap:10px;">
-                <i class="fas fa-mobile-alt" style="color:#a50064;font-size:24px;"></i>
-                <h4 style="margin:0;">Thanh toán MoMo</h4>
-            </div>
-            <div class="text-muted" style="margin-top:4px;">Đơn hàng #@momo.OrderId</div>
-            <div class="momo-amount">@momo.Amount.ToString("N0")đ</div>
-            <div class="qr-box">
-                <img src="@qrImage" alt="QR MoMo" />
-            </div>
-            <div class="text-muted" style="margin-top:8px;">Mở ứng dụng MoMo, chọn Quét mã để thanh toán</div>
-            <div class="momo-actions">
-                <a class="btn-momo" href="@momo.PayUrl" target="_blank" rel="noopener">
-                    <i class="fas fa-external-link-alt me-1"></i> Mở liên kết MoMo
-                </a>
-                <button type="button" class="btn btn-outline-secondary" id="momo-modal-close-2">
-                    <i class="fas fa-times me-1"></i> Đóng
-                </button>
-            </div>
-        </div>
-    </div>
-}
-
 @section Scripts {
     <!-- jQuery from CDN -->
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
     @Scripts.Render("~/bundles/jqueryval")
     <script>
-        // Wait for jQuery to be loaded
         (function() {
-            // Check if jQuery is loaded, if not wait and retry
             function initCheckoutScript() {
                 if (typeof jQuery === 'undefined') {
                     setTimeout(initCheckoutScript, 50);
                     return;
                 }
-                
-                // Auto-select first payment method if none selected
+
                 jQuery(document).ready(function($) {
-            if (!$('input[name="PaymentMethod"]:checked').length) {
-                $('#payment-cod').prop('checked', true);
-            }
-
-            // Form validation
-            $('form').submit(function(e) {
-                // Don't submit if MoMo modal is open
-                if ($('#momo-modal-backdrop').hasClass('is-open')) {
-                    e.preventDefault();
-                    return false;
-                }
-
-                var isValid = true;
-                var errors = [];
-
-                // Check required fields
-                if (!$('#FullName').val().trim()) {
-                    errors.push('Vui lòng nhập họ tên');
-                    isValid = false;
-                }
-
-                if (!$('#Phone').val().trim()) {
-                    errors.push('Vui lòng nhập số điện thoại');
-                    isValid = false;
-                }
-
-                if (!$('#ShippingAddress').val().trim()) {
-                    errors.push('Vui lòng nhập địa chỉ giao hàng');
-                    isValid = false;
-                }
-
-                if (!$('input[name="PaymentMethod"]:checked').length) {
-                    errors.push('Vui lòng chọn phương thức thanh toán');
-                    isValid = false;
-                }
-
-                if (!isValid) {
-                    e.preventDefault();
-                    alert(errors.join('\n'));
-                    return false;
-                }
-
-                // Show loading
-                $('.btn-place-order').html('<i class="fas fa-spinner fa-spin me-2"></i>Đang xử lý...').prop('disabled', true);
-            });
-
-            // Phone number validation
-            $('#Phone').on('input', function() {
-                this.value = this.value.replace(/[^0-9]/g, '');
-            });
-
-            // MoMo modal handling
-            var $momoModal = $('#momo-modal-backdrop');
-            var currentOrderId = null;
-            var paymentCheckInterval = null;
-            var paymentChannel = null;
-            
-            // Kiểm tra ngay khi trang load xem có kết quả thanh toán không
-            function checkPaymentResultOnLoad() {
-                if ($momoModal.length && $momoModal.data('order-id')) {
-                    var orderId = $momoModal.data('order-id');
-                    var paymentResultKey = 'momo_payment_result_' + orderId;
-                    var paymentResultStr = localStorage.getItem(paymentResultKey);
-                    if (paymentResultStr) {
-                        try {
-                            var paymentResult = JSON.parse(paymentResultStr);
-                            var timeDiff = new Date().getTime() - paymentResult.timestamp;
-                            if (timeDiff < 300000) { // Trong vòng 5 phút
-                                console.log('Phát hiện thanh toán đã hoàn thành khi load trang:', paymentResult);
-                                if (paymentResult.success && paymentResult.resultCode === "0") {
-                                    // Đã thanh toán thành công
-                                    $momoModal.removeClass('is-open').hide();
-                                    showSuccessModal(orderId, "Paid");
-                                    localStorage.removeItem(paymentResultKey);
-                                    return true; // Đã xử lý, không cần start polling
-                                } else if (!paymentResult.success) {
-                                    // Thanh toán thất bại
-                                    $momoModal.removeClass('is-open').hide();
-                                    showFailedModal(orderId, "Failed");
-                                    localStorage.removeItem(paymentResultKey);
-                                    return true;
-                                }
-                            } else {
-                                // Kết quả cũ, xóa đi
-                                localStorage.removeItem(paymentResultKey);
-                            }
-                        } catch (e) {
-                            console.error('Lỗi parse localStorage khi load:', e);
-                        }
+                    if (!$('input[name="PaymentMethod"]:checked').length) {
+                        $('#payment-cod').prop('checked', true);
                     }
-                }
-                return false;
-            }
-            
-            // Kiểm tra khi trang load
-            if (checkPaymentResultOnLoad()) {
-                // Đã xử lý, không cần start polling
-            } else if ($momoModal.length && $momoModal.data('show') === true) {
-                $momoModal.addClass('is-open');
-                $momoModal.show();
-                // Lấy orderId từ data attribute
-                currentOrderId = $momoModal.data('order-id');
-                console.log('Popup QR code được mở cho đơn hàng #' + currentOrderId);
-                
-                if (currentOrderId) {
-                    // Lắng nghe BroadcastChannel
-                    try {
-                        if (typeof BroadcastChannel !== 'undefined') {
-                            paymentChannel = new BroadcastChannel('momo_payment');
-                            paymentChannel.onmessage = function(event) {
-                                var data = event.data;
-                                if (data.type === 'payment_result' && data.orderId == currentOrderId) {
-                                    console.log('Nhận được message từ BroadcastChannel:', data);
-                                    if (data.success && data.resultCode === "0") {
-                                        clearInterval(paymentCheckInterval);
-                                        paymentCheckInterval = null;
-                                        closeMomoModal();
-                                        showSuccessModal(currentOrderId, "Paid");
-                                    } else if (!data.success) {
-                                        clearInterval(paymentCheckInterval);
-                                        paymentCheckInterval = null;
-                                        closeMomoModal();
-                                        showFailedModal(currentOrderId, "Failed");
-                                    }
-                                }
-                            };
-                            console.log('Đã lắng nghe BroadcastChannel');
+
+                    // Form validation
+                    $('form').submit(function(e) {
+                        var isValid = true;
+                        var errors = [];
+
+                        if (!$('#FullName').val().trim()) {
+                            errors.push('Vui lòng nhập họ tên');
+                            isValid = false;
                         }
-                    } catch (e) {
-                        console.error('Lỗi BroadcastChannel:', e);
-                    }
-                    
-                    // Lắng nghe window.postMessage (fallback)
-                    window.addEventListener('message', function(event) {
-                        if (event.data && event.data.type === 'momo_payment_result' && event.data.orderId == currentOrderId) {
-                            console.log('Nhận được message qua postMessage:', event.data);
-                            if (event.data.success && event.data.resultCode === "0") {
-                                clearInterval(paymentCheckInterval);
-                                paymentCheckInterval = null;
-                                closeMomoModal();
-                                showSuccessModal(currentOrderId, "Paid");
-                            }
+
+                        if (!$('#Phone').val().trim()) {
+                            errors.push('Vui lòng nhập số điện thoại');
+                            isValid = false;
                         }
+
+                        if (!$('#ShippingAddress').val().trim()) {
+                            errors.push('Vui lòng nhập địa chỉ giao hàng');
+                            isValid = false;
+                        }
+
+                        if (!$('input[name="PaymentMethod"]:checked').length) {
+                            errors.push('Vui lòng chọn phương thức thanh toán');
+                            isValid = false;
+                        }
+
+                        if (!isValid) {
+                            e.preventDefault();
+                            alert(errors.join('\n'));
+                            return false;
+                        }
+
+                        $('.btn-place-order').html('<i class="fas fa-spinner fa-spin me-2"></i>Đang xử lý...').prop('disabled', true);
                     });
-                    
-                    // Kiểm tra khi tab được focus lại
-                    $(window).on('focus', function() {
-                        if (currentOrderId) {
-                            console.log('Tab được focus, kiểm tra lại trạng thái đơn hàng #' + currentOrderId);
-                            var paymentResultKey = 'momo_payment_result_' + currentOrderId;
-                            var paymentResultStr = localStorage.getItem(paymentResultKey);
-                            if (paymentResultStr) {
-                                try {
-                                    var paymentResult = JSON.parse(paymentResultStr);
-                                    var timeDiff = new Date().getTime() - paymentResult.timestamp;
-                                    if (timeDiff < 300000 && paymentResult.success && paymentResult.resultCode === "0") {
-                                        clearInterval(paymentCheckInterval);
-                                        paymentCheckInterval = null;
-                                        closeMomoModal();
-                                        showSuccessModal(currentOrderId, "Paid");
-                                        localStorage.removeItem(paymentResultKey);
-                                    }
-                                } catch (e) {
-                                    console.error('Lỗi parse localStorage khi focus:', e);
-                                }
-                            }
-                        }
+
+                    // Phone number validation
+                    $('#Phone').on('input', function() {
+                        this.value = this.value.replace(/[^0-9]/g, '');
                     });
-                    
-                    // Bắt đầu polling kiểm tra trạng thái thanh toán
-                    startPaymentStatusPolling(currentOrderId);
-                } else {
-                    console.error('Không tìm thấy orderId trong modal');
-                }
-            }
-
-            function startPaymentStatusPolling(orderId) {
-                if (paymentCheckInterval) {
-                    clearInterval(paymentCheckInterval);
-                }
-                
-                var checkCount = 0;
-                var maxChecks = 180; // Tối đa 3 phút (180 lần x 1 giây)
-                
-                console.log('Bắt đầu polling kiểm tra trạng thái đơn hàng #' + orderId);
-                
-                paymentCheckInterval = setInterval(function() {
-                    checkCount++;
-                    
-                    // Kiểm tra localStorage trước (nhanh hơn)
-                    var paymentResultKey = 'momo_payment_result_' + orderId;
-                    var paymentResultStr = localStorage.getItem(paymentResultKey);
-                    if (paymentResultStr) {
-                        try {
-                            var paymentResult = JSON.parse(paymentResultStr);
-                            // Kiểm tra xem kết quả có mới không (trong vòng 5 phút)
-                            var timeDiff = new Date().getTime() - paymentResult.timestamp;
-                            if (timeDiff < 300000) { // 5 phút
-                                console.log('Phát hiện kết quả thanh toán từ localStorage:', paymentResult);
-                                if (paymentResult.success && paymentResult.resultCode === "0") {
-                                    // Thanh toán thành công từ localStorage
-                                    clearInterval(paymentCheckInterval);
-                                    paymentCheckInterval = null;
-                                    localStorage.removeItem(paymentResultKey); // Xóa sau khi dùng
-                                    closeMomoModal();
-                                    showSuccessModal(orderId, "Paid");
-                                    return;
-                                } else if (!paymentResult.success) {
-                                    // Thanh toán thất bại từ localStorage
-                                    clearInterval(paymentCheckInterval);
-                                    paymentCheckInterval = null;
-                                    localStorage.removeItem(paymentResultKey); // Xóa sau khi dùng
-                                    closeMomoModal();
-                                    showFailedModal(orderId, "Failed");
-                                    return;
-                                }
-                            } else {
-                                // Kết quả cũ, xóa đi
-                                localStorage.removeItem(paymentResultKey);
-                            }
-                        } catch (e) {
-                            console.error('Lỗi parse localStorage:', e);
-                        }
-                    }
-                    
-                    // Kiểm tra từ server
-                    $.ajax({
-                        url: '@Url.Action("CheckStatus", "Order")',
-                        type: 'GET',
-                        data: { orderId: orderId },
-                        dataType: 'json',
-                        cache: false,
-                        success: function(response) {
-                            console.log('Kiểm tra trạng thái đơn hàng #' + orderId + ':', response);
-                            
-                            if (response && response.success) {
-                                if (response.isPaid || response.status === "Paid") {
-                                    // Thanh toán thành công
-                                    console.log('Phát hiện thanh toán thành công từ server!');
-                                    clearInterval(paymentCheckInterval);
-                                    paymentCheckInterval = null;
-                                    closeMomoModal();
-                                    showSuccessModal(orderId, response.status);
-                                } else if (response.status === "Failed") {
-                                    // Thanh toán thất bại
-                                    console.log('Phát hiện thanh toán thất bại từ server!');
-                                    clearInterval(paymentCheckInterval);
-                                    paymentCheckInterval = null;
-                                    closeMomoModal();
-                                    showFailedModal(orderId, response.status);
-                                }
-                            }
-                        },
-                        error: function(xhr, status, error) {
-                            console.log('Lỗi khi kiểm tra trạng thái:', error);
-                            // Lỗi khi kiểm tra, tiếp tục thử
-                        },
-                        complete: function() {
-                            // Dừng polling sau maxChecks lần
-                            if (checkCount >= maxChecks) {
-                                console.log('Đã đạt số lần kiểm tra tối đa, dừng polling');
-                                clearInterval(paymentCheckInterval);
-                                paymentCheckInterval = null;
-                            }
-                        }
-                    });
-                }, 1000); // Kiểm tra mỗi 1 giây
-            }
-
-            function showSuccessModal(orderId, status) {
-                console.log('Hiển thị modal thành công cho đơn hàng #' + orderId);
-                
-                // Xóa modal cũ nếu có
-                $('#payment-success-modal-backdrop, #payment-failed-modal-backdrop').remove();
-                
-                // Tạo modal thông báo thành công
-                var successHtml = `
-                    <div id="payment-success-modal-backdrop" class="payment-result-modal-backdrop" style="display: flex; z-index: 1070;">
-                        <div class="payment-result-modal">
-                            <div class="payment-result-header">
-                                <div class="payment-result-icon success">
-                                    <i class="fas fa-check"></i>
-                                </div>
-                                <h3 class="payment-result-title">Thanh toán thành công!</h3>
-                                <p class="payment-result-subtitle">Đơn hàng của bạn đã được xử lý</p>
-                            </div>
-                            <div class="payment-result-body">
-                                <div class="payment-result-info">
-                                    <div class="payment-result-info-label">Mã đơn hàng</div>
-                                    <div class="payment-result-info-value">#${orderId}</div>
-                                </div>
-                                <div class="payment-result-message">
-                                    Thanh toán đã được xử lý thành công. Đơn hàng của bạn đang được chuẩn bị.
-                                </div>
-                                <div class="payment-result-actions">
-                                    <a href="@Url.Action("MyOrders", "Order")" class="btn-result btn-result-primary">
-                                        <i class="fas fa-shopping-bag"></i>
-                                        Xem đơn hàng
-                                    </a>
-                                    <a href="@Url.Action("Index", "Home")" class="btn-result btn-result-secondary">
-                                        <i class="fas fa-home"></i>
-                                        Về trang chủ
-                                    </a>
-                                </div>
-                                <div class="auto-redirect-countdown">
-                                    Tự động chuyển đến trang đơn hàng sau <span id="countdown-number">5</span> giây...
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                `;
-                
-                $('body').append(successHtml);
-                
-                // Auto redirect sau 5 giây
-                var countdown = 5;
-                var countdownElement = $('#countdown-number');
-                var countdownInterval = setInterval(function() {
-                    countdown--;
-                    if (countdownElement.length) {
-                        countdownElement.text(countdown);
-                    }
-                    if (countdown <= 0) {
-                        clearInterval(countdownInterval);
-                        window.location.href = '@Url.Action("MyOrders", "Order")';
-                    }
-                }, 1000);
-            }
-
-            function showFailedModal(orderId, status) {
-                // Tạo modal thông báo thất bại
-                var failedHtml = `
-                    <div id="payment-failed-modal-backdrop" class="payment-result-modal-backdrop" style="display: flex;">
-                        <div class="payment-result-modal">
-                            <div class="payment-result-header">
-                                <div class="payment-result-icon failed">
-                                    <i class="fas fa-times"></i>
-                                </div>
-                                <h3 class="payment-result-title">Thanh toán thất bại</h3>
-                                <p class="payment-result-subtitle">Vui lòng thử lại hoặc chọn phương thức khác</p>
-                            </div>
-                            <div class="payment-result-body">
-                                <div class="payment-result-info">
-                                    <div class="payment-result-info-label">Mã đơn hàng</div>
-                                    <div class="payment-result-info-value">#${orderId}</div>
-                                </div>
-                                <div class="payment-result-message">
-                                    Thanh toán không thành công. Vui lòng kiểm tra lại thông tin thanh toán hoặc chọn phương thức thanh toán khác.
-                                </div>
-                                <div class="payment-result-actions">
-                                    <a href="@Url.Action("Checkout", "Order")" class="btn-result btn-result-primary">
-                                        <i class="fas fa-redo"></i>
-                                        Thử lại
-                                    </a>
-                                    <a href="@Url.Action("Index", "Cart")" class="btn-result btn-result-secondary">
-                                        <i class="fas fa-shopping-cart"></i>
-                                        Về giỏ hàng
-                                    </a>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                `;
-                
-                $('body').append(failedHtml);
-                
-                // Cho phép đóng modal khi click vào backdrop
-                $('#payment-failed-modal-backdrop').on('click', function(e) {
-                    if (e.target.id === 'payment-failed-modal-backdrop') {
-                        $(this).remove();
-                    }
                 });
             }
 
-            function closeMomoModal(e) {
-                if (e) {
-                    e.preventDefault();
-                    e.stopPropagation();
-                }
-                console.log('Đóng popup QR code');
-                $momoModal.removeClass('is-open');
-                $momoModal.hide();
-                if (paymentCheckInterval) {
-                    clearInterval(paymentCheckInterval);
-                    paymentCheckInterval = null;
-                }
-                return false;
-            }
-
-            $('#momo-modal-close, #momo-modal-close-2').on('click', function(e) {
-                e.preventDefault();
-                e.stopPropagation();
-                closeMomoModal(e);
-                return false;
-            });
-
-            $momoModal.on('click', function(e) {
-                if (e.target.id === 'momo-modal-backdrop') {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    closeMomoModal(e);
-                    return false;
-                }
-            });
-
-                });
-            }
-            
-            // Start initialization
             initCheckoutScript();
         })();
     </script>

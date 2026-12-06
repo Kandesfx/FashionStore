@@ -67,7 +67,7 @@
                     <p class="mb-0">
                         @if (Model.Role != null)
                         {
-                            @if (Model.Role.RoleName == "Admin")
+                            if (Model.Role.RoleName == "Admin")
                             {
                                 <span class="badge badge-danger">@Model.Role.RoleName</span>
                             }

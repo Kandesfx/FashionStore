@@ -37,6 +37,26 @@ namespace FashionStore.Models.Entities
 
         public virtual Category Category { get; set; }
 
+        [ForeignKey("Brand")]
+        [Display(Name = "Thương hiệu")]
+        public int? BrandId { get; set; }
+
+        public virtual Brand Brand { get; set; }
+
+        [ForeignKey("Material")]
+        [Display(Name = "Chất liệu")]
+        public int? MaterialId { get; set; }
+
+        public virtual Material Material { get; set; }
+
+        [StringLength(30)]
+        [Display(Name = "Giới tính")]
+        public string TargetGender { get; set; } // Nam, Nữ, Unisex, Trẻ em
+
+        [StringLength(50)]
+        [Display(Name = "Mùa / Phong cách")]
+        public string Season { get; set; } // Xuân-Hè, Thu-Đông, Quanh năm
+
         [StringLength(255)]
         [Display(Name = "Hình ảnh")]
         public string ImageUrl { get; set; }
@@ -101,14 +121,18 @@ namespace FashionStore.Models.Entities
         [Display(Name = "Ngày cập nhật")]
         public DateTime? UpdatedDate { get; set; }
 
+        [Timestamp]
+        public byte[] RowVersion { get; set; }
+
         // Navigation properties
         public virtual ICollection<OrderDetail> OrderDetails { get; set; }
         public virtual ICollection<CartItem> CartItems { get; set; }
         public virtual ICollection<ProductVariant> ProductVariants { get; set; }
-        public virtual ICollection<Media> Media { get; set; }
+        public virtual ICollection<ProductImage> ProductImages { get; set; }
         public virtual ICollection<ProductCollection> ProductCollections { get; set; }
         public virtual ICollection<InventoryTransaction> InventoryTransactions { get; set; }
         public virtual ICollection<ProductReview> ProductReviews { get; set; }
+        public virtual ICollection<Wishlist> Wishlists { get; set; }
 
         // Computed properties
         [NotMapped]

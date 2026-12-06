@@ -783,6 +783,28 @@
                         @(Model.Description ?? "Sản phẩm thời trang cao cấp với chất liệu tốt, thiết kế tinh tế và hiện đại. Phù hợp cho nhiều dịp khác nhau, mang đến sự tự tin và phong cách cho người mặc.")
                     </p>
 
+                    @if (Model.Brand != null || Model.Material != null || !string.IsNullOrEmpty(Model.TargetGender) || !string.IsNullOrEmpty(Model.Season))
+                    {
+                        <div class="d-flex flex-wrap gap-2 mb-3">
+                            @if (Model.Brand != null)
+                            {
+                                <span class="badge bg-light text-dark border"><i class="fas fa-copyright me-1"></i>Thương hiệu: @Model.Brand.BrandName</span>
+                            }
+                            @if (Model.Material != null)
+                            {
+                                <span class="badge bg-light text-dark border"><i class="fas fa-layer-group me-1"></i>Chất liệu: @Model.Material.MaterialName</span>
+                            }
+                            @if (!string.IsNullOrEmpty(Model.TargetGender))
+                            {
+                                <span class="badge bg-light text-dark border"><i class="fas fa-user me-1"></i>@Model.TargetGender</span>
+                            }
+                            @if (!string.IsNullOrEmpty(Model.Season))
+                            {
+                                <span class="badge bg-light text-dark border"><i class="fas fa-sun me-1"></i>@Model.Season</span>
+                            }
+                        </div>
+                    }
+
                     @{
                         var hasVariants = ViewBag.Variants != null && ((System.Collections.IEnumerable)ViewBag.Variants).Cast<object>().Any();
                         var hasSizes = ViewBag.Sizes != null && ((System.Collections.Generic.List<string>)ViewBag.Sizes).Any();
@@ -859,13 +881,21 @@
                             </div>
                         </div>
 
+                        <div id="addToCartAntiForgery" style="display:none;">@Html.AntiForgeryToken()</div>
                         <div class="action-buttons">
                             <button class="btn-add-cart" onclick="addToCart(@Model.Id)" id="addToCartBtn">
                                 <i class="fas fa-shopping-cart"></i>
                                 Thêm Vào Giỏ Hàng
                             </button>
-                            <button class="btn-wishlist" title="Thêm vào yêu thích">
-                                <i class="far fa-heart"></i>
+                            @{
+                                bool isFavDetail = ViewBag.IsInWishlist == true;
+                            }
+                            <button type="button"
+                                    class="btn-wishlist"
+                                    data-product-id="@Model.Id"
+                                    title="Thêm vào yêu thích"
+                                    style="@(isFavDetail ? "background:#e74c3c;color:white;border-color:#e74c3c;" : "")">
+                                <i class="@(isFavDetail ? "fas" : "far") fa-heart"></i>
                             </button>
                         </div>
                     }
@@ -986,7 +1016,8 @@
 
         // Variant data
         var variants = @Html.Raw(ViewBag.Variants != null ? System.Web.Helpers.Json.Encode(ViewBag.Variants) : "[]");
-        var baseStock = @Model.Stock;
+        var baseStock = @Html.Raw(System.Web.Helpers.Json.Encode(Model.Stock));
+        var basePrice = @Html.Raw(System.Web.Helpers.Json.Encode(Model.Price));
 
         // Select variant (size/color)
         function selectVariant(type, value, buttonElement) {
@@ -1026,7 +1057,7 @@
             var selectedColor = document.getElementById('selectedColor').value;
             var variantId = '';
             var variantStock = baseStock;
-            var variantPrice = @Model.Price;
+            var variantPrice = basePrice;
 
             // Find variant that matches selected size and color
             if (variants && variants.length > 0) {
@@ -1074,7 +1105,7 @@
             }
 
             // Update price if variant has different price
-            if (variantId && variantPrice !== @Model.Price) {
+            if (variantId && variantPrice !== basePrice) {
                 // You can update price display here if needed
             }
         }
@@ -1130,6 +1161,7 @@
                     type: 'POST',
                     dataType: 'json',
                     data: {
+                        __RequestVerificationToken: $('#addToCartAntiForgery input[name="__RequestVerificationToken"]').val(),
                         productId: productId,
                         quantity: quantity,
                         productVariantId: variantId || null
@@ -1181,22 +1213,50 @@
                 alert('Có lỗi xảy ra. Vui lòng thử lại.');
             }
         }
+
+        // Wishlist button (persistent)
+        var wishlistBtn = document.querySelector('.btn-wishlist');
+        if (wishlistBtn) {
+            wishlistBtn.addEventListener('click', function () {
+                var button = this;
+                var productId = button.getAttribute('data-product-id') || @Model.Id;
+                var token = $('#addToCartAntiForgery input[name="__RequestVerificationToken"]').val();
+
+                $.ajax({
+                    url: '@Url.Action("Toggle", "Wishlist")',
+                    type: 'POST',
+                    data: {
+                        __RequestVerificationToken: token,
+                        productId: productId
+                    },
+                    success: function (res) {
+                        if (res && res.requireLogin) {
+                            if (confirm(res.message + ' Chuyển đến trang đăng nhập?')) {
+                                window.location.href = '@Url.Action("Login", "Account")';
+                            }
+                            return;
+                        }
+                        if (res && res.success) {
+                            var icon = button.querySelector('i');
+                            if (res.isInWishlist) {
+                                icon.classList.remove('far');
+                                icon.classList.add('fas');
+                                button.style.background = '#e74c3c';
+                                button.style.color = 'white';
+                                button.style.borderColor = '#e74c3c';
+                            } else {
+                                icon.classList.remove('fas');
+                                icon.classList.add('far');
+                                button.style.background = 'white';
+                                button.style.color = '#1a1a1a';
+                                button.style.borderColor = '#e5e5e5';
+                            }
+                        } else if (res && res.message) {
+                            alert(res.message);
+                        }
+                    }
+                });
+            });
         }
-
-        // Wishlist button
-        document.querySelector('.btn-wishlist').addEventListener('click', function () {
-            this.querySelector('i').classList.toggle('far');
-            this.querySelector('i').classList.toggle('fas');
-
-            if (this.querySelector('i').classList.contains('fas')) {
-                this.style.background = '#e74c3c';
-                this.style.color = 'white';
-                this.style.borderColor = '#e74c3c';
-            } else {
-                this.style.background = 'white';
-                this.style.color = '#1a1a1a';
-                this.style.borderColor = '#e5e5e5';
-            }
-        });
     </script>
 }

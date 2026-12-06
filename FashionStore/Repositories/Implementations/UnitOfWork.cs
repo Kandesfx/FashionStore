@@ -2,6 +2,7 @@ using FashionStore.Data;
 using FashionStore.Repositories.Implementations;
 using FashionStore.Repositories.Interfaces;
 using System;
+using System.Data.Entity;
 
 namespace FashionStore.Repositories.Implementations
 {
@@ -27,6 +28,16 @@ namespace FashionStore.Repositories.Implementations
         private ICouponRepository _coupons;
         private ICouponUsageRepository _couponUsages;
         private IProductVariantRepository _productVariants;
+        private IPaymentRepository _payments;
+        private IBrandRepository _brands;
+        private IMaterialRepository _materials;
+        private ISizeRepository _sizes;
+        private IColorRepository _colors;
+        private IProductImageRepository _productImages;
+        private ISupplierRepository _suppliers;
+        private IStockReceiptRepository _stockReceipts;
+        private IPromotionTargetRepository _promotionTargets;
+        private IWishlistRepository _wishlists;
 
         public UnitOfWork(ApplicationDbContext context)
         {
@@ -177,9 +188,67 @@ namespace FashionStore.Repositories.Implementations
             }
         }
 
+        public IPaymentRepository Payments
+        {
+            get
+            {
+                return _payments ?? (_payments = new PaymentRepository(_context));
+            }
+        }
+
+        public IBrandRepository Brands
+        {
+            get { return _brands ?? (_brands = new BrandRepository(_context)); }
+        }
+
+        public IMaterialRepository Materials
+        {
+            get { return _materials ?? (_materials = new MaterialRepository(_context)); }
+        }
+
+        public ISizeRepository Sizes
+        {
+            get { return _sizes ?? (_sizes = new SizeRepository(_context)); }
+        }
+
+        public IColorRepository Colors
+        {
+            get { return _colors ?? (_colors = new ColorRepository(_context)); }
+        }
+
+        public IProductImageRepository ProductImages
+        {
+            get { return _productImages ?? (_productImages = new ProductImageRepository(_context)); }
+        }
+
+        public ISupplierRepository Suppliers
+        {
+            get { return _suppliers ?? (_suppliers = new SupplierRepository(_context)); }
+        }
+
+        public IStockReceiptRepository StockReceipts
+        {
+            get { return _stockReceipts ?? (_stockReceipts = new StockReceiptRepository(_context)); }
+        }
+
+        public IPromotionTargetRepository PromotionTargets
+        {
+            get { return _promotionTargets ?? (_promotionTargets = new PromotionTargetRepository(_context)); }
+        }
+
+        public IWishlistRepository Wishlists
+        {
+            get { return _wishlists ?? (_wishlists = new WishlistRepository(_context)); }
+        }
+
         public int Complete()
         {
             return _context.SaveChanges();
+        }
+
+        public DbContextTransaction BeginTransaction()
+        {
+            return _context.Database.BeginTransaction();
         }
 
         public void Dispose()

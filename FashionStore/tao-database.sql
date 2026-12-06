@@ -1,23 +1,16 @@
--- Script tạo database FashionStore
--- Chạy script này trong SQL Server Management Studio hoặc sqlcmd
+-- Script tạo database eFashionStore (khớp với Web.config)
+-- Chạy script này trong SQL Server Management Studio hoặc sqlcmd nếu chưa có database
 
 USE master;
 GO
 
--- Xóa database nếu đã tồn tại
-IF EXISTS (SELECT name FROM sys.databases WHERE name = 'FashionStore')
+IF DB_ID(N'eFashionStore') IS NULL
 BEGIN
-    ALTER DATABASE [FashionStore] SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
-    DROP DATABASE [FashionStore];
-    PRINT 'Database FashionStore đã được xóa';
+    CREATE DATABASE [eFashionStore];
+    PRINT 'Database eFashionStore đã được tạo thành công!';
+END
+ELSE
+BEGIN
+    PRINT 'Database eFashionStore đã tồn tại, giữ nguyên dữ liệu hiện có.';
 END
 GO
-
--- Tạo database mới
-CREATE DATABASE [FashionStore]
-GO
-
-PRINT 'Database FashionStore đã được tạo thành công!';
-PRINT 'Bây giờ hãy chạy ứng dụng để EF tự động tạo tables và seed dữ liệu.';
-GO
-

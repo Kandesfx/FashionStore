@@ -3,6 +3,7 @@ using System.Linq;
 using System.Web.Mvc;
 using FashionStore.Filters;
 using FashionStore.Models.Entities;
+using FashionStore.Models.ViewModels;
 using FashionStore.Repositories.Interfaces;
 using FashionStore.Services.Interfaces;
 
@@ -55,35 +56,64 @@ namespace FashionStore.Controllers.Admin
             {
                 return HttpNotFound();
             }
+
+            var model = new AdminEditUserViewModel
+            {
+                Id = user.Id,
+                Username = user.Username,
+                Email = user.Email,
+                FullName = user.FullName,
+                Phone = user.Phone,
+                Address = user.Address,
+                RoleId = user.RoleId,
+                IsActive = user.IsActive
+            };
+
             ViewBag.Roles = _roleRepository.GetAll();
-            return View("~/Views/Admin/User/Edit.cshtml", user);
+            return View("~/Views/Admin/User/Edit.cshtml", model);
         }
 
         // POST: Admin/User/Edit/5
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public ActionResult Edit(User user)
+        public ActionResult Edit(AdminEditUserViewModel model)
         {
             if (!ModelState.IsValid)
             {
                 ViewBag.Roles = _roleRepository.GetAll();
-                return View("~/Views/Admin/User/Edit.cshtml", user);
+                return View("~/Views/Admin/User/Edit.cshtml", model);
             }
 
             try
             {
-                var existingUser = _userService.GetById(user.Id);
+                var existingUser = _userService.GetById(model.Id);
                 if (existingUser == null)
                 {
                     return HttpNotFound();
                 }
 
-                existingUser.FullName = user.FullName;
-                existingUser.Phone = user.Phone;
-                existingUser.Address = user.Address;
-                existingUser.Email = user.Email;
-                existingUser.RoleId = user.RoleId;
-                existingUser.IsActive = user.IsActive;
+                var currentUserId = Session["UserId"] != null ? (int)Session["UserId"] : 0;
+                if (existingUser.Id == currentUserId && !model.IsActive)
+                {
+                    ModelState.AddModelError("", "Không thể tự vô hiệu hóa tài khoản Admin đang đăng nhập.");
+                    ViewBag.Roles = _roleRepository.GetAll();
+                    return View("~/Views/Admin/User/Edit.cshtml", model);
+                }
+
+                var userByEmail = _userService.GetByEmail(model.Email);
+                if (userByEmail != null && userByEmail.Id != existingUser.Id)
+                {
+                    ModelState.AddModelError("Email", "Email này đã được sử dụng bởi tài khoản khác.");
+                    ViewBag.Roles = _roleRepository.GetAll();
+                    return View("~/Views/Admin/User/Edit.cshtml", model);
+                }
+
+                existingUser.FullName = model.FullName;
+                existingUser.Phone = model.Phone;
+                existingUser.Address = model.Address;
+                existingUser.Email = model.Email;
+                existingUser.RoleId = model.RoleId;
+                existingUser.IsActive = model.IsActive;
 
                 _userService.Add(existingUser);
                 return RedirectToAction("Index");
@@ -92,7 +122,7 @@ namespace FashionStore.Controllers.Admin
             {
                 ModelState.AddModelError("", ex.Message);
                 ViewBag.Roles = _roleRepository.GetAll();
-                return View("~/Views/Admin/User/Edit.cshtml", user);
+                return View("~/Views/Admin/User/Edit.cshtml", model);
             }
         }
 
@@ -114,6 +144,14 @@ namespace FashionStore.Controllers.Admin
         {
             try
             {
+                var currentUserId = Session["UserId"] != null ? (int)Session["UserId"] : 0;
+                if (id == currentUserId)
+                {
+                    ModelState.AddModelError("", "Không thể tự vô hiệu hóa tài khoản Admin đang đăng nhập.");
+                    var selfUser = _userService.GetById(id);
+                    return View("~/Views/Admin/User/Delete.cshtml", selfUser);
+                }
+
                 var user = _userService.GetById(id);
                 if (user != null)
                 {

@@ -49,45 +49,76 @@ namespace FashionStore.Services.Implementations
             if (orderDetails == null || !orderDetails.Any())
                 throw new ArgumentException("Đơn hàng phải có ít nhất một sản phẩm");
 
-            // Validate order
-            if (!ValidateOrder(orderDetails))
-                throw new InvalidOperationException("Đơn hàng không hợp lệ");
+            // Validate order (bao gồm kiểm tra theo ProductVariant nếu có)
+            ValidateOrder(orderDetails);
 
-            // Calculate total (should already include ShippingFee from OrderController)
-            // If ShippingFee is not set, calculate it here
             var subtotal = CalculateOrderTotal(orderDetails);
             if (order.ShippingFee == 0 && subtotal < 500000)
             {
                 order.ShippingFee = 30000;
             }
-            // Ensure TotalAmount includes ShippingFee
-            if (order.TotalAmount != subtotal + order.ShippingFee)
-            {
-                order.TotalAmount = subtotal + order.ShippingFee;
-            }
+            var expectedTotal = subtotal - order.DiscountAmount + order.ShippingFee;
+            if (expectedTotal < 0) expectedTotal = 0;
+            order.TotalAmount = expectedTotal;
             order.OrderDate = DateTime.Now;
             order.Status = "Pending";
 
-            // Create order
-            _orderRepository.Add(order);
-            _unitOfWork.Complete();
-
-            // Create order details and update stock
-            foreach (var detail in orderDetails)
+            using (var tx = _unitOfWork.BeginTransaction())
             {
-                detail.OrderId = order.Id;
-                _orderDetailRepository.Add(detail);
-                
-                // Update product stock
-                var product = _productRepository.GetById(detail.ProductId);
-                if (product.Stock < detail.Quantity)
-                    throw new InvalidOperationException($"Sản phẩm {product.ProductName} không đủ tồn kho");
-                
-                product.Stock -= detail.Quantity;
-                _productRepository.Update(product);
-            }
+                _orderRepository.Add(order);
+                _unitOfWork.Complete();
 
-            _unitOfWork.Complete();
+                foreach (var detail in orderDetails)
+                {
+                    var product = _productRepository.GetById(detail.ProductId);
+                    if (product == null)
+                        throw new InvalidOperationException($"Không tìm thấy sản phẩm #{detail.ProductId}");
+
+                    detail.OrderId = order.Id;
+                    detail.CostPrice = product.CostPrice;
+                    _orderDetailRepository.Add(detail);
+
+                    if (detail.ProductVariantId.HasValue)
+                    {
+                        var variant = _unitOfWork.ProductVariants.GetById(detail.ProductVariantId.Value);
+                        if (variant == null || !variant.IsActive)
+                            throw new InvalidOperationException($"Biến thể của sản phẩm '{product.ProductName}' không tồn tại.");
+                        if (variant.Stock < detail.Quantity)
+                            throw new InvalidOperationException($"Biến thể của sản phẩm '{product.ProductName}' chỉ còn {variant.Stock} sản phẩm.");
+
+                        variant.Stock -= detail.Quantity;
+                        _unitOfWork.ProductVariants.Update(variant);
+
+                        product.Stock = Math.Max(0, product.Stock - detail.Quantity);
+                        _productRepository.Update(product);
+                    }
+                    else
+                    {
+                        if (product.Stock < detail.Quantity)
+                            throw new InvalidOperationException($"Sản phẩm {product.ProductName} không đủ tồn kho");
+
+                        product.Stock -= detail.Quantity;
+                        _productRepository.Update(product);
+                    }
+
+                    _unitOfWork.InventoryTransactions.Add(new InventoryTransaction
+                    {
+                        ProductId = detail.ProductId,
+                        ProductVariantId = detail.ProductVariantId,
+                        OrderId = order.Id,
+                        UnitCost = product.CostPrice,
+                        TransactionType = "Sale",
+                        Quantity = detail.Quantity,
+                        ReferenceCode = $"ORD-{order.Id}",
+                        Notes = $"Bán hàng - Đơn hàng #{order.Id}",
+                        CreatedByUserId = order.UserId > 0 ? (int?)order.UserId : null,
+                        CreatedDate = DateTime.Now
+                    });
+                }
+
+                _unitOfWork.Complete();
+                tx.Commit();
+            }
         }
 
         public void UpdateOrderStatus(int orderId, string status)
@@ -102,6 +133,24 @@ namespace FashionStore.Services.Implementations
                 throw new ArgumentException("Trạng thái không hợp lệ");
 
             order.Status = status;
+            order.UpdatedDate = DateTime.Now;
+
+            switch (status)
+            {
+                case "Processing":
+                    if (!order.ApprovedDate.HasValue) order.ApprovedDate = DateTime.Now;
+                    break;
+                case "Shipped":
+                    if (!order.ShippedDate.HasValue) order.ShippedDate = DateTime.Now;
+                    break;
+                case "Delivered":
+                    if (!order.CompletedDate.HasValue) order.CompletedDate = DateTime.Now;
+                    break;
+                case "Cancelled":
+                    if (!order.CancelledDate.HasValue) order.CancelledDate = DateTime.Now;
+                    break;
+            }
+
             _orderRepository.Update(order);
             _unitOfWork.Complete();
         }
@@ -135,25 +184,52 @@ namespace FashionStore.Services.Implementations
             if (order.Status != "Pending" && order.Status != "Paid")
                 throw new InvalidOperationException("Chỉ có thể hủy đơn hàng khi đang ở trạng thái Pending hoặc Paid");
 
-            // Trả lại tồn kho cho các sản phẩm trong đơn hàng
-            if (order.OrderDetails != null && order.OrderDetails.Any())
+            using (var tx = _unitOfWork.BeginTransaction())
             {
-                foreach (var detail in order.OrderDetails)
+                // Trả lại tồn kho cho các sản phẩm/biến thể trong đơn hàng
+                if (order.OrderDetails != null && order.OrderDetails.Any())
                 {
-                    var product = _productRepository.GetById(detail.ProductId);
-                    if (product != null)
+                    foreach (var detail in order.OrderDetails)
                     {
-                        product.Stock += detail.Quantity;
-                        _productRepository.Update(product);
+                        if (detail.ProductVariantId.HasValue)
+                        {
+                            var variant = _unitOfWork.ProductVariants.GetById(detail.ProductVariantId.Value);
+                            if (variant != null)
+                            {
+                                variant.Stock += detail.Quantity;
+                                _unitOfWork.ProductVariants.Update(variant);
+                            }
+                        }
+
+                        var product = _productRepository.GetById(detail.ProductId);
+                        if (product != null)
+                        {
+                            product.Stock += detail.Quantity;
+                            _productRepository.Update(product);
+                        }
+
+                        _unitOfWork.InventoryTransactions.Add(new InventoryTransaction
+                        {
+                            ProductId = detail.ProductId,
+                            ProductVariantId = detail.ProductVariantId,
+                            OrderId = order.Id,
+                            UnitCost = detail.CostPrice ?? product?.CostPrice,
+                            TransactionType = "Return",
+                            Quantity = detail.Quantity,
+                            ReferenceCode = $"ORD-{order.Id}",
+                            Notes = $"Hoàn kho hủy đơn hàng #{order.Id}",
+                            CreatedByUserId = order.UserId > 0 ? (int?)order.UserId : null,
+                            CreatedDate = DateTime.Now
+                        });
                     }
                 }
-            }
 
-            // Cập nhật trạng thái đơn hàng
-            order.Status = "Cancelled";
-            order.CancelledDate = DateTime.Now;
-            _orderRepository.Update(order);
-            _unitOfWork.Complete();
+                order.Status = "Cancelled";
+                order.CancelledDate = DateTime.Now;
+                _orderRepository.Update(order);
+                _unitOfWork.Complete();
+                tx.Commit();
+            }
         }
 
         public decimal CalculateOrderTotal(List<OrderDetail> orderDetails)
@@ -169,6 +245,9 @@ namespace FashionStore.Services.Implementations
             {
                 throw new InvalidOperationException("Giỏ hàng trống. Vui lòng thêm sản phẩm vào giỏ hàng trước khi đặt hàng.");
             }
+
+            var qtyByProduct = new Dictionary<int, int>();
+            var qtyByVariant = new Dictionary<int, int>();
 
             foreach (var detail in orderDetails)
             {
@@ -187,20 +266,42 @@ namespace FashionStore.Services.Implementations
                 {
                     throw new InvalidOperationException($"Không tìm thấy sản phẩm với mã: {detail.ProductId}");
                 }
-                
+
                 if (!product.IsActive)
                 {
                     throw new InvalidOperationException($"Sản phẩm '{product.ProductName}' đã ngừng bán.");
                 }
-                
+
                 if (detail.Quantity <= 0)
                 {
                     throw new InvalidOperationException($"Số lượng sản phẩm '{product.ProductName}' phải lớn hơn 0.");
                 }
-                
-                if (product.Stock < detail.Quantity)
+
+                if (detail.ProductVariantId.HasValue)
                 {
-                    throw new InvalidOperationException($"Sản phẩm '{product.ProductName}' chỉ còn {product.Stock} sản phẩm trong kho. Vui lòng giảm số lượng.");
+                    var variant = _unitOfWork.ProductVariants.GetById(detail.ProductVariantId.Value);
+                    if (variant == null || !variant.IsActive || variant.ProductId != detail.ProductId)
+                    {
+                        throw new InvalidOperationException($"Biến thể của sản phẩm '{product.ProductName}' không tồn tại hoặc đã ngừng bán.");
+                    }
+
+                    var currentVariantQty = qtyByVariant.ContainsKey(variant.Id) ? qtyByVariant[variant.Id] : 0;
+                    var totalVariantQty = currentVariantQty + detail.Quantity;
+                    if (variant.Stock < totalVariantQty)
+                    {
+                        throw new InvalidOperationException($"Sản phẩm '{product.ProductName}' ({variant.Size}/{variant.Color}) chỉ còn {variant.Stock} sản phẩm trong kho.");
+                    }
+                    qtyByVariant[variant.Id] = totalVariantQty;
+                }
+                else
+                {
+                    var currentProductQty = qtyByProduct.ContainsKey(product.Id) ? qtyByProduct[product.Id] : 0;
+                    var totalProductQty = currentProductQty + detail.Quantity;
+                    if (product.Stock < totalProductQty)
+                    {
+                        throw new InvalidOperationException($"Sản phẩm '{product.ProductName}' chỉ còn {product.Stock} sản phẩm trong kho. Vui lòng giảm số lượng.");
+                    }
+                    qtyByProduct[product.Id] = totalProductQty;
                 }
             }
             return true;
@@ -214,93 +315,80 @@ namespace FashionStore.Services.Implementations
 
         public OrderStatistics GetOrderStatistics()
         {
-            var orders = GetAll().ToList();
+            var ordersQuery = _orderRepository.Query(asNoTracking: true);
             return new OrderStatistics
             {
-                TotalOrders = orders.Count,
-                TotalRevenue = orders.Where(o => o.Status == "Delivered").Sum(o => o.TotalAmount),
-                PendingOrders = orders.Count(o => o.Status == "Pending"),
-                CompletedOrders = orders.Count(o => o.Status == "Delivered")
+                TotalOrders = ordersQuery.Count(),
+                TotalRevenue = ordersQuery.Where(o => o.Status == "Delivered").Select(o => (decimal?)o.TotalAmount).Sum() ?? 0m,
+                PendingOrders = ordersQuery.Count(o => o.Status == "Pending"),
+                CompletedOrders = ordersQuery.Count(o => o.Status == "Delivered")
             };
         }
 
         public decimal GetRevenueByDateRange(DateTime startDate, DateTime endDate)
         {
-            return _orderRepository.Find(o => o.OrderDate >= startDate && o.OrderDate <= endDate && o.Status == "Delivered")
-                .Sum(o => o.TotalAmount);
+            return _orderRepository.Query(asNoTracking: true)
+                .Where(o => o.OrderDate >= startDate && o.OrderDate <= endDate && o.Status == "Delivered")
+                .Select(o => (decimal?)o.TotalAmount)
+                .Sum() ?? 0m;
         }
 
         public int GetOrderCountByDateRange(DateTime startDate, DateTime endDate)
         {
-            return _orderRepository.Find(o => o.OrderDate >= startDate && o.OrderDate <= endDate).Count();
+            return _orderRepository.Query(asNoTracking: true)
+                .Count(o => o.OrderDate >= startDate && o.OrderDate <= endDate);
         }
 
         public IEnumerable<TopProductViewModel> GetTopSellingProducts(int topCount = 10, DateTime? startDate = null, DateTime? endDate = null)
         {
-            var allOrderDetails = _orderDetailRepository.GetAll().ToList();
-            var allOrders = _orderRepository.GetAll().ToList();
-            var allProducts = _productRepository.GetAll().ToList();
-            
-            // Join order details with orders
-            var orderDetailsWithOrders = allOrderDetails
-                .Join(allOrders, 
-                    od => od.OrderId, 
-                    o => o.Id, 
-                    (od, o) => new { OrderDetail = od, Order = o })
-                .Where(x => x.Order.Status == "Delivered");
-            
+            var ordersQuery = _orderRepository.Query(asNoTracking: true)
+                .Where(o => o.Status == "Delivered");
+
             if (startDate.HasValue && endDate.HasValue)
             {
-                orderDetailsWithOrders = orderDetailsWithOrders
-                    .Where(x => x.Order.OrderDate >= startDate.Value && x.Order.OrderDate <= endDate.Value);
+                ordersQuery = ordersQuery.Where(o => o.OrderDate >= startDate.Value && o.OrderDate <= endDate.Value);
             }
 
-            // Join with products
-            var orderDetailsWithProducts = orderDetailsWithOrders
-                .Join(allProducts,
-                    x => x.OrderDetail.ProductId,
-                    p => p.Id,
-                    (x, p) => new { x.OrderDetail, x.Order, Product = p });
+            var query = from od in _orderDetailRepository.Query(asNoTracking: true)
+                        join o in ordersQuery on od.OrderId equals o.Id
+                        join p in _productRepository.Query(asNoTracking: true) on od.ProductId equals p.Id
+                        group od by new { od.ProductId, p.ProductName, p.ImageUrl } into g
+                        select new TopProductViewModel
+                        {
+                            ProductId = g.Key.ProductId,
+                            ProductName = g.Key.ProductName,
+                            ImageUrl = g.Key.ImageUrl ?? "",
+                            QuantitySold = g.Sum(x => x.Quantity),
+                            Revenue = g.Sum(x => x.SubTotal)
+                        };
 
-            var topProducts = orderDetailsWithProducts
-                .GroupBy(x => new { 
-                    x.OrderDetail.ProductId, 
-                    ProductName = x.Product.ProductName,
-                    ImageUrl = x.Product.ImageUrl ?? ""
-                })
-                .Select(g => new TopProductViewModel
-                {
-                    ProductId = g.Key.ProductId,
-                    ProductName = g.Key.ProductName,
-                    QuantitySold = g.Sum(x => x.OrderDetail.Quantity),
-                    Revenue = g.Sum(x => x.OrderDetail.SubTotal),
-                    ImageUrl = g.Key.ImageUrl
-                })
+            return query
                 .OrderByDescending(p => p.QuantitySold)
                 .Take(topCount)
                 .ToList();
-
-            return topProducts;
         }
 
         public List<RevenueChartData> GetRevenueByMonth(int months = 6)
         {
             var endDate = DateTime.Now;
-            var startDate = endDate.AddMonths(-months);
-            
-            var orders = _orderRepository.Find(o => o.OrderDate >= startDate && o.OrderDate <= endDate && o.Status == "Delivered")
+            var firstMonthRef = endDate.AddMonths(-(months - 1));
+            var startDate = new DateTime(firstMonthRef.Year, firstMonthRef.Month, 1);
+
+            var orders = _orderRepository.Query(asNoTracking: true)
+                .Where(o => o.OrderDate >= startDate && o.OrderDate <= endDate && o.Status == "Delivered")
+                .Select(o => new { o.OrderDate, o.TotalAmount })
                 .ToList();
 
             var result = new List<RevenueChartData>();
-            
+
             for (int i = months - 1; i >= 0; i--)
             {
-                var monthStart = endDate.AddMonths(-i).Date;
-                monthStart = new DateTime(monthStart.Year, monthStart.Month, 1);
-                var monthEnd = monthStart.AddMonths(1).AddDays(-1);
-                
-                var monthOrders = orders.Where(o => o.OrderDate >= monthStart && o.OrderDate <= monthEnd).ToList();
-                
+                var monthRef = endDate.AddMonths(-i);
+                var monthStart = new DateTime(monthRef.Year, monthRef.Month, 1);
+                var nextMonthStart = monthStart.AddMonths(1);
+
+                var monthOrders = orders.Where(o => o.OrderDate >= monthStart && o.OrderDate < nextMonthStart).ToList();
+
                 result.Add(new RevenueChartData
                 {
                     Month = monthStart.ToString("MM/yyyy"),
@@ -314,13 +402,18 @@ namespace FashionStore.Services.Implementations
 
         public List<OrderChartData> GetOrdersByStatusChart()
         {
-            var orders = GetAll().ToList();
-            var statuses = new[] { "Pending", "Processing", "Shipped", "Delivered", "Cancelled" };
-            
+            var countsByStatus = _orderRepository.Query(asNoTracking: true)
+                .GroupBy(o => o.Status)
+                .Select(g => new { Status = g.Key, Count = g.Count() })
+                .ToList()
+                .ToDictionary(x => x.Status ?? string.Empty, x => x.Count, StringComparer.OrdinalIgnoreCase);
+
+            var statuses = new[] { "Pending", "Paid", "Processing", "Shipped", "Delivered", "Cancelled" };
+
             return statuses.Select(status => new OrderChartData
             {
                 Status = status,
-                Count = orders.Count(o => o.Status == status)
+                Count = countsByStatus.ContainsKey(status) ? countsByStatus[status] : 0
             }).ToList();
         }
     }

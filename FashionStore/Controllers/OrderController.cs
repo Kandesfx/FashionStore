@@ -2,7 +2,6 @@ using System;
 using System.Linq;
 using System.Web.Mvc;
 using FashionStore.Filters;
-using System.Threading.Tasks;
 using FashionStore.Models.Entities;
 using FashionStore.Models.ViewModels;
 using FashionStore.Services.Interfaces;
@@ -14,13 +13,19 @@ namespace FashionStore.Controllers
     {
         private readonly IOrderService _orderService;
         private readonly ICartService _cartService;
-        private readonly IMomoPaymentService _momoPaymentService;
+        private readonly ISePayService _sePayService;
+        private readonly ICouponService _couponService;
 
-        public OrderController(IOrderService orderService, ICartService cartService, IMomoPaymentService momoPaymentService)
+        public OrderController(
+            IOrderService orderService,
+            ICartService cartService,
+            ISePayService sePayService,
+            ICouponService couponService)
         {
             _orderService = orderService;
             _cartService = cartService;
-            _momoPaymentService = momoPaymentService;
+            _sePayService = sePayService;
+            _couponService = couponService;
         }
 
         // GET: Order/Checkout
@@ -28,6 +33,7 @@ namespace FashionStore.Controllers
         {
             var userId = GetCurrentUserId();
             var cart = _cartService.GetCartViewModel(userId);
+            ApplyCouponToCart(userId, cart);
             
             if (cart == null || !cart.Items.Any())
             {
@@ -50,18 +56,20 @@ namespace FashionStore.Controllers
         // POST: Order/Checkout
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<ActionResult> Checkout(CheckoutViewModel model)
+        public ActionResult Checkout(CheckoutViewModel model)
         {
             if (!ModelState.IsValid)
             {
                 var userId = GetCurrentUserId();
                 var cart = _cartService.GetCartViewModel(userId);
+                ApplyCouponToCart(userId, cart);
                 ViewBag.Cart = cart;
                 return View(model);
             }
             
             var userId2 = GetCurrentUserId();
             var cart2 = _cartService.GetCartViewModel(userId2);
+            ApplyCouponToCart(userId2, cart2);
             
             if (cart2 == null || !cart2.Items.Any())
             {
@@ -92,8 +100,11 @@ namespace FashionStore.Controllers
             var orderDetails = cart2.Items.Select(ci => new OrderDetail
             {
                 ProductId = ci.ProductId,
+                ProductVariantId = ci.ProductVariantId,
+                Size = ci.Size,
+                Color = ci.Color,
                 Quantity = ci.Quantity,
-                UnitPrice = ci.FinalPrice,
+                UnitPrice = ci.Quantity > 0 ? ci.SubTotal / ci.Quantity : ci.FinalPrice,
                 SubTotal = ci.SubTotal
             }).ToList();
             
@@ -101,11 +112,44 @@ namespace FashionStore.Controllers
             var subtotal = orderDetails.Sum(od => od.SubTotal);
             var shippingFee = subtotal >= 500000 ? 0 : 30000;
             order.ShippingFee = shippingFee;
-            order.TotalAmount = subtotal + shippingFee;
+
+            // Apply coupon/discount
+            var couponCode = Session["CouponCode"] as string;
+            decimal discount = 0;
+            if (!string.IsNullOrWhiteSpace(couponCode) && _couponService != null)
+            {
+                if (_couponService.IsCouponApplicable(couponCode, subtotal, userId2))
+                {
+                    discount = _couponService.CalculateDiscount(couponCode, subtotal);
+                    order.CouponCode = couponCode;
+                    order.DiscountAmount = discount;
+                }
+                else
+                {
+                    Session.Remove("CouponCode");
+                    Session.Remove("CouponDiscount");
+                }
+            }
+
+            order.TotalAmount = Math.Max(0, subtotal - discount + shippingFee);
             
             try
             {
                 _orderService.CreateOrder(order, orderDetails);
+
+                // Ghi nhận sử dụng coupon
+                if (discount > 0 && !string.IsNullOrWhiteSpace(order.CouponCode) && _couponService != null)
+                {
+                    var coupon = _couponService.GetByCode(order.CouponCode);
+                    if (coupon != null)
+                    {
+                        _couponService.RecordUsage(coupon.Id, order.Id, userId2, discount);
+                    }
+                }
+
+                // Clear coupon after order
+                Session.Remove("CouponCode");
+                Session.Remove("CouponDiscount");
             }
             catch (InvalidOperationException ex)
             {
@@ -120,47 +164,12 @@ namespace FashionStore.Controllers
                 return View(model);
             }
             
-            if (model.PaymentMethod == "MoMo")
+            if (string.Equals(model.PaymentMethod, "SePay", StringComparison.OrdinalIgnoreCase))
             {
-                try
-                {
-                    var momoResponse = await _momoPaymentService.CreatePaymentAsync(
-                        order.Id.ToString(),
-                        order.TotalAmount,
-                        $"Thanh toán đơn hàng #{order.Id}");
-
-                    if (momoResponse == null || momoResponse.ResultCode != 0 || string.IsNullOrEmpty(momoResponse.PayUrl))
-                    {
-                        ModelState.AddModelError("", "Không tạo được liên kết thanh toán MoMo. Vui lòng thử lại hoặc chọn phương thức khác.");
-                        ViewBag.Cart = cart2;
-                        return View(model);
-                    }
-
-                    var momoVm = new MomoPaymentViewModel
-                    {
-                        OrderId = order.Id,
-                        Amount = order.TotalAmount,
-                        PayUrl = momoResponse.PayUrl,
-                        QrCodeUrl = string.IsNullOrEmpty(momoResponse.QrCodeUrl) ? null : momoResponse.QrCodeUrl,
-                        Deeplink = string.IsNullOrEmpty(momoResponse.Deeplink) ? null : momoResponse.Deeplink,
-                        OrderInfo = $"Đơn hàng #{order.Id}"
-                    };
-
-                    // Không xóa giỏ ngay để tránh mất sản phẩm khi user chưa thanh toán
-                    ViewBag.Cart = cart2;
-                    ViewBag.MomoPayment = momoVm;
-                    ViewBag.ShowMomoModal = true;
-                    ModelState.Clear();
-                    return View(model);
-                }
-                catch (System.Exception ex)
-                {
-                    ModelState.AddModelError("", "Thanh toán MoMo gặp lỗi: " + ex.Message);
-                    ViewBag.Cart = cart2;
-                    return View(model);
-                }
+                // Không xóa giỏ ngay; SePayWebhook sẽ tự xóa giỏ khi chuyển khoản thành công
+                return RedirectToAction("SePayQr", "Payment", new { orderId = order.Id });
             }
-            
+
             // Clear cart for COD
             _cartService.ClearCart(userId2);
             return RedirectToAction("Confirmation", new { orderId = order.Id });
@@ -336,6 +345,16 @@ namespace FashionStore.Controllers
         private int GetCurrentUserId()
         {
             return Session["UserId"] != null ? (int)Session["UserId"] : 0;
+        }
+
+        private void ApplyCouponToCart(int userId, CartViewModel cartViewModel)
+        {
+            var sessionCode = Session["CouponCode"] as string;
+            if (!_cartService.ApplyCouponToCart(userId, cartViewModel, sessionCode) && !string.IsNullOrWhiteSpace(sessionCode))
+            {
+                Session.Remove("CouponCode");
+                Session.Remove("CouponDiscount");
+            }
         }
     }
 }

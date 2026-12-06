@@ -14,15 +14,22 @@ namespace FashionStore.Services.Implementations
         private readonly ICartItemRepository _cartItemRepository;
         private readonly IProductRepository _productRepository;
         private readonly IProductVariantService _productVariantService;
+        private readonly ICouponService _couponService;
         private readonly IUnitOfWork _unitOfWork;
 
-        public CartService(ICartRepository cartRepository, ICartItemRepository cartItemRepository, 
-            IProductRepository productRepository, IProductVariantService productVariantService, IUnitOfWork unitOfWork)
+        public CartService(
+            ICartRepository cartRepository,
+            ICartItemRepository cartItemRepository,
+            IProductRepository productRepository,
+            IProductVariantService productVariantService,
+            ICouponService couponService,
+            IUnitOfWork unitOfWork)
         {
             _cartRepository = cartRepository;
             _cartItemRepository = cartItemRepository;
             _productRepository = productRepository;
             _productVariantService = productVariantService;
+            _couponService = couponService;
             _unitOfWork = unitOfWork;
         }
 
@@ -110,7 +117,7 @@ namespace FashionStore.Services.Implementations
             _unitOfWork.Complete();
         }
 
-        public void UpdateCartItem(int cartItemId, int quantity)
+        public void UpdateCartItem(int userId, int cartItemId, int quantity)
         {
             if (quantity <= 0)
                 throw new ArgumentException("Số lượng phải lớn hơn 0");
@@ -119,29 +126,47 @@ namespace FashionStore.Services.Implementations
             if (cartItem == null)
                 throw new InvalidOperationException("Sản phẩm không tồn tại trong giỏ hàng");
 
+            var cart = GetCartByUserId(userId);
+            if (cart == null || cartItem.CartId != cart.Id)
+                throw new UnauthorizedAccessException("Bạn không có quyền thao tác trên mục giỏ hàng này.");
+
             var product = _productRepository.GetById(cartItem.ProductId);
-            if (product.Stock < quantity)
+            if (product == null || !product.IsActive)
+                throw new InvalidOperationException("Sản phẩm không tồn tại hoặc đã ngừng bán");
+
+            int availableStock = product.Stock;
+            if (cartItem.ProductVariantId.HasValue)
+            {
+                var variant = _productVariantService.GetByProductId(cartItem.ProductId)
+                    .FirstOrDefault(v => v.Id == cartItem.ProductVariantId.Value && v.IsActive);
+                if (variant == null)
+                    throw new InvalidOperationException("Biến thể sản phẩm không tồn tại hoặc đã ngừng bán");
+                availableStock = variant.Stock;
+            }
+
+            if (availableStock < quantity)
                 throw new InvalidOperationException("Số lượng tồn kho không đủ");
 
             cartItem.Quantity = quantity;
             _cartItemRepository.Update(cartItem);
 
-            var cart = _cartRepository.GetById(cartItem.CartId);
             cart.UpdatedDate = DateTime.Now;
             _cartRepository.Update(cart);
             _unitOfWork.Complete();
         }
 
-        public void RemoveCartItem(int cartItemId)
+        public void RemoveCartItem(int userId, int cartItemId)
         {
             var cartItem = _cartItemRepository.GetById(cartItemId);
             if (cartItem == null)
                 throw new InvalidOperationException("Sản phẩm không tồn tại trong giỏ hàng");
 
-            var cartId = cartItem.CartId;
+            var cart = GetCartByUserId(userId);
+            if (cart == null || cartItem.CartId != cart.Id)
+                throw new UnauthorizedAccessException("Bạn không có quyền thao tác trên mục giỏ hàng này.");
+
             _cartItemRepository.Remove(cartItem);
 
-            var cart = _cartRepository.GetById(cartId);
             cart.UpdatedDate = DateTime.Now;
             _cartRepository.Update(cart);
             _unitOfWork.Complete();
@@ -198,13 +223,49 @@ namespace FashionStore.Services.Implementations
                         : ci.Product.FinalPrice)
                 }).ToList();
 
+            var totalAmount = items.Sum(i => i.SubTotal);
+            var shippingFee = totalAmount >= 500000 ? 0 : (items.Any() ? 30000 : 0);
+
             return new CartViewModel
             {
                 CartId = cart.Id,
                 Items = items,
-                TotalAmount = items.Sum(i => i.SubTotal),
-                TotalItems = items.Sum(i => i.Quantity)
+                TotalAmount = totalAmount,
+                TotalItems = items.Sum(i => i.Quantity),
+                ShippingFee = shippingFee,
+                DiscountAmount = 0,
+                CouponCode = null,
+                GrandTotal = totalAmount + shippingFee
             };
+        }
+
+        public bool ApplyCouponToCart(int userId, CartViewModel cartViewModel, string couponCode)
+        {
+            if (cartViewModel == null)
+                return false;
+
+            var subtotal = cartViewModel.TotalAmount;
+            var shipping = cartViewModel.ShippingFee;
+
+            cartViewModel.CouponCode = null;
+            cartViewModel.DiscountAmount = 0;
+
+            bool isValid = false;
+            if (!string.IsNullOrWhiteSpace(couponCode) && _couponService != null)
+            {
+                var normalized = couponCode.Trim().ToUpper();
+                if (_couponService.IsCouponApplicable(normalized, subtotal, userId))
+                {
+                    cartViewModel.CouponCode = normalized;
+                    cartViewModel.DiscountAmount = _couponService.CalculateDiscount(normalized, subtotal);
+                    isValid = true;
+                }
+            }
+
+            var total = subtotal - cartViewModel.DiscountAmount + shipping;
+            if (total < 0) total = 0;
+            cartViewModel.GrandTotal = total;
+            return isValid;
         }
 
         public decimal CalculateCartTotal(int userId)
@@ -235,10 +296,23 @@ namespace FashionStore.Services.Implementations
                 return false;
 
             var items = _cartItemRepository.GetCartItemsWithProduct(cart.Id).ToList();
+            if (!items.Any())
+                return false;
+
             foreach (var item in items)
             {
-                if (item.Product.Stock < item.Quantity)
+                if (item.Product == null || !item.Product.IsActive)
                     return false;
+
+                if (item.ProductVariantId.HasValue)
+                {
+                    if (item.ProductVariant == null || !item.ProductVariant.IsActive || item.ProductVariant.Stock < item.Quantity)
+                        return false;
+                }
+                else if (item.Product.Stock < item.Quantity)
+                {
+                    return false;
+                }
             }
             return true;
         }

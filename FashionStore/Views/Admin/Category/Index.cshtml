@@ -1,0 +1,77 @@
+@model IEnumerable<FashionStore.Models.Entities.Category>
+@{
+    ViewBag.Title = "Quản lý danh mục";
+    Layout = "~/Views/Shared/_AdminLayout.cshtml";
+    var counts = ViewBag.ProductCounts as System.Collections.Generic.Dictionary<int, int> ?? new System.Collections.Generic.Dictionary<int, int>();
+    var parentMap = ViewBag.ParentMap as System.Collections.Generic.Dictionary<int, string> ?? new System.Collections.Generic.Dictionary<int, string>();
+}
+
+<div class="admin-card">
+    <div class="card-header">
+        <h5 class="card-title"><i class="fas fa-sitemap me-2"></i>Danh sách danh mục</h5>
+        <a href="@Url.Action("Create", "AdminCategory")" class="btn btn-primary btn-sm">
+            <i class="fas fa-plus me-1"></i>Thêm danh mục
+        </a>
+    </div>
+
+    <div class="table-responsive p-3">
+        <table class="table table-hover align-middle">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Tên danh mục</th>
+                    <th>Danh mục cha</th>
+                    <th>Slug</th>
+                    <th>Thứ tự</th>
+                    <th>Số SP</th>
+                    <th>Trạng thái</th>
+                    <th class="text-end">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model != null && Model.Any())
+                {
+                    foreach (var item in Model)
+                    {
+                        var prodCount = counts.ContainsKey(item.Id) ? counts[item.Id] : 0;
+                        var parentName = item.ParentCategoryId.HasValue && parentMap.ContainsKey(item.ParentCategoryId.Value)
+                            ? parentMap[item.ParentCategoryId.Value]
+                            : "— (Gốc)";
+                        <tr>
+                            <td>#@item.Id</td>
+                            <td><strong>@item.CategoryName</strong></td>
+                            <td>@parentName</td>
+                            <td><code>@(item.Slug ?? "-")</code></td>
+                            <td>@item.DisplayOrder</td>
+                            <td><span class="badge bg-info text-dark">@prodCount</span></td>
+                            <td>
+                                @if (item.IsActive)
+                                {
+                                    <span class="badge bg-success">Hiển thị</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-secondary">Đang ẩn</span>
+                                }
+                            </td>
+                            <td class="text-end">
+                                <a href="@Url.Action("Edit", "AdminCategory", new { id = item.Id })" class="btn btn-sm btn-outline-primary">
+                                    <i class="fas fa-edit"></i>
+                                </a>
+                                @using (Html.BeginForm("Delete", "AdminCategory", new { id = item.Id }, FormMethod.Post, new { @class = "d-inline", onsubmit = "return confirm('Bạn có chắc muốn ẩn danh mục này?');" }))
+                                {
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="btn btn-sm btn-outline-danger"><i class="fas fa-trash"></i></button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                }
+                else
+                {
+                    <tr><td colspan="8" class="text-center text-muted py-4">Chưa có danh mục nào.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

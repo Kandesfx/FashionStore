@@ -1,0 +1,56 @@
+@model IEnumerable<FashionStore.Models.Entities.StockReceipt>
+@{
+    ViewBag.Title = "Quản lý phiếu nhập kho";
+    Layout = "~/Views/Shared/_AdminLayout.cshtml";
+}
+
+<div class="admin-card">
+    <div class="card-header">
+        <h5 class="card-title"><i class="fas fa-file-invoice me-2"></i>Danh sách phiếu nhập kho</h5>
+        <a href="@Url.Action("Create", "AdminStockReceipt")" class="btn btn-primary btn-sm">
+            <i class="fas fa-plus me-1"></i>Tạo phiếu nhập kho
+        </a>
+    </div>
+
+    <div class="table-responsive p-3">
+        <table class="table table-hover align-middle">
+            <thead>
+                <tr>
+                    <th>Mã phiếu</th>
+                    <th>Nhà cung cấp</th>
+                    <th>Ngày nhập</th>
+                    <th>Người lập</th>
+                    <th>Tổng tiền</th>
+                    <th>Trạng thái</th>
+                    <th class="text-end">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model != null && Model.Any())
+                {
+                    foreach (var r in Model)
+                    {
+                        var badgeClass = r.Status == "Completed" ? "bg-success" : (r.Status == "Cancelled" ? "bg-danger" : "bg-warning text-dark");
+                        <tr>
+                            <td><code>@r.ReceiptCode</code></td>
+                            <td>@(r.Supplier?.SupplierName ?? "-")</td>
+                            <td>@r.ReceiptDate.ToString("dd/MM/yyyy HH:mm")</td>
+                            <td>@(r.ReceivedBy?.FullName ?? "-")</td>
+                            <td><strong>@r.TotalAmount.ToString("N0") đ</strong></td>
+                            <td><span class="badge @badgeClass">@r.Status</span></td>
+                            <td class="text-end">
+                                <a href="@Url.Action("Details", "AdminStockReceipt", new { id = r.Id })" class="btn btn-sm btn-outline-primary">
+                                    <i class="fas fa-eye me-1"></i>Chi tiết
+                                </a>
+                            </td>
+                        </tr>
+                    }
+                }
+                else
+                {
+                    <tr><td colspan="7" class="text-center text-muted py-4">Chưa có phiếu nhập kho nào.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

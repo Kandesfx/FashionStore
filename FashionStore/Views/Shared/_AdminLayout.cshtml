@@ -49,6 +49,36 @@
                         </a>
                     </li>
                     <li class="nav-item">
+                        <a href="@Url.Action("Index", "AdminCategory")" class="nav-link @(ViewContext.RouteData.Values["controller"].ToString() == "AdminCategory" ? "active" : "")">
+                            <i class="fas fa-sitemap"></i>
+                            <span>Danh mục</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="@Url.Action("Index", "AdminBrand")" class="nav-link @(ViewContext.RouteData.Values["controller"].ToString() == "AdminBrand" ? "active" : "")">
+                            <i class="fas fa-copyright"></i>
+                            <span>Thương hiệu</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="@Url.Action("Index", "AdminAttribute")" class="nav-link @(ViewContext.RouteData.Values["controller"].ToString() == "AdminAttribute" ? "active" : "")">
+                            <i class="fas fa-swatchbook"></i>
+                            <span>Size / Màu / Vải</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="@Url.Action("Index", "AdminSupplier")" class="nav-link @(ViewContext.RouteData.Values["controller"].ToString() == "AdminSupplier" ? "active" : "")">
+                            <i class="fas fa-truck-loading"></i>
+                            <span>Nhà cung cấp</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="@Url.Action("Index", "AdminStockReceipt")" class="nav-link @(ViewContext.RouteData.Values["controller"].ToString() == "AdminStockReceipt" ? "active" : "")">
+                            <i class="fas fa-file-invoice"></i>
+                            <span>Phiếu nhập kho</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
                         <a href="@Url.Action("Index", "AdminOrder")" class="nav-link @(ViewContext.RouteData.Values["controller"].ToString() == "AdminOrder" ? "active" : "")">
                             <i class="fas fa-shopping-cart"></i>
                             <span>Đơn hàng</span>

@@ -1,5 +1,6 @@
 using System;
 using Unity;
+using Unity.AspNet.Mvc;
 using Unity.Lifetime;
 using FashionStore.Data;
 using FashionStore.Repositories.Interfaces;
@@ -35,11 +36,10 @@ namespace FashionStore
         /// <param name="container">The unity container to configure.</param>
         public static void RegisterTypes(IUnityContainer container)
         {
-            // Register DbContext
-            container.RegisterType<ApplicationDbContext>(new HierarchicalLifetimeManager());
+            // Register DbContext & Unit of Work per HTTP request
+            container.RegisterType<ApplicationDbContext>(new PerRequestLifetimeManager());
 
-            // Register Unit of Work
-            container.RegisterType<IUnitOfWork, UnitOfWork>(new HierarchicalLifetimeManager());
+            container.RegisterType<IUnitOfWork, UnitOfWork>(new PerRequestLifetimeManager());
 
             // Register Repositories
             container.RegisterType<IProductRepository, ProductRepository>();
@@ -60,6 +60,16 @@ namespace FashionStore
             container.RegisterType<ICouponRepository, CouponRepository>();
             container.RegisterType<ICouponUsageRepository, CouponUsageRepository>();
             container.RegisterType<IProductVariantRepository, ProductVariantRepository>();
+            container.RegisterType<IPaymentRepository, PaymentRepository>();
+            container.RegisterType<IBrandRepository, BrandRepository>();
+            container.RegisterType<IMaterialRepository, MaterialRepository>();
+            container.RegisterType<ISizeRepository, SizeRepository>();
+            container.RegisterType<IColorRepository, ColorRepository>();
+            container.RegisterType<IProductImageRepository, ProductImageRepository>();
+            container.RegisterType<ISupplierRepository, SupplierRepository>();
+            container.RegisterType<IStockReceiptRepository, StockReceiptRepository>();
+            container.RegisterType<IPromotionTargetRepository, PromotionTargetRepository>();
+            container.RegisterType<IWishlistRepository, WishlistRepository>();
 
             // Register Services
             container.RegisterType<IProductService, ProductService>();
@@ -68,12 +78,18 @@ namespace FashionStore
             container.RegisterType<ICartService, CartService>();
             container.RegisterType<IOrderService, OrderService>();
             container.RegisterType<IEmailService, EmailService>();
-            container.RegisterType<IMomoPaymentService, MomoPaymentService>();
+            container.RegisterType<ISePayService, SePayService>();
             container.RegisterType<IProductReviewService, ProductReviewService>();
             container.RegisterType<IInventoryService, InventoryService>();
             container.RegisterType<IPromotionService, PromotionService>();
             container.RegisterType<ICouponService, CouponService>();
             container.RegisterType<IProductVariantService, ProductVariantService>();
+            container.RegisterType<IBrandService, BrandService>();
+            container.RegisterType<IMaterialService, MaterialService>();
+            container.RegisterType<IAttributeService, AttributeService>();
+            container.RegisterType<ISupplierService, SupplierService>();
+            container.RegisterType<IStockReceiptService, StockReceiptService>();
+            container.RegisterType<IWishlistService, WishlistService>();
         }
     }
 }

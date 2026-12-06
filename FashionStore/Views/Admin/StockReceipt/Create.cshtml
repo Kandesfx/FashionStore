@@ -1,0 +1,128 @@
+@{
+    ViewBag.Title = "Tạo phiếu nhập kho";
+    Layout = "~/Views/Shared/_AdminLayout.cshtml";
+    var suppliers = ViewBag.Suppliers as System.Collections.Generic.IEnumerable<FashionStore.Models.Entities.Supplier> ?? new System.Collections.Generic.List<FashionStore.Models.Entities.Supplier>();
+    var products = ViewBag.Products as System.Collections.Generic.IEnumerable<FashionStore.Models.Entities.Product> ?? new System.Collections.Generic.List<FashionStore.Models.Entities.Product>();
+}
+
+<div class="admin-card">
+    <div class="card-header">
+        <h5 class="card-title"><i class="fas fa-plus-circle me-2"></i>Lập phiếu nhập kho</h5>
+        <a href="@Url.Action("Index", "AdminStockReceipt")" class="btn btn-sm btn-secondary"><i class="fas fa-arrow-left me-1"></i>Quay lại</a>
+    </div>
+
+    @using (Html.BeginForm("Create", "AdminStockReceipt", FormMethod.Post, new { @class = "p-4" }))
+    {
+        @Html.AntiForgeryToken()
+
+        <div class="row mb-3">
+            <div class="col-md-4">
+                <label class="form-label">Mã phiếu nhập</label>
+                <input type="text" name="receiptCode" class="form-control" value="@ViewBag.SuggestedCode" required />
+            </div>
+            <div class="col-md-5">
+                <label class="form-label">Nhà cung cấp</label>
+                <select name="supplierId" class="form-select" required>
+                    <option value="">-- Chọn nhà cung cấp --</option>
+                    @foreach (var s in suppliers)
+                    {
+                        <option value="@s.Id">@s.SupplierName (@s.SupplierCode)</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3 d-flex align-items-end">
+                <div class="form-check form-switch mb-2">
+                    <input class="form-check-input" type="checkbox" id="completeImmediately" name="completeImmediately" value="true" checked />
+                    <input type="hidden" name="completeImmediately" value="false" />
+                    <label class="form-check-label" for="completeImmediately">Nhập kho ngay</label>
+                </div>
+            </div>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Ghi chú</label>
+            <textarea name="notes" class="form-control" rows="2" placeholder="Ghi chú lô hàng nhập..."></textarea>
+        </div>
+
+        <div class="card mb-3">
+            <div class="card-header bg-light d-flex justify-content-between align-items-center">
+                <strong>Chi tiết hàng hóa nhập</strong>
+                <button type="button" class="btn btn-sm btn-outline-primary" onclick="addReceiptRow()">
+                    <i class="fas fa-plus me-1"></i>Thêm dòng
+                </button>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0" id="receiptLinesTable">
+                    <thead>
+                        <tr>
+                            <th style="width:32%">Sản phẩm</th>
+                            <th style="width:26%">Biến thể (nếu có)</th>
+                            <th style="width:14%">Số lượng</th>
+                            <th style="width:20%">Giá nhập (đ)</th>
+                            <th style="width:8%"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>
+                                <select name="productIds" class="form-select form-select-sm product-select" onchange="onProductChange(this)" required>
+                                    <option value="">-- Chọn SP --</option>
+                                    @foreach (var p in products)
+                                    {
+                                        <option value="@p.Id">@p.ProductName (@p.SKU)</option>
+                                    }
+                                </select>
+                            </td>
+                            <td>
+                                <select name="variantIds" class="form-select form-select-sm variant-select">
+                                    <option value="">(Theo SP chung)</option>
+                                </select>
+                            </td>
+                            <td><input type="number" name="quantities" class="form-control form-control-sm" min="1" value="10" required /></td>
+                            <td><input type="number" name="unitCosts" class="form-control form-control-sm" min="0" step="1000" value="100000" required /></td>
+                            <td><button type="button" class="btn btn-sm btn-danger" onclick="removeReceiptRow(this)"><i class="fas fa-trash"></i></button></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary"><i class="fas fa-save me-1"></i>Lưu phiếu nhập</button>
+    }
+</div>
+
+@section scripts {
+    <script>
+        var variantsByProduct = @Html.Raw(ViewBag.VariantsJson ?? "{}");
+
+        function onProductChange(selectEl) {
+            var row = selectEl.closest('tr');
+            var variantSelect = row.querySelector('.variant-select');
+            variantSelect.innerHTML = '<option value="">(Theo SP chung)</option>';
+            var prodId = selectEl.value;
+            if (prodId && variantsByProduct[prodId]) {
+                variantsByProduct[prodId].forEach(function (v) {
+                    var opt = document.createElement('option');
+                    opt.value = v.id;
+                    opt.textContent = v.label;
+                    variantSelect.appendChild(opt);
+                });
+            }
+        }
+
+        function addReceiptRow() {
+            var tbody = document.querySelector('#receiptLinesTable tbody');
+            var firstRow = tbody.querySelector('tr');
+            var newRow = firstRow.cloneNode(true);
+            newRow.querySelector('.product-select').value = '';
+            newRow.querySelector('.variant-select').innerHTML = '<option value="">(Theo SP chung)</option>';
+            tbody.appendChild(newRow);
+        }
+
+        function removeReceiptRow(btn) {
+            var tbody = document.querySelector('#receiptLinesTable tbody');
+            if (tbody.querySelectorAll('tr').length <= 1) return;
+            btn.closest('tr').remove();
+        }
+    </script>
+}

@@ -26,6 +26,18 @@ namespace FashionStore.Models.Entities
         [Display(Name = "Barcode")]
         public string Barcode { get; set; }
 
+        [ForeignKey("SizeRef")]
+        [Display(Name = "Size chuẩn")]
+        public int? SizeId { get; set; }
+
+        public virtual Size SizeRef { get; set; }
+
+        [ForeignKey("ColorRef")]
+        [Display(Name = "Màu chuẩn")]
+        public int? ColorId { get; set; }
+
+        public virtual Color ColorRef { get; set; }
+
         [StringLength(50)]
         [Display(Name = "Size")]
         public string Size { get; set; }
@@ -62,6 +74,9 @@ namespace FashionStore.Models.Entities
         [DataType(DataType.DateTime)]
         [Display(Name = "Ngày cập nhật")]
         public DateTime? UpdatedDate { get; set; }
+
+        [Timestamp]
+        public byte[] RowVersion { get; set; }
     }
 }
 

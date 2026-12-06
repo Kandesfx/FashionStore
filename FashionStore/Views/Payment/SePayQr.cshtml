@@ -1,0 +1,169 @@
+@model FashionStore.Models.ViewModels.SePayPaymentViewModel
+@{
+    ViewBag.Title = "Thanh toán chuyển khoản SePay";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+<section class="py-5" style="background: #f8f9fa; min-height: 75vh;">
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-lg-8">
+                <div class="card border-0 shadow-sm" style="border-radius: 16px; overflow: hidden;">
+                    <div class="card-header text-white py-3 px-4" style="background: linear-gradient(135deg, #1a1a1a 0%, #343a40 100%);">
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                            <h4 class="mb-0" style="font-size: 1.25rem;">
+                                <i class="fas fa-qrcode me-2"></i>Thanh toán chuyển khoản VietQR (SePay)
+                            </h4>
+                            <span class="badge bg-warning text-dark">Đơn hàng #@Model.OrderId</span>
+                        </div>
+                    </div>
+
+                    <div class="card-body p-4">
+                        @if (!Model.IsConfigured)
+                        {
+                            <div class="alert alert-warning">
+                                <i class="fas fa-exclamation-triangle me-2"></i>
+                                @Model.ConfigWarning
+                            </div>
+                        }
+
+                        <div id="paymentStatusAlert" class="alert alert-info d-flex align-items-center gap-2 mb-4">
+                            <div class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></div>
+                            <span>Đang chờ xác nhận chuyển khoản tự động qua SePay...</span>
+                        </div>
+
+                        <div class="row g-4 align-items-center">
+                            <div class="col-md-5 text-center">
+                                @if (!string.IsNullOrEmpty(Model.QrCodeUrl))
+                                {
+                                    <div class="p-3 bg-white border rounded-3 d-inline-block shadow-sm">
+                                        <img src="@Model.QrCodeUrl" alt="Mã QR thanh toán SePay" class="img-fluid" style="max-width: 260px;" />
+                                    </div>
+                                    <p class="text-muted small mt-2 mb-0">
+                                        Mở ứng dụng ngân hàng và quét mã QR để tự điền thông tin
+                                    </p>
+                                }
+                                else
+                                {
+                                    <div class="p-4 border rounded-3 bg-light text-muted">
+                                        Chưa có mã QR do thiếu cấu hình ngân hàng
+                                    </div>
+                                }
+                            </div>
+
+                            <div class="col-md-7">
+                                <h5 class="fw-bold mb-3">Thông tin chuyển khoản</h5>
+                                <div class="list-group list-group-flush border rounded-3">
+                                    <div class="list-group-item d-flex justify-content-between align-items-center">
+                                        <span class="text-muted">Ngân hàng</span>
+                                        <strong>@(string.IsNullOrEmpty(Model.BankCode) ? "Chưa cấu hình" : Model.BankCode)</strong>
+                                    </div>
+                                    <div class="list-group-item d-flex justify-content-between align-items-center">
+                                        <span class="text-muted">Chủ tài khoản</span>
+                                        <strong>@(string.IsNullOrEmpty(Model.AccountName) ? "Chưa cấu hình" : Model.AccountName)</strong>
+                                    </div>
+                                    <div class="list-group-item d-flex justify-content-between align-items-center gap-2">
+                                        <span class="text-muted">Số tài khoản</span>
+                                        <div class="d-flex align-items-center gap-2">
+                                            <strong id="copy-acc">@(string.IsNullOrEmpty(Model.AccountNumber) ? "-" : Model.AccountNumber)</strong>
+                                            @if (!string.IsNullOrEmpty(Model.AccountNumber))
+                                            {
+                                                <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" onclick="copyText('#copy-acc', this)">Sao chép</button>
+                                            }
+                                        </div>
+                                    </div>
+                                    <div class="list-group-item d-flex justify-content-between align-items-center gap-2">
+                                        <span class="text-muted">Số tiền</span>
+                                        <div class="d-flex align-items-center gap-2">
+                                            <strong class="text-danger fs-5">@Model.Amount.ToString("N0")đ</strong>
+                                            <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" data-raw="@((long)Model.Amount)" onclick="copyRaw(this)">Sao chép</button>
+                                        </div>
+                                    </div>
+                                    <div class="list-group-item d-flex justify-content-between align-items-center gap-2 bg-light">
+                                        <span class="text-muted">Nội dung CK</span>
+                                        <div class="d-flex align-items-center gap-2">
+                                            <strong id="copy-des" class="text-primary">@Model.TransferContent</strong>
+                                            <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" onclick="copyText('#copy-des', this)">Sao chép</button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="alert alert-light border mt-3 mb-0 small text-muted">
+                                    <i class="fas fa-info-circle me-1"></i>
+                                    Vui lòng nhập chính xác nội dung <strong>@Model.TransferContent</strong> và đúng số tiền để hệ thống tự động xác nhận đơn hàng.
+                                </div>
+                            </div>
+                        </div>
+
+                        <hr class="my-4" />
+                        <div class="d-flex justify-content-between flex-wrap gap-2">
+                            <a href="@Url.Action("Details", "Order", new { id = Model.OrderId })" class="btn btn-outline-secondary">
+                                <i class="fas fa-receipt me-1"></i> Xem chi tiết đơn hàng
+                            </a>
+                            <a href="@Url.Action("MyOrders", "Order")" class="btn btn-dark">
+                                <i class="fas fa-list me-1"></i> Đơn hàng của tôi
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+@section Scripts {
+    <script>
+        function copyText(selector, btn) {
+            var el = document.querySelector(selector);
+            if (!el) return;
+            navigator.clipboard.writeText(el.textContent.trim()).then(function () {
+                var oldText = btn.textContent;
+                btn.textContent = 'Đã chép';
+                setTimeout(function () { btn.textContent = oldText; }, 1500);
+            });
+        }
+
+        function copyRaw(btn) {
+            var val = btn.getAttribute('data-raw');
+            if (!val) return;
+            navigator.clipboard.writeText(val).then(function () {
+                var oldText = btn.textContent;
+                btn.textContent = 'Đã chép';
+                setTimeout(function () { btn.textContent = oldText; }, 1500);
+            });
+        }
+
+        (function pollOrderStatus() {
+            var orderId = @Model.OrderId;
+            var checkUrl = '@Url.Action("CheckStatus", "Order")';
+            var confirmUrl = '@Url.Action("Confirmation", "Order", new { orderId = Model.OrderId })';
+            var attempts = 0;
+            var maxAttempts = 200; // ~10 phút
+
+            var timer = setInterval(function () {
+                attempts++;
+                if (attempts > maxAttempts) {
+                    clearInterval(timer);
+                    return;
+                }
+
+                fetch(checkUrl + '?orderId=' + orderId, { cache: 'no-store' })
+                    .then(function (r) { return r.json(); })
+                    .then(function (res) {
+                        if (res && res.success && (res.isPaid || res.status === 'Paid')) {
+                            clearInterval(timer);
+                            var box = document.getElementById('paymentStatusAlert');
+                            if (box) {
+                                box.className = 'alert alert-success d-flex align-items-center gap-2 mb-4';
+                                box.innerHTML = '<i class="fas fa-check-circle"></i><span>Thanh toán thành công! Đang chuyển tới trang xác nhận...</span>';
+                            }
+                            setTimeout(function () {
+                                window.location.href = confirmUrl;
+                            }, 1000);
+                        }
+                    })
+                    .catch(function () { });
+            }, 3000);
+        })();
+    </script>
+}

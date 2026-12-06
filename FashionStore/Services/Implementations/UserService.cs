@@ -5,6 +5,7 @@ using FashionStore.Services.Interfaces;
 using FashionStore.Utilities.Security;
 using System;
 using System.Collections.Generic;
+using System.Security.Cryptography;
 
 namespace FashionStore.Services.Implementations
 {
@@ -93,6 +94,13 @@ namespace FashionStore.Services.Implementations
             if (user == null)
                 throw new InvalidOperationException("Người dùng không tồn tại");
 
+            if (!string.IsNullOrWhiteSpace(model.Email))
+            {
+                var existingByEmail = GetByEmail(model.Email);
+                if (existingByEmail != null && existingByEmail.Id != userId)
+                    throw new InvalidOperationException("Email này đã được sử dụng bởi tài khoản khác.");
+            }
+
             user.FullName = model.FullName;
             user.Phone = model.Phone;
             user.Address = model.Address;
@@ -143,22 +151,37 @@ namespace FashionStore.Services.Implementations
             if (user == null)
                 throw new InvalidOperationException("Email không tồn tại trong hệ thống");
 
-            // Generate 6-digit code
-            var random = new Random();
-            var code = random.Next(100000, 999999).ToString();
-            
-            // Gửi email chứa mã OTP
+            // Sinh mã OTP 6 chữ số bằng cryptographic RNG
+            var code = GenerateSecureOtp6Digits();
+
             try
             {
                 _emailService.SendPasswordResetCode(email, code);
             }
             catch (Exception ex)
             {
-                // Log lỗi nhưng vẫn trả về code để không làm gián đoạn flow
                 System.Diagnostics.Debug.WriteLine($"Không thể gửi email: {ex.Message}");
+                throw new InvalidOperationException("Không thể gửi email xác nhận. Vui lòng kiểm tra cấu hình SMTP hoặc thử lại sau.", ex);
             }
-            
+
             return code;
+        }
+
+        private static string GenerateSecureOtp6Digits()
+        {
+            using (var rng = RandomNumberGenerator.Create())
+            {
+                var bytes = new byte[4];
+                int value;
+                const int maxValid = (int.MaxValue / 900000) * 900000;
+                do
+                {
+                    rng.GetBytes(bytes);
+                    value = BitConverter.ToInt32(bytes, 0) & int.MaxValue;
+                } while (value >= maxValid);
+
+                return (100000 + (value % 900000)).ToString();
+            }
         }
 
         public bool VerifyResetToken(string email, string token)

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Web.Mvc;
 using FashionStore.Services.Interfaces;
@@ -10,27 +11,52 @@ namespace FashionStore.Controllers
         private readonly IProductService _productService;
         private readonly ICategoryService _categoryService;
         private readonly IProductVariantService _productVariantService;
+        private readonly IBrandService _brandService;
+        private readonly IMaterialService _materialService;
+        private readonly IAttributeService _attributeService;
+        private readonly IWishlistService _wishlistService;
 
-        public ProductController(IProductService productService, ICategoryService categoryService, IProductVariantService productVariantService)
+        public ProductController(
+            IProductService productService,
+            ICategoryService categoryService,
+            IProductVariantService productVariantService,
+            IBrandService brandService,
+            IMaterialService materialService,
+            IAttributeService attributeService,
+            IWishlistService wishlistService)
         {
             _productService = productService;
             _categoryService = categoryService;
             _productVariantService = productVariantService;
+            _brandService = brandService;
+            _materialService = materialService;
+            _attributeService = attributeService;
+            _wishlistService = wishlistService;
         }
 
         // GET: Product
-        public ActionResult Index(int? categoryId, string category, string sortBy, int page = 1)
+        public ActionResult Index(
+            int? categoryId,
+            string category,
+            int? brandId,
+            int? materialId,
+            string gender,
+            int? sizeId,
+            int? colorId,
+            decimal? minPrice,
+            decimal? maxPrice,
+            string q,
+            string sortBy,
+            int page = 1)
         {
-            var products = _productService.GetActiveProducts().ToList();
+            var activeCategories = _categoryService.GetActiveCategories().ToList();
 
             // Map category slug/name -> categoryId (hỗ trợ link ở footer/header)
             if (!categoryId.HasValue && !string.IsNullOrWhiteSpace(category))
             {
-                var matchedCategory = _categoryService
-                    .GetActiveCategories()
-                    .FirstOrDefault(c =>
-                        string.Equals(c.Slug, category, StringComparison.OrdinalIgnoreCase) ||
-                        string.Equals(c.CategoryName, category, StringComparison.OrdinalIgnoreCase));
+                var matchedCategory = activeCategories.FirstOrDefault(c =>
+                    string.Equals(c.Slug, category, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(c.CategoryName, category, StringComparison.OrdinalIgnoreCase));
 
                 if (matchedCategory != null)
                 {
@@ -39,45 +65,54 @@ namespace FashionStore.Controllers
                 }
             }
 
-            // Filter by category
-            if (categoryId.HasValue)
+            const int pageSize = 12;
+            int totalCount;
+            var pagedProducts = _productService.FilterCatalog(
+                categoryId,
+                brandId,
+                materialId,
+                gender,
+                sizeId,
+                colorId,
+                minPrice,
+                maxPrice,
+                q,
+                sortBy,
+                page,
+                pageSize,
+                out totalCount).ToList();
+
+            var wishlistIds = new HashSet<int>();
+            if (Session["UserId"] != null)
             {
-                products = products.Where(p => p.CategoryId == categoryId.Value).ToList();
+                var userId = (int)Session["UserId"];
+                wishlistIds = new HashSet<int>(_wishlistService.GetUserWishlist(userId).Select(w => w.ProductId));
             }
-            
-            // Sorting
-            switch (sortBy)
-            {
-                case "price-asc":
-                    products = products.OrderBy(p => p.FinalPrice).ToList();
-                    break;
-                case "price-desc":
-                    products = products.OrderByDescending(p => p.FinalPrice).ToList();
-                    break;
-                case "name-asc":
-                    products = products.OrderBy(p => p.ProductName).ToList();
-                    break;
-                case "name-desc":
-                    products = products.OrderByDescending(p => p.ProductName).ToList();
-                    break;
-                default:
-                    products = products.OrderByDescending(p => p.CreatedDate).ToList();
-                    break;
-            }
-            
-            // Pagination
-            int pageSize = 12;
-            int totalCount = products.Count;
-            var pagedProducts = products.Skip((page - 1) * pageSize).Take(pageSize).ToList();
-            
-            ViewBag.Categories = _categoryService.GetActiveCategories();
+
+            ViewBag.Categories = activeCategories;
+            ViewBag.Brands = _brandService.GetActiveBrands().ToList();
+            ViewBag.Materials = _materialService.GetActiveMaterials().ToList();
+            ViewBag.Sizes = _attributeService.GetActiveSizes().ToList();
+            ViewBag.Colors = _attributeService.GetActiveColors().ToList();
+            ViewBag.GenderOptions = new[] { "Nam", "Nữ", "Unisex", "Trẻ em" };
+
             ViewBag.CurrentCategoryId = categoryId;
             ViewBag.CurrentCategorySlug = ViewBag.CurrentCategorySlug ?? category;
+            ViewBag.CurrentBrandId = brandId;
+            ViewBag.CurrentMaterialId = materialId;
+            ViewBag.CurrentGender = gender;
+            ViewBag.CurrentSizeId = sizeId;
+            ViewBag.CurrentColorId = colorId;
+            ViewBag.MinPrice = minPrice;
+            ViewBag.MaxPrice = maxPrice;
+            ViewBag.SearchTerm = q;
             ViewBag.SortBy = sortBy;
             ViewBag.CurrentPage = page;
-            ViewBag.TotalPages = (int)System.Math.Ceiling(totalCount / (double)pageSize);
+            ViewBag.TotalCount = totalCount;
+            ViewBag.TotalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
             ViewBag.Products = pagedProducts;
-            
+            ViewBag.WishlistProductIds = wishlistIds;
+
             return View();
         }
 
@@ -92,8 +127,7 @@ namespace FashionStore.Controllers
 
             // Get product variants (size, color)
             var variants = _productVariantService.GetByProductId(id).Where(v => v.IsActive).ToList();
-            
-            // Create anonymous objects for JSON serialization (avoid circular reference)
+
             var variantsForJson = variants.Select(v => new
             {
                 Id = v.Id,
@@ -105,30 +139,35 @@ namespace FashionStore.Controllers
                 ImageUrl = v.ImageUrl,
                 IsActive = v.IsActive
             }).ToList();
-            
-            // Get unique sizes and colors
+
             var sizes = variants.Where(v => !string.IsNullOrEmpty(v.Size))
                                .Select(v => v.Size)
                                .Distinct()
                                .OrderBy(s => s)
                                .ToList();
-            
+
             var colors = variants.Where(v => !string.IsNullOrEmpty(v.Color))
                                 .Select(v => v.Color)
                                 .Distinct()
                                 .OrderBy(c => c)
                                 .ToList();
 
-            // Get related products (same category)
             var relatedProducts = _productService.GetProductsByCategory(product.CategoryId)
                 .Where(p => p.Id != id)
                 .Take(4)
                 .ToList();
 
+            bool isInWishlist = false;
+            if (Session["UserId"] != null)
+            {
+                isInWishlist = _wishlistService.IsInWishlist((int)Session["UserId"], id);
+            }
+
             ViewBag.RelatedProducts = relatedProducts;
-            ViewBag.Variants = variantsForJson; // Use anonymous objects instead of entities
+            ViewBag.Variants = variantsForJson;
             ViewBag.Sizes = sizes;
             ViewBag.Colors = colors;
+            ViewBag.IsInWishlist = isInWishlist;
             return View(product);
         }
 
@@ -141,18 +180,17 @@ namespace FashionStore.Controllers
             }
 
             var products = _productService.SearchProducts(q).ToList();
-            
+
             int pageSize = 12;
             int totalCount = products.Count;
             var pagedProducts = products.Skip((page - 1) * pageSize).Take(pageSize).ToList();
-            
+
             ViewBag.SearchTerm = q;
             ViewBag.Products = pagedProducts;
             ViewBag.CurrentPage = page;
-            ViewBag.TotalPages = (int)System.Math.Ceiling(totalCount / (double)pageSize);
-            
+            ViewBag.TotalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
+
             return View();
         }
     }
 }
-

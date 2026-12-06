@@ -4,6 +4,7 @@
 }
 
 <div class="admin-card">
+    <div id="adminOrderAntiForgery" style="display:none;">@Html.AntiForgeryToken()</div>
     <div class="card-header">
         <h5 class="card-title">
             <i class="fas fa-shopping-cart me-2"></i>Danh sách đơn hàng
@@ -120,6 +121,7 @@ $(document).ready(function() {
                 url: '@Url.Action("UpdateStatus", "AdminOrder")',
                 type: 'POST',
                 data: {
+                    __RequestVerificationToken: $('#adminOrderAntiForgery input[name="__RequestVerificationToken"]').val(),
                     orderId: orderId,
                     status: status
                 },

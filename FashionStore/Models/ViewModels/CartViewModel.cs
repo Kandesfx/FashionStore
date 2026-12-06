@@ -8,6 +8,10 @@ namespace FashionStore.Models.ViewModels
         public List<CartItemViewModel> Items { get; set; }
         public decimal TotalAmount { get; set; }
         public int TotalItems { get; set; }
+        public decimal ShippingFee { get; set; }
+        public decimal DiscountAmount { get; set; }
+        public string CouponCode { get; set; }
+        public decimal GrandTotal { get; set; }
     }
 
     public class CartItemViewModel

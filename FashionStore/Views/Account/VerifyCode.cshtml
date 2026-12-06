@@ -335,6 +335,10 @@
 
             const formData = new FormData();
             formData.append('Email', '@Model.Email');
+            const tokenInput = document.querySelector('input[name="__RequestVerificationToken"]');
+            if (tokenInput) {
+                formData.append('__RequestVerificationToken', tokenInput.value);
+            }
             
             fetch('@Url.Action("ResendCode", "Account")', {
                 method: 'POST',

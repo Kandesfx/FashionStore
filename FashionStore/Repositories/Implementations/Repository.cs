@@ -19,6 +19,11 @@ namespace FashionStore.Repositories.Implementations
             _dbSet = context.Set<T>();
         }
 
+        public virtual IQueryable<T> Query(bool asNoTracking = false)
+        {
+            return asNoTracking ? _dbSet.AsNoTracking() : _dbSet;
+        }
+
         public virtual T GetById(int id)
         {
             return _dbSet.Find(id);

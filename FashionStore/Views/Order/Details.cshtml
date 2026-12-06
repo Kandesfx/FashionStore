@@ -388,6 +388,14 @@
 
                 <div class="status-row" style="margin-top:18px;">
                     <div class="section-title">Địa chỉ giao hàng</div>
+                    @if (status.Equals("Pending", StringComparison.OrdinalIgnoreCase) && string.Equals(Model.PaymentMethod, "SePay", StringComparison.OrdinalIgnoreCase))
+                    {
+                        <a class="btn-primary" href="@Url.Action("SePayQr", "Payment", new { orderId = Model.Id })">
+                            <i class="fas fa-qrcode"></i>
+                            Thanh toán SePay QR
+                        </a>
+                    }
+
                     @if (status.Equals("Pending", StringComparison.OrdinalIgnoreCase))
                     {
                         <a href="@Url.Action("EditShippingAddress", "Order", new { id = Model.Id })" class="btn-outline" style="padding: 8px 14px; font-size: 13px;">
@@ -431,6 +439,14 @@
                         <i class="fas fa-arrow-left"></i>
                         Quay lại danh sách
                     </a>
+
+                    @if (status.Equals("Pending", StringComparison.OrdinalIgnoreCase) && string.Equals(Model.PaymentMethod, "SePay", StringComparison.OrdinalIgnoreCase))
+                    {
+                        <a class="btn-primary" href="@Url.Action("SePayQr", "Payment", new { orderId = Model.Id })">
+                            <i class="fas fa-qrcode"></i>
+                            Thanh toán SePay QR
+                        </a>
+                    }
 
                     @if (status.Equals("Pending", StringComparison.OrdinalIgnoreCase))
                     {
@@ -498,7 +514,15 @@
                                 <img src="@Url.Content(imageUrl)" alt="@product.ProductName" onerror="this.src='@Url.Content("/Image/no-image.png")'" />
                                 <div>
                                     <div class="item-title">@product.ProductName</div>
-                                    <div class="item-meta">Mã sản phẩm: @product.Id</div>
+                                    <div class="item-meta">
+                                        Mã sản phẩm: @product.Id
+                                        @if (!string.IsNullOrEmpty(item.Size) || !string.IsNullOrEmpty(item.Color))
+                                        {
+                                            <span>
+                                                (@(!string.IsNullOrEmpty(item.Size) ? $"Size: {item.Size}" : "")@(!string.IsNullOrEmpty(item.Size) && !string.IsNullOrEmpty(item.Color) ? ", " : "")@(!string.IsNullOrEmpty(item.Color) ? $"Màu: {item.Color}" : ""))
+                                            </span>
+                                        }
+                                    </div>
                                 </div>
                                 <div class="price-block">
                                     @item.SubTotal.ToString("N0") đ

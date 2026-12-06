@@ -97,6 +97,14 @@
                             <tr>
                                 <td>
                                     <strong>@detail.Product.ProductName</strong>
+                                    @if (!string.IsNullOrEmpty(detail.Size) || !string.IsNullOrEmpty(detail.Color))
+                                    {
+                                        <div class="text-muted small">
+                                            @(!string.IsNullOrEmpty(detail.Size) ? $"Size: {detail.Size}" : "")
+                                            @(!string.IsNullOrEmpty(detail.Size) && !string.IsNullOrEmpty(detail.Color) ? " • " : "")
+                                            @(!string.IsNullOrEmpty(detail.Color) ? $"Màu: {detail.Color}" : "")
+                                        </div>
+                                    }
                                 </td>
                                 <td>@detail.Quantity</td>
                                 <td>@detail.UnitPrice.ToString("N0") đ</td>

@@ -1,0 +1,171 @@
+@{
+    ViewBag.Title = "Quản lý thuộc tính thời trang";
+    Layout = "~/Views/Shared/_AdminLayout.cshtml";
+    var materials = ViewBag.Materials as System.Collections.Generic.IEnumerable<FashionStore.Models.Entities.Material> ?? new System.Collections.Generic.List<FashionStore.Models.Entities.Material>();
+    var sizes = ViewBag.Sizes as System.Collections.Generic.IEnumerable<FashionStore.Models.Entities.Size> ?? new System.Collections.Generic.List<FashionStore.Models.Entities.Size>();
+    var colors = ViewBag.Colors as System.Collections.Generic.IEnumerable<FashionStore.Models.Entities.Color> ?? new System.Collections.Generic.List<FashionStore.Models.Entities.Color>();
+    string activeTab = ViewBag.ActiveTab as string ?? "material";
+}
+
+<div class="admin-card p-4">
+    <ul class="nav nav-tabs mb-4" role="tablist">
+        <li class="nav-item">
+            <a class="nav-link @(activeTab == "material" ? "active" : "")" data-bs-toggle="tab" href="#tab-material">
+                <i class="fas fa-layer-group me-1"></i>Chất liệu (@materials.Count())
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link @(activeTab == "size" ? "active" : "")" data-bs-toggle="tab" href="#tab-size">
+                <i class="fas fa-ruler me-1"></i>Kích cỡ / Size (@sizes.Count())
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link @(activeTab == "color" ? "active" : "")" data-bs-toggle="tab" href="#tab-color">
+                <i class="fas fa-palette me-1"></i>Màu sắc (@colors.Count())
+            </a>
+        </li>
+    </ul>
+
+    <div class="tab-content">
+        <!-- Tab Chất liệu -->
+        <div class="tab-pane fade @(activeTab == "material" ? "show active" : "")" id="tab-material">
+            @using (Html.BeginForm("AddMaterial", "AdminAttribute", FormMethod.Post, new { @class = "row g-2 mb-4" }))
+            {
+                @Html.AntiForgeryToken()
+                <div class="col-md-4">
+                    <input type="text" name="materialName" class="form-control" placeholder="Tên chất liệu (VD: Cotton Organic)" required />
+                </div>
+                <div class="col-md-6">
+                    <input type="text" name="description" class="form-control" placeholder="Mô tả ngắn" />
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-primary w-100"><i class="fas fa-plus me-1"></i>Thêm</button>
+                </div>
+            }
+
+            <table class="table table-hover align-middle">
+                <thead>
+                    <tr><th>ID</th><th>Tên chất liệu</th><th>Mô tả</th><th>Trạng thái</th><th class="text-end">Thao tác</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var m in materials)
+                    {
+                        <tr>
+                            <td>#@m.Id</td>
+                            <td><strong>@m.MaterialName</strong></td>
+                            <td>@(m.Description ?? "-")</td>
+                            <td><span class="badge @(m.IsActive ? "bg-success" : "bg-secondary")">@(m.IsActive ? "Hoạt động" : "Đã ẩn")</span></td>
+                            <td class="text-end">
+                                @using (Html.BeginForm("DeleteMaterial", "AdminAttribute", new { id = m.Id }, FormMethod.Post, new { @class = "d-inline", onsubmit = "return confirm('Ẩn chất liệu này?');" }))
+                                {
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="btn btn-sm btn-outline-danger"><i class="fas fa-trash"></i></button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Tab Size -->
+        <div class="tab-pane fade @(activeTab == "size" ? "show active" : "")" id="tab-size">
+            @using (Html.BeginForm("AddSize", "AdminAttribute", FormMethod.Post, new { @class = "row g-2 mb-4" }))
+            {
+                @Html.AntiForgeryToken()
+                <div class="col-md-3">
+                    <input type="text" name="sizeCode" class="form-control" placeholder="Mã size (VD: 3XL)" required />
+                </div>
+                <div class="col-md-3">
+                    <input type="text" name="sizeName" class="form-control" placeholder="Tên hiển thị (VD: Size 3XL)" />
+                </div>
+                <div class="col-md-2">
+                    <select name="sizeGroup" class="form-select">
+                        <option value="Top">Top (Áo)</option>
+                        <option value="Bottom">Bottom (Quần)</option>
+                        <option value="Footwear">Footwear (Giày)</option>
+                        <option value="FreeSize">FreeSize</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <input type="number" name="displayOrder" class="form-control" value="0" placeholder="Thứ tự" />
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-primary w-100"><i class="fas fa-plus me-1"></i>Thêm</button>
+                </div>
+            }
+
+            <table class="table table-hover align-middle">
+                <thead>
+                    <tr><th>ID</th><th>Mã Size</th><th>Tên</th><th>Nhóm</th><th>Thứ tự</th><th>Trạng thái</th><th class="text-end">Thao tác</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var s in sizes)
+                    {
+                        <tr>
+                            <td>#@s.Id</td>
+                            <td><strong>@s.SizeCode</strong></td>
+                            <td>@s.SizeName</td>
+                            <td><span class="badge bg-light text-dark border">@s.SizeGroup</span></td>
+                            <td>@s.DisplayOrder</td>
+                            <td><span class="badge @(s.IsActive ? "bg-success" : "bg-secondary")">@(s.IsActive ? "Hoạt động" : "Đã ẩn")</span></td>
+                            <td class="text-end">
+                                @using (Html.BeginForm("ToggleSize", "AdminAttribute", new { id = s.Id }, FormMethod.Post, new { @class = "d-inline" }))
+                                {
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="btn btn-sm btn-outline-secondary">@(s.IsActive ? "Ẩn" : "Hiện")</button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Tab Color -->
+        <div class="tab-pane fade @(activeTab == "color" ? "show active" : "")" id="tab-color">
+            @using (Html.BeginForm("AddColor", "AdminAttribute", FormMethod.Post, new { @class = "row g-2 mb-4" }))
+            {
+                @Html.AntiForgeryToken()
+                <div class="col-md-4">
+                    <input type="text" name="colorName" class="form-control" placeholder="Tên màu (VD: Xanh Rêu)" required />
+                </div>
+                <div class="col-md-2">
+                    <input type="color" name="hexCode" class="form-control form-control-color w-100" value="#2e4053" title="Chọn mã màu" />
+                </div>
+                <div class="col-md-2">
+                    <input type="number" name="displayOrder" class="form-control" value="0" placeholder="Thứ tự" />
+                </div>
+                <div class="col-md-4">
+                    <button type="submit" class="btn btn-primary w-100"><i class="fas fa-plus me-1"></i>Thêm màu sắc</button>
+                </div>
+            }
+
+            <table class="table table-hover align-middle">
+                <thead>
+                    <tr><th>ID</th><th>Mẫu</th><th>Tên màu</th><th>Mã Hex</th><th>Thứ tự</th><th>Trạng thái</th><th class="text-end">Thao tác</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var c in colors)
+                    {
+                        <tr>
+                            <td>#@c.Id</td>
+                            <td><span style="display:inline-block;width:24px;height:24px;border-radius:50%;border:1px solid #ccc;background:@(c.HexCode ?? "#ccc");"></span></td>
+                            <td><strong>@c.ColorName</strong></td>
+                            <td><code>@(c.HexCode ?? "-")</code></td>
+                            <td>@c.DisplayOrder</td>
+                            <td><span class="badge @(c.IsActive ? "bg-success" : "bg-secondary")">@(c.IsActive ? "Hoạt động" : "Đã ẩn")</span></td>
+                            <td class="text-end">
+                                @using (Html.BeginForm("ToggleColor", "AdminAttribute", new { id = c.Id }, FormMethod.Post, new { @class = "d-inline" }))
+                                {
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="btn btn-sm btn-outline-secondary">@(c.IsActive ? "Ẩn" : "Hiện")</button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

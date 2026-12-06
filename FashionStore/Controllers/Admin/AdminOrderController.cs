@@ -48,6 +48,7 @@ namespace FashionStore.Controllers.Admin
 
         // POST: Admin/Order/UpdateStatus
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public JsonResult UpdateStatus(int orderId, string status)
         {
             try
