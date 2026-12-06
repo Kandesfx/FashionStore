@@ -1361,11 +1361,11 @@ BEGIN
 
     IF @AdminRoleId IS NOT NULL
         INSERT INTO [dbo].[User] ([Username], [Email], [PasswordHash], [FullName], [Phone], [RoleId], [CreatedDate], [IsActive], [TotalOrderValue], [TotalOrders])
-        VALUES (N'admin', N'admin@fashionstore.com', N'$2a$11$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', N'Administrator', N'0123456789', @AdminRoleId, GETDATE(), 1, 0, 0);
+        VALUES (N'admin', N'admin@fashionstore.com', N'$2a$11$xuvSGosl06IyJTRqKb367Oa6rcD5KSiSZM3QTLDz6UjlNaF95KTIa', N'Administrator', N'0123456789', @AdminRoleId, GETDATE(), 1, 0, 0);
 
     IF @UserRoleId IS NOT NULL
         INSERT INTO [dbo].[User] ([Username], [Email], [PasswordHash], [FullName], [Phone], [RoleId], [CreatedDate], [IsActive], [TotalOrderValue], [TotalOrders])
-        VALUES (N'testuser', N'test@fashionstore.com', N'$2a$11$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', N'Test User', N'0987654321', @UserRoleId, GETDATE(), 1, 0, 0);
+        VALUES (N'testuser', N'test@fashionstore.com', N'$2a$11$R6DVuClyNv4r5q6upXiZ5.2sVAKyoHsya4DWTuoKFM8zzru4zCbvG', N'Test User', N'0987654321', @UserRoleId, GETDATE(), 1, 0, 0);
 END
 GO
 

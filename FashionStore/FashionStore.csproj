@@ -263,6 +263,7 @@
     <Content Include="Image\quan9.jpg" />
     <Content Include="Image\quan9_detail1.jpg" />
     <Content Include="Image\quan9_detail2.jpg" />
+    <Content Include="Secrets.config" />
     <Content Include="Web.config" />
   </ItemGroup>
   <ItemGroup>

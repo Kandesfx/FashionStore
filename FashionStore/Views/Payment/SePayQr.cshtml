@@ -92,6 +92,22 @@
                                     <i class="fas fa-info-circle me-1"></i>
                                     Vui lòng nhập chính xác nội dung <strong>@Model.TransferContent</strong> và đúng số tiền để hệ thống tự động xác nhận đơn hàng.
                                 </div>
+
+                                @if (Request.IsLocal)
+                                {
+                                    <div class="border border-dashed rounded-3 p-3 mt-3 bg-light">
+                                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                                            <div class="small">
+                                                <strong class="text-dark"><i class="fas fa-flask me-1 text-primary"></i>Chế độ Local Demo (Cách B):</strong>
+                                                <div class="text-muted">Giả lập Webhook SePay xác nhận tiền vào mà không cần chuyển khoản thật.</div>
+                                            </div>
+                                            <button type="button" id="btnSimulateLocalPay" class="btn btn-success btn-sm fw-semibold" onclick="simulateLocalPayment()">
+                                                <i class="fas fa-check-circle me-1"></i>Giả lập thanh toán thành công
+                                            </button>
+                                        </div>
+                                        <div id="localSimAntiForgery" style="display:none;">@Html.AntiForgeryToken()</div>
+                                    </div>
+                                }
                             </div>
                         </div>
 
@@ -130,6 +146,48 @@
                 var oldText = btn.textContent;
                 btn.textContent = 'Đã chép';
                 setTimeout(function () { btn.textContent = oldText; }, 1500);
+            });
+        }
+
+        function simulateLocalPayment() {
+            var btn = document.getElementById('btnSimulateLocalPay');
+            var tokenEl = document.querySelector('#localSimAntiForgery input[name="__RequestVerificationToken"]');
+            if (!btn || !tokenEl) return;
+
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Đang xử lý...';
+
+            var body = new URLSearchParams();
+            body.append('__RequestVerificationToken', tokenEl.value);
+            body.append('orderId', '@Model.OrderId');
+
+            fetch('@Url.Action("SimulateLocalPayment", "Payment")', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+                body: body.toString(),
+                credentials: 'same-origin'
+            })
+            .then(function (r) { return r.json(); })
+            .then(function (res) {
+                if (res && res.success) {
+                    var box = document.getElementById('paymentStatusAlert');
+                    if (box) {
+                        box.className = 'alert alert-success d-flex align-items-center gap-2 mb-4';
+                        box.innerHTML = '<i class="fas fa-check-circle"></i><span>' + (res.message || 'Thanh toán thành công!') + ' Đang chuyển tới trang xác nhận...</span>';
+                    }
+                    setTimeout(function () {
+                        window.location.href = '@Url.Action("Confirmation", "Order", new { orderId = Model.OrderId })';
+                    }, 1000);
+                } else {
+                    alert((res && res.message) || 'Không thể giả lập thanh toán.');
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="fas fa-check-circle me-1"></i>Giả lập thanh toán thành công';
+                }
+            })
+            .catch(function () {
+                alert('Có lỗi xảy ra khi giả lập thanh toán.');
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fas fa-check-circle me-1"></i>Giả lập thanh toán thành công';
             });
         }
 

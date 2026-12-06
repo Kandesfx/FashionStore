@@ -18,6 +18,7 @@ namespace FashionStore.Services.Interfaces
         string GenerateResetToken(string email);
         bool VerifyResetToken(string email, string token);
         void ResetPasswordByToken(string email, string token, string newPassword);
+        User LoginOrRegisterWithGoogle(string email, string fullName);
     }
 }
 

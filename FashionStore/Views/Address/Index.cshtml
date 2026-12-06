@@ -81,7 +81,7 @@
                                             <button type="submit" class="btn btn-sm btn-outline-success">Đặt mặc định</button>
                                         }
                                     }
-                                    using (Html.BeginForm("Delete", "Address", new { id = item.Id }, FormMethod.Post, new { @class = "d-inline", onsubmit = "return confirm('Bạn có chắc muốn xóa địa chỉ này?');" }))
+                                    @using (Html.BeginForm("Delete", "Address", new { id = item.Id }, FormMethod.Post, new { @class = "d-inline", onsubmit = "return confirm('Bạn có chắc muốn xóa địa chỉ này?');" }))
                                     {
                                         @Html.AntiForgeryToken()
                                         <button type="submit" class="btn btn-sm btn-outline-danger"><i class="fas fa-trash"></i></button>

@@ -5,7 +5,9 @@ using FashionStore.Services.Interfaces;
 using FashionStore.Utilities.Security;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Security.Cryptography;
+using System.Text.RegularExpressions;
 
 namespace FashionStore.Services.Implementations
 {
@@ -202,6 +204,79 @@ namespace FashionStore.Services.Implementations
             user.PasswordHash = PasswordHasher.HashPassword(newPassword);
             _userRepository.Update(user);
             _unitOfWork.Complete();
+        }
+
+        public User LoginOrRegisterWithGoogle(string email, string fullName)
+        {
+            if (string.IsNullOrWhiteSpace(email))
+                throw new ArgumentException("Google không trả về địa chỉ email hợp lệ.", nameof(email));
+
+            var normalizedEmail = email.Trim().ToLowerInvariant();
+            var existing = GetByEmail(normalizedEmail);
+            if (existing != null)
+            {
+                if (!existing.IsActive)
+                    throw new InvalidOperationException("Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên.");
+
+                if (string.IsNullOrWhiteSpace(existing.FullName) && !string.IsNullOrWhiteSpace(fullName))
+                {
+                    existing.FullName = fullName.Trim();
+                }
+                existing.LastLoginDate = DateTime.Now;
+                existing.UpdatedDate = DateTime.Now;
+                _userRepository.Update(existing);
+                _unitOfWork.Complete();
+
+                return GetByUsername(existing.Username);
+            }
+
+            var userRole = _roleRepository.SingleOrDefault(r => r.RoleName == "User");
+            if (userRole == null)
+                throw new InvalidOperationException("Không tìm thấy vai trò User trong hệ thống.");
+
+            var localPart = normalizedEmail.Split('@')[0];
+            var baseUsername = Regex.Replace(localPart, @"[^a-zA-Z0-9_]", "");
+            if (baseUsername.Length < 3)
+            {
+                baseUsername = "user_" + baseUsername;
+            }
+            if (baseUsername.Length > 40)
+            {
+                baseUsername = baseUsername.Substring(0, 40);
+            }
+
+            var candidateUsername = baseUsername;
+            int suffix = 1;
+            while (GetByUsername(candidateUsername) != null)
+            {
+                candidateUsername = $"{baseUsername}{suffix}";
+                suffix++;
+            }
+
+            var randomPasswordBytes = new byte[24];
+            using (var rng = RandomNumberGenerator.Create())
+            {
+                rng.GetBytes(randomPasswordBytes);
+            }
+            var randomPassword = Convert.ToBase64String(randomPasswordBytes);
+
+            var newUser = new User
+            {
+                Username = candidateUsername,
+                Email = normalizedEmail,
+                PasswordHash = PasswordHasher.HashPassword(randomPassword),
+                FullName = string.IsNullOrWhiteSpace(fullName) ? candidateUsername : fullName.Trim(),
+                RoleId = userRole.Id,
+                ConversionChannel = "Google",
+                CreatedDate = DateTime.Now,
+                LastLoginDate = DateTime.Now,
+                IsActive = true
+            };
+
+            _userRepository.Add(newUser);
+            _unitOfWork.Complete();
+
+            return GetByUsername(newUser.Username);
         }
     }
 }

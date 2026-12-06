@@ -1,6 +1,13 @@
 using System;
+using System.Collections.Generic;
+using System.Configuration;
 using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Net.Http.Headers;
+using System.Threading.Tasks;
 using System.Web.Mvc;
+using Newtonsoft.Json.Linq;
 using FashionStore.Filters;
 using FashionStore.Models.ViewModels;
 using FashionStore.Services.Interfaces;
@@ -10,6 +17,7 @@ namespace FashionStore.Controllers
 {
     public class AccountController : Controller
     {
+        private static readonly HttpClient _httpClient = new HttpClient();
         private readonly IUserService _userService;
         private readonly IOrderService _orderService;
         private readonly IWishlistService _wishlistService;
@@ -146,6 +154,141 @@ namespace FashionStore.Controllers
             }
 
             return View(model);
+        }
+
+        // GET: Account/GoogleLogin
+        [HttpGet]
+        public ActionResult GoogleLogin(string returnUrl = null)
+        {
+            var clientId = (ConfigurationManager.AppSettings["GoogleAuth:ClientId"] ?? string.Empty).Trim();
+            var clientSecret = (ConfigurationManager.AppSettings["GoogleAuth:ClientSecret"] ?? string.Empty).Trim();
+
+            if (string.IsNullOrWhiteSpace(clientId) ||
+                string.IsNullOrWhiteSpace(clientSecret) ||
+                clientId.StartsWith("YOUR_GOOGLE_", StringComparison.OrdinalIgnoreCase))
+            {
+                TempData["ErrorMessage"] = "Chưa cấu hình GoogleAuth:ClientId và GoogleAuth:ClientSecret trong Secrets.config.";
+                return RedirectToAction("Login", new { returnUrl });
+            }
+
+            var state = Guid.NewGuid().ToString("N");
+            Session["GoogleOAuthState"] = state;
+            Session["GoogleReturnUrl"] = returnUrl;
+
+            var redirectUri = Url.Action("GoogleCallback", "Account", null, Request.Url?.Scheme ?? "https");
+            var authUrl = "https://accounts.google.com/o/oauth2/v2/auth"
+                + "?client_id=" + Uri.EscapeDataString(clientId)
+                + "&redirect_uri=" + Uri.EscapeDataString(redirectUri)
+                + "&response_type=code"
+                + "&scope=" + Uri.EscapeDataString("openid email profile")
+                + "&state=" + Uri.EscapeDataString(state)
+                + "&prompt=select_account";
+
+            return Redirect(authUrl);
+        }
+
+        // GET: Account/GoogleCallback
+        [HttpGet]
+        public async Task<ActionResult> GoogleCallback(string code = null, string state = null, string error = null)
+        {
+            var returnUrl = Session["GoogleReturnUrl"] as string;
+            Session.Remove("GoogleReturnUrl");
+
+            if (!string.IsNullOrWhiteSpace(error))
+            {
+                TempData["ErrorMessage"] = "Đăng nhập Google đã bị hủy hoặc không thành công.";
+                return RedirectToAction("Login", new { returnUrl });
+            }
+
+            var expectedState = Session["GoogleOAuthState"] as string;
+            Session.Remove("GoogleOAuthState");
+
+            if (string.IsNullOrWhiteSpace(code) ||
+                string.IsNullOrWhiteSpace(expectedState) ||
+                !string.Equals(expectedState, state, StringComparison.Ordinal))
+            {
+                TempData["ErrorMessage"] = "Phiên xác thực Google không hợp lệ hoặc đã hết hạn. Vui lòng thử lại.";
+                return RedirectToAction("Login", new { returnUrl });
+            }
+
+            var clientId = (ConfigurationManager.AppSettings["GoogleAuth:ClientId"] ?? string.Empty).Trim();
+            var clientSecret = (ConfigurationManager.AppSettings["GoogleAuth:ClientSecret"] ?? string.Empty).Trim();
+            var redirectUri = Url.Action("GoogleCallback", "Account", null, Request.Url?.Scheme ?? "https");
+
+            try
+            {
+                ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
+
+                var tokenContent = new FormUrlEncodedContent(new[]
+                {
+                    new KeyValuePair<string, string>("code", code),
+                    new KeyValuePair<string, string>("client_id", clientId),
+                    new KeyValuePair<string, string>("client_secret", clientSecret),
+                    new KeyValuePair<string, string>("redirect_uri", redirectUri),
+                    new KeyValuePair<string, string>("grant_type", "authorization_code")
+                });
+
+                var tokenResponse = await _httpClient.PostAsync("https://oauth2.googleapis.com/token", tokenContent);
+                var tokenJson = await tokenResponse.Content.ReadAsStringAsync();
+                if (!tokenResponse.IsSuccessStatusCode)
+                {
+                    TempData["ErrorMessage"] = "Không thể xác thực mã đăng nhập với Google.";
+                    return RedirectToAction("Login", new { returnUrl });
+                }
+
+                var tokenObj = JObject.Parse(tokenJson);
+                var accessToken = tokenObj["access_token"]?.ToString();
+                if (string.IsNullOrWhiteSpace(accessToken))
+                {
+                    TempData["ErrorMessage"] = "Google không cấp access_token hợp lệ.";
+                    return RedirectToAction("Login", new { returnUrl });
+                }
+
+                using (var userReq = new HttpRequestMessage(HttpMethod.Get, "https://openidconnect.googleapis.com/v1/userinfo"))
+                {
+                    userReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+                    var userResponse = await _httpClient.SendAsync(userReq);
+                    var userJson = await userResponse.Content.ReadAsStringAsync();
+                    if (!userResponse.IsSuccessStatusCode)
+                    {
+                        TempData["ErrorMessage"] = "Không thể lấy thông tin tài khoản từ Google.";
+                        return RedirectToAction("Login", new { returnUrl });
+                    }
+
+                    var profile = JObject.Parse(userJson);
+                    var email = profile["email"]?.ToString();
+                    var fullName = profile["name"]?.ToString();
+
+                    var user = _userService.LoginOrRegisterWithGoogle(email, fullName);
+                    if (user == null)
+                    {
+                        TempData["ErrorMessage"] = "Không thể khởi tạo tài khoản từ Google.";
+                        return RedirectToAction("Login", new { returnUrl });
+                    }
+
+                    Session["UserId"] = user.Id;
+                    Session["Username"] = user.Username;
+                    Session["Role"] = user.Role?.RoleName ?? "User";
+                    Session["FullName"] = user.FullName;
+
+                    Session.Remove("LoginFailedAttempts");
+                    Session.Remove("LoginLockoutUntil");
+
+                    MergeGuestSessionCartToUser(user.Id);
+
+                    if (!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl))
+                    {
+                        return Redirect(returnUrl);
+                    }
+
+                    return RedirectToAction("Index", "Home");
+                }
+            }
+            catch (Exception ex)
+            {
+                TempData["ErrorMessage"] = "Lỗi đăng nhập Google: " + ex.Message;
+                return RedirectToAction("Login", new { returnUrl });
+            }
         }
 
         // GET: Account/Register
