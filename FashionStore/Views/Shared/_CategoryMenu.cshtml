@@ -1,0 +1,107 @@
+@model IEnumerable<FashionStore.Models.Entities.Category>
+@using FashionStore.Models.Entities
+
+@{
+    var allCategories = (Model ?? Enumerable.Empty<Category>()).ToList();
+    var rootCategories = allCategories
+        .Where(c => c.ParentCategoryId == null)
+        .OrderBy(c => c.DisplayOrder)
+        .ThenBy(c => c.Id)
+        .ToList();
+    var isMobile = ViewBag.IsMobile != null && (bool)ViewBag.IsMobile;
+}
+
+@if (!isMobile)
+{
+    <li class="nav-item dropdown category-mega-dropdown">
+        <a class="nav-link dropdown-toggle" href="@Url.Action("Index", "Product")" id="desktopCategoryDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+            Sản phẩm
+        </a>
+        <ul class="dropdown-menu category-dropdown-menu" aria-labelledby="desktopCategoryDropdown">
+            <li>
+                <a class="dropdown-item fw-semibold" href="@Url.Action("Index", "Product")">
+                    <i class="fas fa-th-large me-2 text-muted"></i>Tất cả sản phẩm
+                </a>
+            </li>
+            @if (rootCategories.Any())
+            {
+                <li><hr class="dropdown-divider"></li>
+                foreach (var parent in rootCategories)
+                {
+                    var children = allCategories
+                        .Where(c => c.ParentCategoryId == parent.Id)
+                        .OrderBy(c => c.DisplayOrder)
+                        .ThenBy(c => c.Id)
+                        .ToList();
+
+                    if (children.Any())
+                    {
+                        <li class="dropdown-submenu">
+                            <a class="dropdown-item category-group-title d-flex align-items-center justify-content-between" href="@Url.Action("Index", "Product", new { categoryId = parent.Id })">
+                                <span>@parent.CategoryName</span>
+                                <i class="fas fa-chevron-right ms-2" style="font-size: 11px;"></i>
+                            </a>
+                            <ul class="dropdown-menu category-submenu">
+                                @foreach (var child in children)
+                                {
+                                    <li>
+                                        <a class="dropdown-item category-sub-link" href="@Url.Action("Index", "Product", new { categoryId = child.Id })">
+                                            @child.CategoryName
+                                        </a>
+                                    </li>
+                                }
+                            </ul>
+                        </li>
+                    }
+                    else
+                    {
+                        <li>
+                            <a class="dropdown-item category-group-title" href="@Url.Action("Index", "Product", new { categoryId = parent.Id })">
+                                @parent.CategoryName
+                            </a>
+                        </li>
+                    }
+                }
+            }
+        </ul>
+    </li>
+}
+else
+{
+    <li class="nav-item dropdown">
+        <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+            Sản phẩm
+        </a>
+        <ul class="dropdown-menu">
+            <li>
+                <a class="dropdown-item fw-semibold" href="@Url.Action("Index", "Product")">Tất cả sản phẩm</a>
+            </li>
+            @if (rootCategories.Any())
+            {
+                <li><hr class="dropdown-divider"></li>
+                foreach (var parent in rootCategories)
+                {
+                    var children = allCategories
+                        .Where(c => c.ParentCategoryId == parent.Id)
+                        .OrderBy(c => c.DisplayOrder)
+                        .ThenBy(c => c.Id)
+                        .ToList();
+
+                    <li>
+                        <a class="dropdown-item fw-semibold" href="@Url.Action("Index", "Product", new { categoryId = parent.Id })">
+                            @parent.CategoryName
+                        </a>
+                    </li>
+                    foreach (var child in children)
+                    {
+                        <li>
+                            <a class="dropdown-item ps-4 text-muted" href="@Url.Action("Index", "Product", new { categoryId = child.Id })">
+                                — @child.CategoryName
+                            </a>
+                        </li>
+                    }
+                }
+            }
+        </ul>
+    </li>
+}

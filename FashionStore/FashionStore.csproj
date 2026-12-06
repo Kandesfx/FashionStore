@@ -86,6 +86,8 @@
     <Reference Include="System.Data" />
     <Reference Include="System.Core" />
     <Reference Include="System.Data.DataSetExtensions" />
+    <Reference Include="System.Runtime.Serialization" />
+    <Reference Include="System.Security" />
     <Reference Include="System.Web.Extensions" />
     <Reference Include="System.Web.Http, Version=5.2.9.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
       <HintPath>..\packages\Microsoft.AspNet.WebApi.Core.5.2.9\lib\net45\System.Web.Http.dll</HintPath>
@@ -177,6 +179,7 @@
     <Content Include="Image\ao12_detail1.jpg" />
     <Content Include="Image\ao12_detail2.jpg" />
     <Content Include="Image\ao13.jpg" />
+    <Content Include="Image\default-product.jpg" />
     <Content Include="Image\ao13_detail1.jpg" />
     <Content Include="Image\ao13_detail2.jpg" />
     <Content Include="Image\ao14.jpg" />
@@ -270,6 +273,7 @@
     <Compile Include="App_Start\WebApiConfig.cs" />
     <Compile Include="Controllers\AccountController.cs" />
     <Compile Include="Controllers\AddressController.cs" />
+    <Compile Include="Controllers\Admin\AdminApiTesterController.cs" />
     <Compile Include="Controllers\Admin\AdminAttributeController.cs" />
     <Compile Include="Controllers\Admin\AdminAuditLogController.cs" />
     <Compile Include="Controllers\Admin\AdminBrandController.cs" />
@@ -287,6 +291,7 @@
     <Compile Include="Controllers\Admin\AdminStockReceiptController.cs" />
     <Compile Include="Controllers\Admin\AdminSupplierController.cs" />
     <Compile Include="Controllers\Admin\AdminUserController.cs" />
+    <Compile Include="Controllers\Api\CategoriesApiController.cs" />
     <Compile Include="Controllers\Api\ProductsApiController.cs" />
     <Compile Include="Controllers\CartController.cs" />
     <Compile Include="Controllers\CollectionController.cs" />
@@ -300,50 +305,144 @@
     <Compile Include="Filters\AuthorizePermissionAttribute.cs" />
     <Compile Include="Filters\AuthorizeRoleAttribute.cs" />
     <Compile Include="Data\ApplicationDbContext.cs" />
-    <Compile Include="Data\DatabaseInitializer.cs" />
     <Compile Include="Global.asax.cs">
       <DependentUpon>Global.asax</DependentUpon>
     </Compile>
-    <Compile Include="Models\Entities\Address.cs" />
-    <Compile Include="Models\Entities\AuditLog.cs" />
-    <Compile Include="Models\Entities\Brand.cs" />
-    <Compile Include="Models\Entities\Cart.cs" />
-    <Compile Include="Models\Entities\CartItem.cs" />
-    <Compile Include="Models\Entities\Category.cs" />
-    <Compile Include="Models\Entities\Collection.cs" />
-    <Compile Include="Models\Entities\Color.cs" />
-    <Compile Include="Models\Entities\Coupon.cs" />
-    <Compile Include="Models\Entities\CouponUsage.cs" />
-    <Compile Include="Models\Entities\InventoryTransaction.cs" />
-    <Compile Include="Models\Entities\Material.cs" />
-    <Compile Include="Models\Entities\Order.cs" />
-    <Compile Include="Models\Entities\OrderDetail.cs" />
-    <Compile Include="Models\Entities\Payment.cs" />
-    <Compile Include="Models\Entities\Permission.cs" />
-    <Compile Include="Models\Entities\Product.cs" />
-    <Compile Include="Models\Entities\ProductCollection.cs" />
-    <Compile Include="Models\Entities\ProductImage.cs" />
-    <Compile Include="Models\Entities\ProductReview.cs" />
-    <Compile Include="Models\Entities\ProductVariant.cs" />
-    <Compile Include="Models\Entities\Promotion.cs" />
-    <Compile Include="Models\Entities\PromotionTarget.cs" />
-    <Compile Include="Models\Entities\Refund.cs" />
-    <Compile Include="Models\Entities\Return.cs" />
-    <Compile Include="Models\Entities\ReviewComment.cs" />
-    <Compile Include="Models\Entities\ReviewHelpful.cs" />
-    <Compile Include="Models\Entities\ReviewImage.cs" />
-    <Compile Include="Models\Entities\ReviewReport.cs" />
-    <Compile Include="Models\Entities\Role.cs" />
-    <Compile Include="Models\Entities\Shipment.cs" />
-    <Compile Include="Models\Entities\Size.cs" />
-    <Compile Include="Models\Entities\StockReceipt.cs" />
-    <Compile Include="Models\Entities\StockReceiptDetail.cs" />
-    <Compile Include="Models\Entities\Supplier.cs" />
-    <Compile Include="Models\Entities\User.cs" />
-    <Compile Include="Models\Entities\Wishlist.cs" />
+    <Compile Include="Models\Address.cs">
+      <DependentUpon>FashionStoreModel.tt</DependentUpon>
+    </Compile>
+    <Compile Include="Models\AuditLog.cs">
+      <DependentUpon>FashionStoreModel.tt</DependentUpon>
+    </Compile>
+    <Compile Include="Models\Brand.cs">
+      <DependentUpon>FashionStoreModel.tt</DependentUpon>
+    </Compile>
+    <Compile Include="Models\Cart.cs">
+      <DependentUpon>FashionStoreModel.tt</DependentUpon>
+    </Compile>
+    <Compile Include="Models\CartItem.cs">
+      <DependentUpon>FashionStoreModel.tt</DependentUpon>
+    </Compile>
+    <Compile Include="Models\Category.cs">
+      <DependentUpon>FashionStoreModel.tt</DependentUpon>
+    </Compile>
+    <Compile Include="Models\Collection.cs">
+      <DependentUpon>FashionStoreModel.tt</DependentUpon>
+    </Compile>
+    <Compile Include="Models\Color.cs">
+      <DependentUpon>FashionStoreModel.tt</DependentUpon>
+    </Compile>
+    <Compile Include="Models\Coupon.cs">
+      <DependentUpon>FashionStoreModel.tt</DependentUpon>
+    </Compile>
+    <Compile Include="Models\CouponUsage.cs">
+      <DependentUpon>FashionStoreModel.tt</DependentUpon>
+    </Compile>
+    <Compile Include="Models\Entities\eFashionStoreEntities.Partial.cs" />
+    <Compile Include="Models\Entities\EntityExtensions.cs" />
+    <Compile Include="Models\FashionStoreModel.Context.cs">
+      <AutoGen>True</AutoGen>
+      <DesignTime>True</DesignTime>
+      <DependentUpon>FashionStoreModel.Context.tt</DependentUpon>
+    </Compile>
+    <Compile Include="Models\FashionStoreModel.cs">
+      <AutoGen>True</AutoGen>
+      <DesignTime>True</DesignTime>
+      <DependentUpon>FashionStoreModel.tt</DependentUpon>
+    </Compile>
+    <Compile Include="Models\FashionStoreModel.Designer.cs">
+      <AutoGen>True</AutoGen>
+      <DesignTime>True</DesignTime>
+      <DependentUpon>FashionStoreModel.edmx</DependentUpon>
+    </Compile>
+    <Compile Include="Models\InventoryTransaction.cs">
+      <DependentUpon>FashionStoreModel.tt</DependentUpon>
+    </Compile>
+    <Compile Include="Models\Material.cs">
+      <DependentUpon>FashionStoreModel.tt</DependentUpon>
+    </Compile>
+    <Compile Include="Models\Order.cs">
+      <DependentUpon>FashionStoreModel.tt</DependentUpon>
+    </Compile>
+    <Compile Include="Models\OrderDetail.cs">
+      <DependentUpon>FashionStoreModel.tt</DependentUpon>
+    </Compile>
+    <Compile Include="Models\Payment.cs">
+      <DependentUpon>FashionStoreModel.tt</DependentUpon>
+    </Compile>
+    <Compile Include="Models\Permission.cs">
+      <DependentUpon>FashionStoreModel.tt</DependentUpon>
+    </Compile>
+    <Compile Include="Models\Product.cs">
+      <DependentUpon>FashionStoreModel.tt</DependentUpon>
+    </Compile>
+    <Compile Include="Models\ProductCollection.cs">
+      <DependentUpon>FashionStoreModel.tt</DependentUpon>
+    </Compile>
+    <Compile Include="Models\ProductImage.cs">
+      <DependentUpon>FashionStoreModel.tt</DependentUpon>
+    </Compile>
+    <Compile Include="Models\ProductReview.cs">
+      <DependentUpon>FashionStoreModel.tt</DependentUpon>
+    </Compile>
+    <Compile Include="Models\ProductVariant.cs">
+      <DependentUpon>FashionStoreModel.tt</DependentUpon>
+    </Compile>
+    <Compile Include="Models\Promotion.cs">
+      <DependentUpon>FashionStoreModel.tt</DependentUpon>
+    </Compile>
+    <Compile Include="Models\PromotionTarget.cs">
+      <DependentUpon>FashionStoreModel.tt</DependentUpon>
+    </Compile>
+    <Compile Include="Models\Refund.cs">
+      <DependentUpon>FashionStoreModel.tt</DependentUpon>
+    </Compile>
+    <Compile Include="Models\Return.cs">
+      <DependentUpon>FashionStoreModel.tt</DependentUpon>
+    </Compile>
+    <Compile Include="Models\ReviewComment.cs">
+      <DependentUpon>FashionStoreModel.tt</DependentUpon>
+    </Compile>
+    <Compile Include="Models\ReviewHelpful.cs">
+      <DependentUpon>FashionStoreModel.tt</DependentUpon>
+    </Compile>
+    <Compile Include="Models\ReviewImage.cs">
+      <DependentUpon>FashionStoreModel.tt</DependentUpon>
+    </Compile>
+    <Compile Include="Models\ReviewReport.cs">
+      <DependentUpon>FashionStoreModel.tt</DependentUpon>
+    </Compile>
+    <Compile Include="Models\Role.cs">
+      <DependentUpon>FashionStoreModel.tt</DependentUpon>
+    </Compile>
+    <Compile Include="Models\RolePermission.cs">
+      <DependentUpon>FashionStoreModel.tt</DependentUpon>
+    </Compile>
+    <Compile Include="Models\Shipment.cs">
+      <DependentUpon>FashionStoreModel.tt</DependentUpon>
+    </Compile>
+    <Compile Include="Models\Size.cs">
+      <DependentUpon>FashionStoreModel.tt</DependentUpon>
+    </Compile>
+    <Compile Include="Models\StockReceipt.cs">
+      <DependentUpon>FashionStoreModel.tt</DependentUpon>
+    </Compile>
+    <Compile Include="Models\StockReceiptDetail.cs">
+      <DependentUpon>FashionStoreModel.tt</DependentUpon>
+    </Compile>
+    <Compile Include="Models\Supplier.cs">
+      <DependentUpon>FashionStoreModel.tt</DependentUpon>
+    </Compile>
+    <Compile Include="Models\User.cs">
+      <DependentUpon>FashionStoreModel.tt</DependentUpon>
+    </Compile>
+    <Compile Include="Models\Wishlist.cs">
+      <DependentUpon>FashionStoreModel.tt</DependentUpon>
+    </Compile>
     <Compile Include="Models\SePay\SePayWebhookPayload.cs" />
     <Compile Include="Models\SePay\SePayWebhookResult.cs" />
     <Compile Include="Models\ViewModels\AdminEditUserViewModel.cs" />
+    <Compile Include="Models\ViewModels\ApiDtos.cs" />
     <Compile Include="Models\ViewModels\CartViewModel.cs" />
     <Compile Include="Models\ViewModels\CheckoutViewModel.cs" />
     <Compile Include="Models\ViewModels\HomeViewModel.cs" />
@@ -574,6 +673,8 @@
     <Content Include="Views\Review\Create.cshtml" />
     <Content Include="Views\Review\Edit.cshtml" />
     <Content Include="Views\Review\Product.cshtml" />
+    <Content Include="Views\Admin\ApiTester\Index.cshtml" />
+    <Content Include="Views\Shared\_CategoryMenu.cshtml" />
     <Content Include="Views\Shared\_Layout.cshtml" />
     <Content Include="Views\web.config" />
     <None Include="packages.config" />
@@ -585,8 +686,29 @@
     <Content Include="Migrations\002_Add_OrderDetail_ProductVariant.sql" />
     <Content Include="Migrations\003_Standardize_Fashion_Catalog_And_Constraints.sql" />
     <Content Include="Migrations\004_Seed_Permissions_Collections_And_PostSales.sql" />
+    <Content Include="Migrations\005_Seed_Catalog_From_Legacy_Server.sql" />
+    <Content Include="Migrations\eFashionStore_FullSetup.sql" />
     <Content Include="Views\Account\UserProfile.cshtml" />
     <Content Include="Views\Order\Details.cshtml" />
+    <EntityDeploy Include="Models\FashionStoreModel.edmx">
+      <Generator>EntityModelCodeGenerator</Generator>
+      <LastGenOutput>FashionStoreModel.Designer.cs</LastGenOutput>
+    </EntityDeploy>
+    <None Include="Models\FashionStoreModel.edmx.diagram">
+      <DependentUpon>FashionStoreModel.edmx</DependentUpon>
+    </None>
+    <Content Include="Models\FashionStoreModel.Context.tt">
+      <Generator>TextTemplatingFileGenerator</Generator>
+      <DependentUpon>FashionStoreModel.edmx</DependentUpon>
+      <LastGenOutput>FashionStoreModel.Context.cs</LastGenOutput>
+      <CustomToolNamespace>FashionStore.Models.Entities</CustomToolNamespace>
+    </Content>
+    <Content Include="Models\FashionStoreModel.tt">
+      <Generator>TextTemplatingFileGenerator</Generator>
+      <DependentUpon>FashionStoreModel.edmx</DependentUpon>
+      <LastGenOutput>FashionStoreModel.cs</LastGenOutput>
+      <CustomToolNamespace>FashionStore.Models.Entities</CustomToolNamespace>
+    </Content>
     <None Include="Web.Debug.config">
       <DependentUpon>Web.config</DependentUpon>
     </None>
@@ -600,6 +722,9 @@
     <Folder Include="images\products\" />
     <Folder Include="obj\Debug\TempPE\" />
     <Folder Include="Scripts\" />
+  </ItemGroup>
+  <ItemGroup>
+    <Service Include="{508349B6-6B84-4DF5-91F0-309BEEBAD82D}" />
   </ItemGroup>
   <PropertyGroup>
     <VisualStudioVersion Condition="'$(VisualStudioVersion)' == ''">10.0</VisualStudioVersion>

@@ -13,12 +13,14 @@ namespace FashionStore.Controllers
         private readonly IUserService _userService;
         private readonly IOrderService _orderService;
         private readonly IWishlistService _wishlistService;
+        private readonly ICartService _cartService;
 
-        public AccountController(IUserService userService, IOrderService orderService, IWishlistService wishlistService)
+        public AccountController(IUserService userService, IOrderService orderService, IWishlistService wishlistService, ICartService cartService)
         {
             _userService = userService;
             _orderService = orderService;
             _wishlistService = wishlistService;
+            _cartService = cartService;
         }
 
         private void PopulateProfileStats(int userId)
@@ -30,12 +32,17 @@ namespace FashionStore.Controllers
         }
 
         // GET: Account/Login
-        public ActionResult Login()
+        public ActionResult Login(string returnUrl = null)
         {
             if (Session["UserId"] != null)
             {
+                if (!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl))
+                    return Redirect(returnUrl);
+
                 return RedirectToAction("Index", "Home");
             }
+
+            ViewBag.ReturnUrl = returnUrl;
 
             // Chỉ điền sẵn tên đăng nhập đã ghi nhớ (không điền/lưu mật khẩu)
             var rememberedUsername = CookieHelper.GetRememberedUsername(Request);
@@ -54,8 +61,10 @@ namespace FashionStore.Controllers
         // POST: Account/Login
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public ActionResult Login(LoginViewModel model)
+        public ActionResult Login(LoginViewModel model, string returnUrl = null)
         {
+            ViewBag.ReturnUrl = returnUrl;
+
             if (!ModelState.IsValid)
             {
                 return View(model);
@@ -102,6 +111,14 @@ namespace FashionStore.Controllers
 
                     // Chỉ lưu tên đăng nhập, tuyệt đối không lưu mật khẩu
                     CookieHelper.SaveRememberedUsername(Response, Request, model.Username, rememberMe);
+
+                    // Đồng bộ giỏ hàng tạm trong Session (nếu khách đã thêm trước khi đăng nhập) vào CSDL
+                    MergeGuestSessionCartToUser(user.Id);
+
+                    if (!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl))
+                    {
+                        return Redirect(returnUrl);
+                    }
 
                     return RedirectToAction("Index", "Home");
                 }
@@ -606,6 +623,29 @@ namespace FashionStore.Controllers
             {
                 return Json(new { success = false, message = ex.Message });
             }
+        }
+
+        private void MergeGuestSessionCartToUser(int userId)
+        {
+            var guestItems = Session[CartController.GuestCartSessionKey] as System.Collections.Generic.List<CartItemViewModel>;
+            if (guestItems == null || !guestItems.Any())
+            {
+                return;
+            }
+
+            foreach (var item in guestItems)
+            {
+                try
+                {
+                    _cartService.AddToCart(userId, item.ProductId, item.Quantity, item.ProductVariantId);
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"Merge guest cart item #{item.ProductId} skipped: {ex.Message}");
+                }
+            }
+
+            Session.Remove(CartController.GuestCartSessionKey);
         }
     }
 }

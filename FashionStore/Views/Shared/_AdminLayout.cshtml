@@ -14,7 +14,7 @@
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
 
     <!-- Admin CSS -->
     <link href="~/Content/admin.css" rel="stylesheet" />
@@ -36,12 +36,15 @@
 
             <nav class="sidebar-nav">
                 <ul class="nav-menu">
+                    <li class="nav-section-label">Tổng quan</li>
                     <li class="nav-item">
                         <a href="@Url.Action("Index", "AdminDashboard")" class="nav-link @(ViewContext.RouteData.Values["controller"].ToString() == "AdminDashboard" ? "active" : "")">
                             <i class="fas fa-chart-line"></i>
                             <span>Dashboard</span>
                         </a>
                     </li>
+
+                    <li class="nav-section-label">Danh mục &amp; Kho</li>
                     <li class="nav-item">
                         <a href="@Url.Action("Index", "AdminProduct")" class="nav-link @(ViewContext.RouteData.Values["controller"].ToString() == "AdminProduct" ? "active" : "")">
                             <i class="fas fa-box"></i>
@@ -67,6 +70,12 @@
                         </a>
                     </li>
                     <li class="nav-item">
+                        <a href="@Url.Action("Index", "AdminCollection")" class="nav-link @(ViewContext.RouteData.Values["controller"].ToString() == "AdminCollection" ? "active" : "")">
+                            <i class="fas fa-layer-group"></i>
+                            <span>Bộ sưu tập</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
                         <a href="@Url.Action("Index", "AdminSupplier")" class="nav-link @(ViewContext.RouteData.Values["controller"].ToString() == "AdminSupplier" ? "active" : "")">
                             <i class="fas fa-truck-loading"></i>
                             <span>Nhà cung cấp</span>
@@ -79,27 +88,23 @@
                         </a>
                     </li>
                     <li class="nav-item">
+                        <a href="@Url.Action("Index", "AdminInventory")" class="nav-link @(ViewContext.RouteData.Values["controller"].ToString() == "AdminInventory" ? "active" : "")">
+                            <i class="fas fa-warehouse"></i>
+                            <span>Quản lý kho</span>
+                        </a>
+                    </li>
+
+                    <li class="nav-section-label">Bán hàng &amp; Hậu mãi</li>
+                    <li class="nav-item">
                         <a href="@Url.Action("Index", "AdminOrder")" class="nav-link @(ViewContext.RouteData.Values["controller"].ToString() == "AdminOrder" ? "active" : "")">
                             <i class="fas fa-shopping-cart"></i>
                             <span>Đơn hàng</span>
                         </a>
                     </li>
                     <li class="nav-item">
-                        <a href="@Url.Action("Index", "AdminUser")" class="nav-link @(ViewContext.RouteData.Values["controller"].ToString() == "AdminUser" ? "active" : "")">
-                            <i class="fas fa-users"></i>
-                            <span>Người dùng</span>
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a href="@Url.Action("Index", "AdminReview")" class="nav-link @(ViewContext.RouteData.Values["controller"].ToString() == "AdminReview" ? "active" : "")">
-                            <i class="fas fa-star"></i>
-                            <span>Đánh giá & Bình luận</span>
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a href="@Url.Action("Index", "AdminInventory")" class="nav-link @(ViewContext.RouteData.Values["controller"].ToString() == "AdminInventory" ? "active" : "")">
-                            <i class="fas fa-warehouse"></i>
-                            <span>Quản lý kho</span>
+                        <a href="@Url.Action("Index", "AdminReturn")" class="nav-link @(ViewContext.RouteData.Values["controller"].ToString() == "AdminReturn" ? "active" : "")">
+                            <i class="fas fa-undo-alt"></i>
+                            <span>Đổi trả &amp; Hoàn tiền</span>
                         </a>
                     </li>
                     <li class="nav-item">
@@ -115,15 +120,17 @@
                         </a>
                     </li>
                     <li class="nav-item">
-                        <a href="@Url.Action("Index", "AdminCollection")" class="nav-link @(ViewContext.RouteData.Values["controller"].ToString() == "AdminCollection" ? "active" : "")">
-                            <i class="fas fa-layer-group"></i>
-                            <span>Bộ sưu tập</span>
+                        <a href="@Url.Action("Index", "AdminReview")" class="nav-link @(ViewContext.RouteData.Values["controller"].ToString() == "AdminReview" ? "active" : "")">
+                            <i class="fas fa-star"></i>
+                            <span>Đánh giá &amp; Bình luận</span>
                         </a>
                     </li>
+
+                    <li class="nav-section-label">Hệ thống</li>
                     <li class="nav-item">
-                        <a href="@Url.Action("Index", "AdminReturn")" class="nav-link @(ViewContext.RouteData.Values["controller"].ToString() == "AdminReturn" ? "active" : "")">
-                            <i class="fas fa-undo-alt"></i>
-                            <span>Đổi trả &amp; Hoàn tiền</span>
+                        <a href="@Url.Action("Index", "AdminUser")" class="nav-link @(ViewContext.RouteData.Values["controller"].ToString() == "AdminUser" ? "active" : "")">
+                            <i class="fas fa-users"></i>
+                            <span>Người dùng</span>
                         </a>
                     </li>
                     <li class="nav-item">
@@ -138,6 +145,13 @@
                             <span>Nhật ký hệ thống</span>
                         </a>
                     </li>
+                    <li class="nav-item">
+                        <a href="@Url.Action("Index", "AdminApiTester")" class="nav-link @(ViewContext.RouteData.Values["controller"].ToString() == "AdminApiTester" ? "active" : "")">
+                            <i class="fas fa-code"></i>
+                            <span>Kiểm thử Web API</span>
+                        </a>
+                    </li>
+
                     <li class="nav-divider"></li>
                     <li class="nav-item">
                         <a href="@Url.Action("Index", "Home")" class="nav-link" target="_blank">

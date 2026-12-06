@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.IO;
 using System.Collections.Generic;
+using System.Web;
 using System.Web.Mvc;
 using FashionStore.Filters;
 using FashionStore.Models.Entities;
@@ -89,6 +90,17 @@ namespace FashionStore.Controllers.Admin
                         .Select(f => "/Image/" + Path.GetFileName(f))
                         .OrderBy(f => f)
                         .ToList();
+
+                    var uploadFolder = Path.Combine(imageFolder, "Uploads");
+                    if (Directory.Exists(uploadFolder))
+                    {
+                        var uploaded = Directory
+                            .GetFiles(uploadFolder)
+                            .Where(f => supportedExtensions.Contains(Path.GetExtension(f).ToLower()))
+                            .Select(f => "/Image/Uploads/" + Path.GetFileName(f))
+                            .OrderByDescending(f => f);
+                        images.InsertRange(0, uploaded);
+                    }
                 }
                 return images;
             }
@@ -199,10 +211,45 @@ namespace FashionStore.Controllers.Admin
             return View("~/Views/Admin/Product/Create.cshtml", new ProductViewModel { IsActive = true });
         }
 
+        private string SaveUploadedImage(HttpPostedFileBase file, string prefix)
+        {
+            if (file == null || file.ContentLength == 0)
+                return null;
+
+            var ext = Path.GetExtension(file.FileName)?.ToLowerInvariant();
+            var allowedExtensions = new[] { ".jpg", ".jpeg", ".png", ".gif", ".webp" };
+            if (string.IsNullOrEmpty(ext) || !allowedExtensions.Contains(ext))
+            {
+                throw new InvalidOperationException("Định dạng ảnh không hợp lệ. Chỉ chấp nhận .jpg, .jpeg, .png, .gif, .webp.");
+            }
+
+            const int maxBytes = 5 * 1024 * 1024;
+            if (file.ContentLength > maxBytes)
+            {
+                throw new InvalidOperationException("Dung lượng file ảnh vượt quá giới hạn 5MB.");
+            }
+
+            var uploadFolder = Server.MapPath("~/Image/Uploads");
+            if (!Directory.Exists(uploadFolder))
+            {
+                Directory.CreateDirectory(uploadFolder);
+            }
+
+            var fileName = $"{prefix}_{DateTime.Now:yyyyMMddHHmmss}_{Guid.NewGuid().ToString("N").Substring(0, 6)}{ext}";
+            var fullPath = Path.Combine(uploadFolder, fileName);
+            file.SaveAs(fullPath);
+
+            return "/Image/Uploads/" + fileName;
+        }
+
         // POST: Admin/Product/Create
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public ActionResult Create(ProductViewModel model)
+        public ActionResult Create(
+            ProductViewModel model,
+            HttpPostedFileBase imageFile = null,
+            HttpPostedFileBase detail1File = null,
+            HttpPostedFileBase detail2File = null)
         {
             if (!ModelState.IsValid)
             {
@@ -212,6 +259,18 @@ namespace FashionStore.Controllers.Admin
 
             try
             {
+                var uploadedMain = SaveUploadedImage(imageFile, "product");
+                if (!string.IsNullOrEmpty(uploadedMain))
+                    model.ImageUrl = uploadedMain;
+
+                var uploadedDetail1 = SaveUploadedImage(detail1File, "detail1");
+                if (!string.IsNullOrEmpty(uploadedDetail1))
+                    model.Detail1 = uploadedDetail1;
+
+                var uploadedDetail2 = SaveUploadedImage(detail2File, "detail2");
+                if (!string.IsNullOrEmpty(uploadedDetail2))
+                    model.Detail2 = uploadedDetail2;
+
                 var product = new Product
                 {
                     ProductName = model.ProductName,
@@ -320,7 +379,11 @@ namespace FashionStore.Controllers.Admin
         // POST: Admin/Product/Edit/5
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public ActionResult Edit(ProductViewModel model)
+        public ActionResult Edit(
+            ProductViewModel model,
+            HttpPostedFileBase imageFile = null,
+            HttpPostedFileBase detail1File = null,
+            HttpPostedFileBase detail2File = null)
         {
             if (!ModelState.IsValid)
             {
@@ -335,6 +398,18 @@ namespace FashionStore.Controllers.Admin
                 {
                     return HttpNotFound();
                 }
+
+                var uploadedMain = SaveUploadedImage(imageFile, "product");
+                if (!string.IsNullOrEmpty(uploadedMain))
+                    model.ImageUrl = uploadedMain;
+
+                var uploadedDetail1 = SaveUploadedImage(detail1File, "detail1");
+                if (!string.IsNullOrEmpty(uploadedDetail1))
+                    model.Detail1 = uploadedDetail1;
+
+                var uploadedDetail2 = SaveUploadedImage(detail2File, "detail2");
+                if (!string.IsNullOrEmpty(uploadedDetail2))
+                    model.Detail2 = uploadedDetail2;
 
                 product.ProductName = model.ProductName;
                 product.Description = model.Description;

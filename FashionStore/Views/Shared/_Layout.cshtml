@@ -11,19 +11,22 @@
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&family=Lora:wght@500;600;700&display=swap" rel="stylesheet">
 
     <!-- Font Awesome Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
 
     <style>
         :root {
-            --primary-color: #1a1a1a;
-            --accent-color: #c9a063;
-            --text-color: #333;
-            --text-light: #666;
-            --border-color: #e5e5e5;
-            --bg-light: #f8f9fa;
+            --primary-color: #18181b;
+            --accent-color: #b89151;
+            --accent-hover: #9d783d;
+            --text-color: #27272a;
+            --text-light: #6b7280;
+            --border-color: #e6e4df;
+            --bg-light: #f7f7f5;
+            --font-sans: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            --font-display: 'Lora', Georgia, serif;
         }
 
         * {
@@ -33,9 +36,17 @@
         }
 
         body {
-            font-family: 'Inter', sans-serif;
+            font-family: var(--font-sans);
             color: var(--text-color);
             line-height: 1.6;
+            font-size: 15px;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .tabular-nums,
+        [class*="price"],
+        .badge {
+            font-variant-numeric: tabular-nums;
         }
 
         /* Top Bar */
@@ -59,23 +70,27 @@
 
         /* Navbar */
         .navbar {
-            padding: 1rem 0;
-            background: white;
-            box-shadow: 0 2px 15px rgba(0,0,0,0.08);
-            transition: all 0.3s ease;
+            padding: 0.75rem 0;
+            background: rgba(255, 255, 255, 0.98);
+            backdrop-filter: blur(8px);
+            border-bottom: 1px solid var(--border-color);
+            box-shadow: 0 2px 12px rgba(0,0,0,0.04);
+            transition: all 0.25s ease;
         }
 
         .navbar.scrolled {
             padding: 0.5rem 0;
-            box-shadow: 0 2px 20px rgba(0,0,0,0.12);
+            box-shadow: 0 4px 18px rgba(0,0,0,0.08);
         }
 
         .logo-text {
-            font-family: 'Playfair Display', serif;
-            font-size: 28px;
+            font-family: var(--font-display);
+            font-size: 26px;
             font-weight: 700;
             text-decoration: none;
-            letter-spacing: 1px;
+            letter-spacing: 0.5px;
+            white-space: nowrap;
+            flex-shrink: 0;
         }
 
         .logo-main {
@@ -88,51 +103,67 @@
 
         /* Search Bar */
         .search-bar {
-            max-width: 400px;
-            margin: 0 auto;
-            background: #ffc107;
-            padding: 5px;
-            border-radius: 50px;
+            width: 240px;
+            max-width: 260px;
+            background: var(--bg-light);
+            padding: 3px 4px;
+            border: 1px solid var(--border-color);
+            border-radius: 999px;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease;
+            flex-shrink: 0;
+        }
+
+        .search-bar:focus-within {
+            border-color: var(--accent-color);
+            background: #fff;
+            box-shadow: 0 0 0 3px rgba(184, 145, 81, 0.14);
         }
 
         .search-bar form {
             display: flex;
+            align-items: center;
             width: 100%;
         }
 
         .search-input {
-            border: 2px solid var(--border-color);
-            border-right: none;
-            padding: 10px 20px;
-            border-radius: 50px 0 0 50px;
-            transition: all 0.3s ease;
-            background: white;
+            border: none;
+            padding: 6px 14px;
+            border-radius: 999px 0 0 999px;
+            font-size: 13.5px;
+            background: transparent;
+            color: var(--text-color);
         }
 
         .search-input:focus {
-            border-color: #ffc107;
             box-shadow: none;
-            background: white;
+            background: transparent;
+            outline: none;
         }
 
         .search-btn {
             background: var(--primary-color);
             color: white;
-            border: 2px solid var(--primary-color);
-            border-radius: 0 50px 50px 0;
-            padding: 10px 25px;
-            transition: all 0.3s ease;
+            border: none;
+            border-radius: 999px;
+            width: 34px;
+            height: 34px;
+            padding: 0;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            transition: background 0.2s ease;
         }
 
         .search-btn:hover {
             background: var(--accent-color);
-            border-color: var(--accent-color);
             color: white;
         }
 
         /* Navbar Icons */
         .navbar-icons {
-            gap: 15px;
+            gap: 14px;
+            flex-shrink: 0;
         }
 
         .icon-link {
@@ -174,17 +205,49 @@
             padding-left: 25px;
         }
 
+        /* 2-Level Category Mega Dropdown */
+        .category-dropdown-menu {
+            min-width: 240px;
+            overflow: visible;
+        }
+
+        .category-dropdown-menu .dropdown-submenu {
+            position: relative;
+        }
+
+        .category-dropdown-menu .category-submenu {
+            display: none;
+            position: absolute;
+            top: -8px;
+            left: 100%;
+            min-width: 210px;
+            margin-top: 0;
+            margin-left: 2px;
+        }
+
+        @@media (min-width: 992px) {
+            .category-mega-dropdown:hover > .category-dropdown-menu {
+                display: block;
+            }
+
+            .category-dropdown-menu .dropdown-submenu:hover > .category-submenu {
+                display: block;
+            }
+        }
+
         /* Main Navigation */
         .main-menu {
             justify-content: center;
-            gap: 5px;
+            gap: 4px;
         }
 
         .nav-link {
             color: var(--text-color);
             font-weight: 500;
-            padding: 10px 20px;
-            transition: all 0.3s ease;
+            font-size: 14.5px;
+            padding: 8px 14px;
+            white-space: nowrap;
+            transition: all 0.25s ease;
             position: relative;
         }
 
@@ -245,22 +308,22 @@
         /* Main Content */
         .main-content {
             min-height: 60vh;
-            padding: 40px 0;
+            padding: 0;
         }
 
         /* Footer */
         .footer {
-            background: linear-gradient(135deg, #1a1a1a 0%, #2d2d2d 100%);
+            background: linear-gradient(135deg, #18181b 0%, #27272a 100%);
             color: white;
-            margin-top: 60px;
+            margin-top: 0;
         }
 
         .footer-title {
-            font-family: 'Playfair Display', serif;
+            font-family: var(--font-display);
             font-size: 24px;
             font-weight: 700;
             color: var(--accent-color);
-            margin-bottom: 20px;
+            margin-bottom: 16px;
         }
 
         .footer-text {
@@ -626,109 +689,100 @@
     <!-- Main Navbar -->
     <nav class="navbar navbar-expand-lg navbar-light sticky-top">
         <div class="container">
-            <!-- Row 1: Logo, Menu Navigation, Search, Buttons -->
-            <div class="row w-100">
-                <div class="col-12">
-                    <div class="d-flex align-items-center">
-                        <!-- Logo -->
-                        <a class="navbar-brand logo-text" href="@Url.Action("Index","Home")">
-                            <span class="logo-main">Fashion</span><span class="logo-accent">Store</span>
+            <div class="d-flex align-items-center justify-content-between w-100 gap-3">
+                <!-- Logo -->
+                <a class="navbar-brand logo-text mb-0 me-2" href="@Url.Action("Index","Home")">
+                    <span class="logo-main">Fashion</span><span class="logo-accent">Store</span>
+                </a>
+
+                <!-- Main Navigation Menu (Desktop) -->
+                <div class="d-none d-lg-flex align-items-center">
+                    <ul class="navbar-nav main-menu d-flex flex-row">
+                        <li class="nav-item">
+                            <a class="nav-link" href="@Url.Action("Index", "Home")">Trang chủ</a>
+                        </li>
+                        @Html.Action("CategoryMenu", "Home", new { isMobile = false })
+                        <li class="nav-item">
+                            <a class="nav-link" href="@Url.Action("Index", "Collection")">Bộ sưu tập</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="@Url.Action("About", "Home")">Về chúng tôi</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="@Url.Action("Contact", "Home")">Liên hệ</a>
+                        </li>
+                    </ul>
+                </div>
+
+                <!-- Search Bar (Desktop) -->
+                <div class="search-bar d-none d-xl-flex position-relative">
+                    <form class="d-flex w-100" action="@Url.Action("Search", "Product")" method="get" id="searchForm">
+                        <input class="form-control search-input" type="search" name="q" id="searchInput" placeholder="Tìm sản phẩm..." aria-label="Search" autocomplete="off">
+                        <button class="btn search-btn" type="submit" aria-label="Tìm kiếm">
+                            <i class="fas fa-search"></i>
+                        </button>
+                    </form>
+                    <!-- Live Search Dropdown -->
+                    <div id="liveSearchDropdown" class="live-search-dropdown" style="display: none;">
+                        <div id="liveSearchResults"></div>
+                    </div>
+                </div>
+
+                <!-- Right Icons -->
+                <div class="navbar-icons d-flex align-items-center">
+                    @if (Session["UserId"] != null)
+                    {
+                        <a href="@Url.Action("Index", "Wishlist")" class="icon-link" title="Yêu thích">
+                            <i class="far fa-heart"></i>
                         </a>
+                    }
 
-                        <!-- Search Bar (Desktop) -->
-                        <div class="search-bar d-none d-lg-flex mx-4 position-relative">
-                            <form class="d-flex w-100" action="@Url.Action("Search", "Product")" method="get" id="searchForm">
-                                <input class="form-control search-input" type="search" name="q" id="searchInput" placeholder="Tìm kiếm sản phẩm..." aria-label="Search" autocomplete="off">
-                                <button class="btn search-btn" type="submit">
-                                    <i class="fas fa-search"></i>
-                                </button>
-                            </form>
-                            <!-- Live Search Dropdown -->
-                            <div id="liveSearchDropdown" class="live-search-dropdown" style="display: none;">
-                                <div id="liveSearchResults"></div>
-                            </div>
-                        </div>
+                    <!-- Giỏ hàng -->
+                    <a href="@Url.Action("Index", "Cart")" class="icon-link position-relative me-1" title="Giỏ hàng">
+                        <i class="fas fa-shopping-bag"></i>
+                        <span class="badge bg-danger position-absolute top-0 start-100 translate-middle" id="cart-badge" style="display: none;">0</span>
+                    </a>
 
-                        <!-- Main Navigation Menu (Desktop) -->
-                        <div class="d-none d-lg-flex flex-grow-1 justify-content-center">
-                            <ul class="navbar-nav main-menu d-flex flex-row">
-                                <li class="nav-item">
-                                    <a class="nav-link" href="@Url.Action("Index", "Home")">Trang chủ</a>
-                                </li>
-                                <li class="nav-item">
-                                    <a class="nav-link "  href="@Url.Action("Index", "Product")">
-                                        Sản phẩm
-                                    </a>
-                                   
-                                </li>
-                                <li class="nav-item">
-                                    <a class="nav-link" href="@Url.Action("Index", "Collection")">Bộ sưu tập</a>
-                                </li>
-                                <li class="nav-item">
-                                    <a class="nav-link" href="@Url.Action("Index", "Collection")">Bộ sưu tập</a>
-                                </li>
-                                <li class="nav-item">
-                                    <a class="nav-link" href="@Url.Action("About", "Home")">Về chúng tôi</a>
-                                </li>
-                                <li class="nav-item">
-                                    <a class="nav-link" href="@Url.Action("Contact", "Home")">Liên hệ</a>
-                                </li>
+                    @if (Session["UserId"] != null)
+                    {
+                        if (Session["Role"] != null && Session["Role"].ToString() == "Admin")
+                        {
+                            <a href="@Url.Action("Index", "AdminReview")" class="icon-link" title="Quản lý đánh giá" style="color: #d97706;">
+                                <i class="fas fa-star"></i>
+                            </a>
+                        }
+
+                        <div class="dropdown">
+                            <a class="icon-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                <i class="fas fa-user"></i>
+                            </a>
+                            <ul class="dropdown-menu dropdown-menu-end">
+                                <li><a class="dropdown-item" href="@Url.Action("UserProfile", "Account")"><i class="fas fa-user me-2"></i>Tài khoản</a></li>
+                                <li><a class="dropdown-item" href="@Url.Action("Index", "Wishlist")"><i class="fas fa-heart me-2"></i>Yêu thích</a></li>
+                                <li><a class="dropdown-item" href="@Url.Action("Index", "Address")"><i class="fas fa-map-marker-alt me-2"></i>Sổ địa chỉ</a></li>
+                                <li><a class="dropdown-item" href="@Url.Action("MyOrders", "Order")"><i class="fas fa-box me-2"></i>Đơn hàng</a></li>
+                                <li><a class="dropdown-item" href="@Url.Action("MyReturns", "Return")"><i class="fas fa-undo-alt me-2"></i>Đổi / Trả hàng</a></li>
+                                @if (Session["Role"] != null && Session["Role"].ToString() == "Admin")
+                                {
+                                    <li><hr class="dropdown-divider"></li>
+                                    <li><a class="dropdown-item" href="@Url.Action("Index", "AdminDashboard")"><i class="fas fa-tachometer-alt me-2"></i>Admin Panel</a></li>
+                                    <li><a class="dropdown-item" href="@Url.Action("Index", "AdminReview")"><i class="fas fa-star me-2"></i>Quản lý đánh giá</a></li>
+                                }
+                                <li><hr class="dropdown-divider"></li>
+                                <li><a class="dropdown-item" href="@Url.Action("Logout", "Account")"><i class="fas fa-sign-out-alt me-2"></i>Đăng xuất</a></li>
                             </ul>
                         </div>
+                    }
+                    else
+                    {
+                        <a href="@Url.Action("Login", "Account")" class="btn btn-outline-dark btn-sm text-nowrap">Đăng nhập</a>
+                        <a href="@Url.Action("Register", "Account")" class="btn btn-dark btn-sm text-nowrap">Đăng ký</a>
+                    }
 
-                        <!-- Right Icons -->
-                        <div class="navbar-icons d-flex align-items-center ms-auto">
-                            <!-- Giỏ hàng - Luôn hiển thị -->
-                            <a href="@Url.Action("Index", "Cart")" class="icon-link position-relative me-3" title="Giỏ hàng">
-                                <i class="fas fa-shopping-bag"></i>
-                                @if (Session["UserId"] != null)
-                                {
-                                    <span class="badge bg-danger position-absolute top-0 start-100 translate-middle" id="cart-badge">0</span>
-                                }
-                            </a>
-
-                            @if (Session["UserId"] != null)
-                            {
-                                <!-- Nút quản lý đánh giá cho Admin -->
-                                if (Session["Role"] != null && Session["Role"].ToString() == "Admin")
-                                {
-                                    <a href="@Url.Action("Index", "AdminReview")" class="icon-link me-3" title="Quản lý đánh giá" style="color: #ffc107;">
-                                        <i class="fas fa-star"></i>
-                                    </a>
-                                }
-
-                                <div class="dropdown">
-                                    <a class="icon-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">
-                                        <i class="fas fa-user"></i>
-                                    </a>
-                                    <ul class="dropdown-menu dropdown-menu-end">
-                                        <li><a class="dropdown-item" href="@Url.Action("UserProfile", "Account")"><i class="fas fa-user me-2"></i>Tài khoản</a></li>
-                                        <li><a class="dropdown-item" href="@Url.Action("Index", "Address")"><i class="fas fa-map-marker-alt me-2"></i>Sổ địa chỉ</a></li>
-                                        <li><a class="dropdown-item" href="@Url.Action("MyOrders", "Order")"><i class="fas fa-box me-2"></i>Đơn hàng</a></li>
-                                        <li><a class="dropdown-item" href="@Url.Action("MyReturns", "Return")"><i class="fas fa-undo-alt me-2"></i>Đổi / Trả hàng</a></li>
-                                        @if (Session["Role"] != null && Session["Role"].ToString() == "Admin")
-                                        {
-                                            <li><hr class="dropdown-divider"></li>
-                                            <li><a class="dropdown-item" href="@Url.Action("Index", "AdminDashboard")"><i class="fas fa-tachometer-alt me-2"></i>Admin Panel</a></li>
-                                            <li><a class="dropdown-item" href="@Url.Action("Index", "AdminReview")"><i class="fas fa-star me-2"></i>Quản lý đánh giá</a></li>
-                                        }
-                                        <li><hr class="dropdown-divider"></li>
-                                        <li><a class="dropdown-item" href="@Url.Action("Logout", "Account")"><i class="fas fa-sign-out-alt me-2"></i>Đăng xuất</a></li>
-                                    </ul>
-                                </div>
-                            }
-                            else
-                            {
-                                <a href="@Url.Action("Login", "Account")" class="btn btn-outline-dark btn-sm me-2">Đăng nhập</a>
-                                <a href="@Url.Action("Register", "Account")" class="btn btn-dark btn-sm">Đăng ký</a>
-                            }
-
-                            <!-- Mobile Menu Toggle Button -->
-                            <button class="navbar-toggler d-lg-none ms-3 border-0" type="button" data-bs-toggle="collapse" data-bs-target="#mobileNav" aria-controls="mobileNav" aria-expanded="false" aria-label="Toggle navigation">
-                                <i class="fas fa-bars"></i>
-                            </button>
-                        </div>
-                    </div>
+                    <!-- Mobile Menu Toggle Button -->
+                    <button class="navbar-toggler d-lg-none border-0 p-1" type="button" data-bs-toggle="collapse" data-bs-target="#mobileNav" aria-controls="mobileNav" aria-expanded="false" aria-label="Toggle navigation">
+                        <i class="fas fa-bars"></i>
+                    </button>
                 </div>
             </div>
 
@@ -741,20 +795,7 @@
                                 <li class="nav-item">
                                     <a class="nav-link" href="@Url.Action("Index", "Home")">Trang chủ</a>
                                 </li>
-                                <li class="nav-item dropdown">
-                                    <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">
-                                        Sản phẩm
-                                    </a>
-                                    <ul class="dropdown-menu">
-                                        <li><a class="dropdown-item" href="@Url.Action("Index", "Product")">Tất cả sản phẩm</a></li>
-                                        <li><hr class="dropdown-divider"></li>
-                                        <li><a class="dropdown-item" href="@Url.Action("Index", "Product", new { category = "ao-nam" })">Áo Nam</a></li>
-                                        <li><a class="dropdown-item" href="@Url.Action("Index", "Product", new { category = "ao-nu" })">Áo Nữ</a></li>
-                                        <li><a class="dropdown-item" href="@Url.Action("Index", "Product", new { category = "quan-nam" })">Quần Nam</a></li>
-                                        <li><a class="dropdown-item" href="@Url.Action("Index", "Product", new { category = "quan-nu" })">Quần Nữ</a></li>
-                                        <li><a class="dropdown-item" href="@Url.Action("Index", "Product", new { category = "vay" })">Váy</a></li>
-                                    </ul>
-                                </li>
+                                @Html.Action("CategoryMenu", "Home", new { isMobile = true })
                                 <li class="nav-item">
                                     <a class="nav-link" href="@Url.Action("Index", "Collection")">Bộ sưu tập</a>
                                 </li>
@@ -822,9 +863,9 @@
                     <h6 class="footer-heading">Hỗ trợ</h6>
                     <ul class="footer-links">
                         <li><a href="@Url.Action("Contact", "Home")">Liên hệ</a></li>
-                        <li><a href="#">Câu hỏi thường gặp</a></li>
-                        <li><a href="#">Chính sách đổi trả</a></li>
-                        <li><a href="#">Hướng dẫn mua hàng</a></li>
+                        <li><a href="@Url.Action("Index", "Collection")">Bộ sưu tập</a></li>
+                        <li><a href="@Url.Action("MyReturns", "Return")">Chính sách đổi trả</a></li>
+                        <li><a href="@Url.Action("MyOrders", "Order")">Tra cứu đơn hàng</a></li>
                     </ul>
                 </div>
                 <div class="col-lg-4 col-md-6 mb-4">
@@ -837,9 +878,9 @@
                         </div>
                     </form>
                     <div class="contact-info mt-3">
-                        <p class="mb-2"><i class="fas fa-phone me-2"></i>Hotline: 1900 6677</p>
-                        <p class="mb-2"><i class="fas fa-envelope me-2"></i>support@fashionstore.com</p>
-                        <p class="mb-0"><i class="fas fa-map-marker-alt me-2"></i>140 Đường Lê Trọng Tấn , Q.Tân Phú, TP.HCM</p>
+                        <p class="mb-2"><i class="fas fa-phone me-2"></i>Hotline: 0901 234 567</p>
+                        <p class="mb-2"><i class="fas fa-envelope me-2"></i>contact@fashionstore.vn</p>
+                        <p class="mb-0"><i class="fas fa-map-marker-alt me-2"></i>140 Đường Lê Trọng Tấn, Q.Tân Phú, TP.HCM</p>
                     </div>
                 </div>
             </div>
@@ -905,22 +946,17 @@
             }
         }
 
-        // Load cart count on page load (if user is logged in)
-        @if (Session["UserId"] != null)
-        {
-            <text>
-            (function() {
-                fetch('@Url.Action("GetCartCount", "Cart")')
-                    .then(response => response.json())
-                    .then(data => {
-                        if (data.count !== undefined) {
-                            updateCartBadge(data.count);
-                        }
-                    })
-                    .catch(error => console.error('Error loading cart count:', error));
-            })();
-            </text>
-        }
+        // Load cart count on page load (both guest Session cart and logged-in DB cart)
+        (function() {
+            fetch('@Url.Action("GetCartCount", "Cart")')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.count !== undefined) {
+                        updateCartBadge(data.count);
+                    }
+                })
+                .catch(error => console.error('Error loading cart count:', error));
+        })();
 
         // Close mobile menu when clicking outside
         document.addEventListener('click', function (event) {

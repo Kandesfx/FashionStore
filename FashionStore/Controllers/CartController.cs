@@ -1,20 +1,32 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Web.Mvc;
-using FashionStore.Filters;
+using FashionStore.Models.ViewModels;
 using FashionStore.Services.Interfaces;
 
 namespace FashionStore.Controllers
 {
     public class CartController : Controller
     {
+        public const string GuestCartSessionKey = "GuestCart";
+        private const decimal FreeShippingThreshold = 500000m;
+        private const decimal StandardShippingFee = 30000m;
+
         private readonly ICartService _cartService;
         private readonly IProductService _productService;
+        private readonly IProductVariantService _productVariantService;
         private readonly ICouponService _couponService;
 
-        public CartController(ICartService cartService, IProductService productService, ICouponService couponService)
+        public CartController(
+            ICartService cartService,
+            IProductService productService,
+            IProductVariantService productVariantService,
+            ICouponService couponService)
         {
             _cartService = cartService;
             _productService = productService;
+            _productVariantService = productVariantService;
             _couponService = couponService;
         }
 
@@ -22,10 +34,15 @@ namespace FashionStore.Controllers
         public ActionResult Index()
         {
             var userId = GetCurrentUserId();
-            var cartViewModel = _cartService.GetCartViewModel(userId);
+            var cartViewModel = userId > 0
+                ? _cartService.GetCartViewModel(userId)
+                : BuildGuestCartViewModel();
 
-            // Áp dụng mã giảm giá (nếu có)
-            ApplyCouponToCart(userId, cartViewModel);
+            if (userId > 0)
+            {
+                // Áp dụng mã giảm giá (nếu có) cho người dùng đã đăng nhập
+                ApplyCouponToCart(userId, cartViewModel);
+            }
 
             // Pass to ViewBag for compatibility with existing view
             ViewBag.CartItems = cartViewModel.Items;
@@ -44,10 +61,16 @@ namespace FashionStore.Controllers
         {
             try
             {
+                if (quantity <= 0)
+                {
+                    return Json(new { success = false, message = "Số lượng phải lớn hơn 0." });
+                }
+
                 var userId = GetCurrentUserId();
                 if (userId == 0)
                 {
-                    return Json(new { success = false, message = "Vui lòng đăng nhập để thêm sản phẩm vào giỏ hàng." });
+                    var guestCount = AddToGuestCart(productId, quantity, productVariantId);
+                    return Json(new { success = true, message = "Đã thêm vào giỏ hàng (Session)", cartCount = guestCount });
                 }
                 
                 _cartService.AddToCart(userId, productId, quantity, productVariantId);
@@ -71,7 +94,9 @@ namespace FashionStore.Controllers
                 var userId = GetCurrentUserId();
                 if (userId == 0)
                 {
-                    return Json(new { success = false, message = "Vui lòng đăng nhập để cập nhật giỏ hàng." });
+                    UpdateGuestCartItem(cartItemId, quantity);
+                    var guestCart = BuildGuestCartViewModel();
+                    return Json(new { success = true, totalAmount = guestCart.TotalAmount, cartCount = guestCart.TotalItems });
                 }
 
                 _cartService.UpdateCartItem(userId, cartItemId, quantity);
@@ -94,7 +119,9 @@ namespace FashionStore.Controllers
                 var userId = GetCurrentUserId();
                 if (userId == 0)
                 {
-                    return Json(new { success = false, message = "Vui lòng đăng nhập để xóa sản phẩm khỏi giỏ hàng." });
+                    RemoveGuestCartItem(cartItemId);
+                    var guestCart = BuildGuestCartViewModel();
+                    return Json(new { success = true, totalAmount = guestCart.TotalAmount, cartCount = guestCart.TotalItems });
                 }
 
                 _cartService.RemoveCartItem(userId, cartItemId);
@@ -154,7 +181,9 @@ namespace FashionStore.Controllers
         public JsonResult GetCartCount()
         {
             var userId = GetCurrentUserId();
-            var count = _cartService.GetCartItemCount(userId);
+            var count = userId > 0
+                ? _cartService.GetCartItemCount(userId)
+                : GetGuestCartItems().Sum(i => i.Quantity);
             return Json(new { count = count }, JsonRequestBehavior.AllowGet);
         }
 
@@ -163,13 +192,179 @@ namespace FashionStore.Controllers
             return Session["UserId"] != null ? (int)Session["UserId"] : 0;
         }
 
-        private void ApplyCouponToCart(int userId, Models.ViewModels.CartViewModel cartViewModel)
+        private void ApplyCouponToCart(int userId, CartViewModel cartViewModel)
         {
             var sessionCode = Session["CouponCode"] as string;
             if (!_cartService.ApplyCouponToCart(userId, cartViewModel, sessionCode) && !string.IsNullOrWhiteSpace(sessionCode))
             {
                 Session.Remove("CouponCode");
                 Session.Remove("CouponDiscount");
+            }
+        }
+
+        private List<CartItemViewModel> GetGuestCartItems()
+        {
+            var items = Session[GuestCartSessionKey] as List<CartItemViewModel>;
+            if (items == null)
+            {
+                items = new List<CartItemViewModel>();
+                Session[GuestCartSessionKey] = items;
+            }
+            return items;
+        }
+
+        private CartViewModel BuildGuestCartViewModel()
+        {
+            var items = GetGuestCartItems();
+            foreach (var item in items)
+            {
+                item.SubTotal = item.FinalPrice * item.Quantity;
+            }
+
+            var totalAmount = items.Sum(i => i.SubTotal);
+            var totalItems = items.Sum(i => i.Quantity);
+            var shippingFee = totalAmount <= 0 ? 0m : (totalAmount >= FreeShippingThreshold ? 0m : StandardShippingFee);
+
+            return new CartViewModel
+            {
+                CartId = 0,
+                Items = items,
+                TotalAmount = totalAmount,
+                TotalItems = totalItems,
+                ShippingFee = shippingFee,
+                DiscountAmount = 0m,
+                CouponCode = null,
+                GrandTotal = totalAmount + shippingFee
+            };
+        }
+
+        private int AddToGuestCart(int productId, int quantity, int? productVariantId)
+        {
+            var product = _productService.GetById(productId);
+            if (product == null || !product.IsActive)
+            {
+                throw new InvalidOperationException("Sản phẩm không tồn tại hoặc đã ngừng kinh doanh.");
+            }
+
+            string size = null;
+            string color = null;
+            string imageUrl = product.ImageUrl;
+            decimal unitPrice = product.Price;
+            decimal? discountPrice = product.DiscountPrice;
+            int availableStock = product.Stock;
+
+            if (productVariantId.HasValue)
+            {
+                var variant = _productVariantService.GetByProductId(productId)
+                    .FirstOrDefault(v => v.Id == productVariantId.Value);
+                if (variant == null || !variant.IsActive)
+                {
+                    throw new InvalidOperationException("Biến thể sản phẩm không hợp lệ.");
+                }
+
+                size = variant.Size;
+                color = variant.Color;
+                availableStock = variant.Stock;
+                if (!string.IsNullOrWhiteSpace(variant.ImageUrl))
+                {
+                    imageUrl = variant.ImageUrl;
+                }
+                if (variant.Price.HasValue)
+                {
+                    unitPrice = variant.Price.Value;
+                    discountPrice = null;
+                }
+            }
+
+            var items = GetGuestCartItems();
+            var existing = items.FirstOrDefault(i => i.ProductId == productId && i.ProductVariantId == productVariantId);
+            var newQuantity = (existing?.Quantity ?? 0) + quantity;
+
+            if (availableStock < newQuantity)
+            {
+                throw new InvalidOperationException($"Số lượng tồn kho không đủ (còn {availableStock} sản phẩm).");
+            }
+
+            if (existing != null)
+            {
+                existing.Quantity = newQuantity;
+                existing.Stock = availableStock;
+                existing.SubTotal = existing.FinalPrice * existing.Quantity;
+            }
+            else
+            {
+                var nextId = items.Any() ? items.Max(i => i.Id) + 1 : 1;
+                var newItem = new CartItemViewModel
+                {
+                    Id = nextId,
+                    ProductId = product.Id,
+                    ProductName = product.ProductName,
+                    ImageUrl = imageUrl,
+                    Price = unitPrice,
+                    DiscountPrice = discountPrice,
+                    Quantity = quantity,
+                    Stock = availableStock,
+                    ProductVariantId = productVariantId,
+                    Size = size,
+                    Color = color
+                };
+                newItem.SubTotal = newItem.FinalPrice * newItem.Quantity;
+                items.Add(newItem);
+            }
+
+            Session[GuestCartSessionKey] = items;
+            return items.Sum(i => i.Quantity);
+        }
+
+        private void UpdateGuestCartItem(int cartItemId, int quantity)
+        {
+            var items = GetGuestCartItems();
+            var existing = items.FirstOrDefault(i => i.Id == cartItemId);
+            if (existing == null)
+            {
+                throw new InvalidOperationException("Sản phẩm không tồn tại trong giỏ hàng.");
+            }
+
+            if (quantity <= 0)
+            {
+                items.Remove(existing);
+            }
+            else
+            {
+                int availableStock = existing.Stock;
+                if (existing.ProductVariantId.HasValue)
+                {
+                    var variant = _productVariantService.GetByProductId(existing.ProductId)
+                        .FirstOrDefault(v => v.Id == existing.ProductVariantId.Value);
+                    if (variant != null) availableStock = variant.Stock;
+                }
+                else
+                {
+                    var product = _productService.GetById(existing.ProductId);
+                    if (product != null) availableStock = product.Stock;
+                }
+
+                if (availableStock < quantity)
+                {
+                    throw new InvalidOperationException($"Số lượng tồn kho không đủ (còn {availableStock} sản phẩm).");
+                }
+
+                existing.Quantity = quantity;
+                existing.Stock = availableStock;
+                existing.SubTotal = existing.FinalPrice * quantity;
+            }
+
+            Session[GuestCartSessionKey] = items;
+        }
+
+        private void RemoveGuestCartItem(int cartItemId)
+        {
+            var items = GetGuestCartItems();
+            var existing = items.FirstOrDefault(i => i.Id == cartItemId);
+            if (existing != null)
+            {
+                items.Remove(existing);
+                Session[GuestCartSessionKey] = items;
             }
         }
     }

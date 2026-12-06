@@ -7,7 +7,7 @@
 <section class="py-5 bg-light" style="min-height: 70vh;">
     <div class="container">
         <div class="text-center mb-5">
-            <h1 style="font-family:'Playfair Display',serif;font-weight:700;">Bộ Sưu Tập Thời Trang</h1>
+            <h1 style="font-family:var(--font-display, 'Lora', Georgia, serif);font-weight:700;">Bộ Sưu Tập Thời Trang</h1>
             <p class="text-muted">Khám phá các phong cách và xu hướng tuyển chọn theo từng mùa</p>
         </div>
 
@@ -28,7 +28,7 @@
                                  alt="@col.Name"
                                  style="height: 280px; width: 100%; object-fit: cover;" />
                             <div class="card-body d-flex flex-column">
-                                <h4 class="card-title" style="font-family:'Playfair Display',serif;">@col.Name</h4>
+                                <h4 class="card-title fw-bold" style="font-family:var(--font-sans, 'Be Vietnam Pro', sans-serif);font-size:18px;">@col.Name</h4>
                                 <p class="card-text text-muted small flex-grow-1">@col.Description</p>
                                 <div class="d-flex justify-content-between align-items-center mt-2">
                                     <span class="badge bg-dark">@(col.ProductCollections?.Count ?? 0) sản phẩm</span>

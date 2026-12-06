@@ -1,0 +1,244 @@
+@using FashionStore.Models.Entities
+@{
+    ViewBag.Title = "Kiểm thử Web API (RESTful)";
+    Layout = "~/Views/Shared/_AdminLayout.cshtml";
+    var categories = ViewBag.Categories as IEnumerable<Category> ?? Enumerable.Empty<Category>();
+    var firstCatId = categories.FirstOrDefault(c => c.ParentCategoryId != null)?.Id ?? categories.FirstOrDefault()?.Id ?? 4;
+}
+
+<div class="row g-4">
+    <div class="col-lg-5">
+        <div class="admin-card h-100">
+            <div class="card-header">
+                <h5 class="card-title"><i class="fas fa-sitemap me-2"></i>Danh sách Endpoint RESTful</h5>
+            </div>
+            <div class="card-body">
+                <p class="text-muted small mb-3">
+                    Chọn nhanh một mẫu request bên dưới để kiểm thử trực tiếp CRUD Web API (JSON / Entity Framework).
+                </p>
+
+                <h6 class="fw-semibold text-uppercase small text-muted mb-2">Products API (/api/products)</h6>
+                <div class="d-grid gap-2 mb-4">
+                    <button type="button" class="btn btn-outline-primary btn-sm text-start d-flex justify-content-between align-items-center" onclick="loadPreset('GET', '/api/products?page=1&pageSize=6', '')">
+                        <span><span class="badge bg-success me-2">GET</span>/api/products?page=1&amp;pageSize=6</span>
+                        <small>Danh sách</small>
+                    </button>
+                    <button type="button" class="btn btn-outline-primary btn-sm text-start d-flex justify-content-between align-items-center" onclick="loadPreset('GET', '/api/products/1', '')">
+                        <span><span class="badge bg-success me-2">GET</span>/api/products/1</span>
+                        <small>Chi tiết</small>
+                    </button>
+                    <button type="button" class="btn btn-outline-primary btn-sm text-start d-flex justify-content-between align-items-center" onclick="loadPreset('POST', '/api/products', getSampleProductPost())">
+                        <span><span class="badge bg-primary me-2">POST</span>/api/products</span>
+                        <small>Thêm mới</small>
+                    </button>
+                    <button type="button" class="btn btn-outline-primary btn-sm text-start d-flex justify-content-between align-items-center" onclick="loadPreset('PUT', '/api/products/1', getSampleProductPut())">
+                        <span><span class="badge bg-warning text-dark me-2">PUT</span>/api/products/1</span>
+                        <small>Cập nhật</small>
+                    </button>
+                    <button type="button" class="btn btn-outline-danger btn-sm text-start d-flex justify-content-between align-items-center" onclick="loadPreset('DELETE', '/api/products/999', '')">
+                        <span><span class="badge bg-danger me-2">DELETE</span>/api/products/{id}</span>
+                        <small>Ngừng bán</small>
+                    </button>
+                </div>
+
+                <h6 class="fw-semibold text-uppercase small text-muted mb-2">Categories API (/api/categories)</h6>
+                <div class="d-grid gap-2">
+                    <button type="button" class="btn btn-outline-secondary btn-sm text-start d-flex justify-content-between align-items-center" onclick="loadPreset('GET', '/api/categories', '')">
+                        <span><span class="badge bg-success me-2">GET</span>/api/categories</span>
+                        <small>Cây 2 cấp</small>
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm text-start d-flex justify-content-between align-items-center" onclick="loadPreset('GET', '/api/categories/@firstCatId', '')">
+                        <span><span class="badge bg-success me-2">GET</span>/api/categories/@firstCatId</span>
+                        <small>Chi tiết</small>
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm text-start d-flex justify-content-between align-items-center" onclick="loadPreset('POST', '/api/categories', getSampleCategoryPost())">
+                        <span><span class="badge bg-primary me-2">POST</span>/api/categories</span>
+                        <small>Thêm mới</small>
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm text-start d-flex justify-content-between align-items-center" onclick="loadPreset('PUT', '/api/categories/@firstCatId', getSampleCategoryPut())">
+                        <span><span class="badge bg-warning text-dark me-2">PUT</span>/api/categories/@firstCatId</span>
+                        <small>Cập nhật</small>
+                    </button>
+                    <button type="button" class="btn btn-outline-danger btn-sm text-start d-flex justify-content-between align-items-center" onclick="loadPreset('DELETE', '/api/categories/999', '')">
+                        <span><span class="badge bg-danger me-2">DELETE</span>/api/categories/{id}</span>
+                        <small>Xóa mềm</small>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="admin-card">
+            <div class="card-header">
+                <h5 class="card-title"><i class="fas fa-terminal me-2"></i>Trình gửi Request &amp; Kiểm thử JSON</h5>
+                <div id="apiStatusWrap" style="display:none;">
+                    <span class="badge me-2" id="apiStatusBadge">200 OK</span>
+                    <span class="text-muted small tabular-nums" id="apiLatency">0 ms</span>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="row g-2 mb-3">
+                    <div class="col-sm-3">
+                        <label class="form-label small fw-semibold">Method</label>
+                        <select id="apiMethod" class="form-select">
+                            <option value="GET">GET</option>
+                            <option value="POST">POST</option>
+                            <option value="PUT">PUT</option>
+                            <option value="DELETE">DELETE</option>
+                        </select>
+                    </div>
+                    <div class="col-sm-9">
+                        <label class="form-label small fw-semibold">Endpoint URL</label>
+                        <div class="input-group">
+                            <input type="text" id="apiUrl" class="form-control" value="/api/products?page=1&pageSize=6" placeholder="/api/products" />
+                            <button type="button" class="btn btn-primary px-4" onclick="sendApiRequest()" id="btnSendApi">
+                                <i class="fas fa-paper-plane me-1"></i>Gửi Request
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <label class="form-label small fw-semibold mb-0">Request Body (JSON cho POST / PUT)</label>
+                        <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none" onclick="formatRequestJson()">Format JSON</button>
+                    </div>
+                    <textarea id="apiRequestBody" class="form-control font-monospace" rows="9" placeholder='{"productName": "..."}' style="font-size: 13px;"></textarea>
+                </div>
+
+                <div>
+                    <label class="form-label small fw-semibold">Response Output</label>
+                    <pre id="apiResponseOutput" class="bg-dark text-light p-3 rounded-3 mb-0 font-monospace" style="min-height: 240px; max-height: 420px; overflow: auto; font-size: 12.5px;">Nhấn "Gửi Request" hoặc chọn một endpoint mẫu bên trái...</pre>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section scripts {
+    <script>
+        function getSampleProductPost() {
+            return JSON.stringify({
+                productName: "Áo Sơ Mi Oxford Test API",
+                description: "Sản phẩm kiểm thử tạo mới qua Web API",
+                price: 390000,
+                discountPrice: 349000,
+                costPrice: 210000,
+                categoryId: @firstCatId,
+                sku: "API-TEST-" + Math.floor(100 + Math.random() * 899),
+                targetGender: "Nam",
+                season: "Quanh năm",
+                imageUrl: "/Image/ao1.jpg",
+                stock: 25,
+                featured: false,
+                isActive: true
+            }, null, 2);
+        }
+
+        function getSampleProductPut() {
+            return JSON.stringify({
+                productName: "Áo Thun Polo Cổ Bẻ Đen (API Updated)",
+                description: "Cập nhật thông tin qua PUT /api/products/1",
+                price: 320000,
+                discountPrice: 279000,
+                categoryId: @firstCatId,
+                stock: 50,
+                featured: true,
+                isActive: true
+            }, null, 2);
+        }
+
+        function getSampleCategoryPost() {
+            return JSON.stringify({
+                categoryName: "Phụ Kiện Thời Trang " + Math.floor(10 + Math.random() * 89),
+                slug: "phu-kien-thoi-trang",
+                description: "Danh mục kiểm thử tạo mới qua Web API",
+                parentCategoryId: null,
+                displayOrder: 10,
+                isActive: true
+            }, null, 2);
+        }
+
+        function getSampleCategoryPut() {
+            return JSON.stringify({
+                categoryName: "Áo Nam",
+                slug: "ao-nam",
+                description: "Các mẫu áo thời trang nam hiện đại",
+                parentCategoryId: 1,
+                displayOrder: 1,
+                isActive: true
+            }, null, 2);
+        }
+
+        function loadPreset(method, url, body) {
+            document.getElementById('apiMethod').value = method;
+            document.getElementById('apiUrl').value = url;
+            document.getElementById('apiRequestBody').value = body || '';
+        }
+
+        function formatRequestJson() {
+            const area = document.getElementById('apiRequestBody');
+            if (!area.value.trim()) return;
+            try {
+                area.value = JSON.stringify(JSON.parse(area.value), null, 2);
+            } catch (e) {
+                alert('JSON chưa hợp lệ: ' + e.message);
+            }
+        }
+
+        async function sendApiRequest() {
+            const method = document.getElementById('apiMethod').value;
+            const url = document.getElementById('apiUrl').value.trim();
+            const bodyText = document.getElementById('apiRequestBody').value.trim();
+            const out = document.getElementById('apiResponseOutput');
+            const badge = document.getElementById('apiStatusBadge');
+            const latencyEl = document.getElementById('apiLatency');
+            const wrap = document.getElementById('apiStatusWrap');
+            const btn = document.getElementById('btnSendApi');
+
+            const options = {
+                method: method,
+                headers: {
+                    'Accept': 'application/json'
+                },
+                credentials: 'same-origin'
+            };
+
+            if ((method === 'POST' || method === 'PUT') && bodyText) {
+                options.headers['Content-Type'] = 'application/json; charset=utf-8';
+                options.body = bodyText;
+            }
+
+            btn.disabled = true;
+            out.textContent = 'Đang gửi yêu cầu...';
+            const startedAt = performance.now();
+
+            try {
+                const res = await fetch(url, options);
+                const elapsed = Math.round(performance.now() - startedAt);
+                const rawText = await res.text();
+
+                wrap.style.display = 'inline-flex';
+                badge.textContent = res.status + ' ' + res.statusText;
+                badge.className = 'badge me-2 ' + (res.ok ? 'bg-success' : 'bg-danger');
+                latencyEl.textContent = elapsed + ' ms';
+
+                try {
+                    const parsed = JSON.parse(rawText);
+                    out.textContent = JSON.stringify(parsed, null, 2);
+                } catch {
+                    out.textContent = rawText || '(Empty response body)';
+                }
+            } catch (err) {
+                wrap.style.display = 'inline-flex';
+                badge.textContent = 'ERROR';
+                badge.className = 'badge me-2 bg-danger';
+                latencyEl.textContent = '0 ms';
+                out.textContent = 'Lỗi kết nối: ' + err.message;
+            } finally {
+                btn.disabled = false;
+            }
+        }
+    </script>
+}

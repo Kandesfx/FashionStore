@@ -3,6 +3,7 @@ using Unity;
 using Unity.AspNet.Mvc;
 using Unity.Lifetime;
 using FashionStore.Data;
+using FashionStore.Models.Entities;
 using FashionStore.Repositories.Interfaces;
 using FashionStore.Repositories.Implementations;
 using FashionStore.Services.Interfaces;
@@ -37,6 +38,7 @@ namespace FashionStore
         public static void RegisterTypes(IUnityContainer container)
         {
             // Register DbContext & Unit of Work per HTTP request
+            container.RegisterType<eFashionStoreEntities>(new PerRequestLifetimeManager());
             container.RegisterType<ApplicationDbContext>(new PerRequestLifetimeManager());
 
             container.RegisterType<IUnitOfWork, UnitOfWork>(new PerRequestLifetimeManager());

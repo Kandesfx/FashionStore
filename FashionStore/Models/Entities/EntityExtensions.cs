@@ -1,0 +1,995 @@
+using System;
+using System.ComponentModel.DataAnnotations;
+
+namespace FashionStore.Models.Entities
+{
+    #region Partial Extensions & Metadata Registrations
+
+    [MetadataType(typeof(AddressMetadata))]
+    public partial class Address { }
+
+    [MetadataType(typeof(AuditLogMetadata))]
+    public partial class AuditLog { }
+
+    [MetadataType(typeof(BrandMetadata))]
+    public partial class Brand { }
+
+    [MetadataType(typeof(CategoryMetadata))]
+    public partial class Category { }
+
+    [MetadataType(typeof(CollectionMetadata))]
+    public partial class Collection { }
+
+    [MetadataType(typeof(ColorMetadata))]
+    public partial class Color { }
+
+    [MetadataType(typeof(CouponMetadata))]
+    public partial class Coupon { }
+
+    [MetadataType(typeof(MaterialMetadata))]
+    public partial class Material { }
+
+    [MetadataType(typeof(OrderMetadata))]
+    public partial class Order { }
+
+    [MetadataType(typeof(ProductMetadata))]
+    public partial class Product
+    {
+        public decimal FinalPrice => DiscountPrice ?? Price;
+
+        [Display(Name = "Điểm đánh giá trung bình")]
+        public decimal? AverageRating { get; set; }
+
+        [Display(Name = "Tổng số đánh giá")]
+        public int TotalReviews { get; set; }
+    }
+
+    [MetadataType(typeof(ProductReviewMetadata))]
+    public partial class ProductReview { }
+
+    [MetadataType(typeof(PromotionMetadata))]
+    public partial class Promotion { }
+
+    [MetadataType(typeof(RefundMetadata))]
+    public partial class Refund { }
+
+    [MetadataType(typeof(ReturnMetadata))]
+    public partial class Return { }
+
+    [MetadataType(typeof(SizeMetadata))]
+    public partial class Size { }
+
+    [MetadataType(typeof(StockReceiptMetadata))]
+    public partial class StockReceipt { }
+
+    [MetadataType(typeof(SupplierMetadata))]
+    public partial class Supplier { }
+
+    [MetadataType(typeof(UserMetadata))]
+    public partial class User { }
+
+    [MetadataType(typeof(WishlistMetadata))]
+    public partial class Wishlist { }
+
+    #endregion
+
+    #region Metadata Buddy Classes
+
+    public sealed class AddressMetadata
+    {
+        [Required]
+        public int UserId { get; set; }
+
+        [Required]
+        [StringLength(100)]
+        [Display(Name = "Họ và tên người nhận")]
+        public string RecipientName { get; set; }
+
+        [Required]
+        [StringLength(20)]
+        [Display(Name = "Số điện thoại")]
+        public string Phone { get; set; }
+
+        [Required]
+        [StringLength(200)]
+        [Display(Name = "Địa chỉ")]
+        public string StreetAddress { get; set; }
+
+        [StringLength(100)]
+        [Display(Name = "Phường/Xã")]
+        public string Ward { get; set; }
+
+        [StringLength(100)]
+        [Display(Name = "Quận/Huyện")]
+        public string District { get; set; }
+
+        [StringLength(100)]
+        [Display(Name = "Tỉnh/Thành phố")]
+        public string Province { get; set; }
+
+        [StringLength(20)]
+        [Display(Name = "Mã bưu điện")]
+        public string PostalCode { get; set; }
+
+        [Display(Name = "Địa chỉ mặc định")]
+        public bool IsDefault { get; set; }
+
+        [StringLength(50)]
+        [Display(Name = "Loại địa chỉ")]
+        public string AddressType { get; set; }
+
+        [Required]
+        [DataType(DataType.DateTime)]
+        [Display(Name = "Ngày tạo")]
+        public DateTime CreatedDate { get; set; }
+
+        [DataType(DataType.DateTime)]
+        [Display(Name = "Ngày cập nhật")]
+        public DateTime? UpdatedDate { get; set; }
+    }
+
+    public sealed class AuditLogMetadata
+    {
+        [Required]
+        [StringLength(100)]
+        [Display(Name = "Bảng")]
+        public string TableName { get; set; }
+
+        [Required]
+        [Display(Name = "ID bản ghi")]
+        public int RecordId { get; set; }
+
+        [Required]
+        [StringLength(50)]
+        [Display(Name = "Hành động")]
+        public string Action { get; set; }
+
+        [StringLength(100)]
+        [Display(Name = "Trường")]
+        public string FieldName { get; set; }
+
+        [Display(Name = "Giá trị cũ")]
+        public string OldValue { get; set; }
+
+        [Display(Name = "Giá trị mới")]
+        public string NewValue { get; set; }
+
+        [StringLength(50)]
+        [Display(Name = "IP")]
+        public string IpAddress { get; set; }
+
+        [StringLength(500)]
+        [Display(Name = "Ghi chú")]
+        public string Notes { get; set; }
+
+        [Required]
+        [DataType(DataType.DateTime)]
+        [Display(Name = "Ngày tạo")]
+        public DateTime CreatedDate { get; set; }
+    }
+
+    public sealed class BrandMetadata
+    {
+        [Required(ErrorMessage = "Tên thương hiệu là bắt buộc")]
+        [StringLength(100)]
+        [Display(Name = "Tên thương hiệu")]
+        public string BrandName { get; set; }
+
+        [StringLength(150)]
+        [Display(Name = "Slug")]
+        public string Slug { get; set; }
+
+        [StringLength(255)]
+        [Display(Name = "Logo")]
+        public string LogoUrl { get; set; }
+
+        [StringLength(100)]
+        [Display(Name = "Xuất xứ")]
+        public string OriginCountry { get; set; }
+
+        [StringLength(500)]
+        [Display(Name = "Mô tả")]
+        public string Description { get; set; }
+
+        [Required]
+        [Display(Name = "Thứ tự hiển thị")]
+        public int DisplayOrder { get; set; }
+
+        [Required]
+        [Display(Name = "Kích hoạt")]
+        public bool IsActive { get; set; }
+
+        [Required]
+        [DataType(DataType.DateTime)]
+        [Display(Name = "Ngày tạo")]
+        public DateTime CreatedDate { get; set; }
+
+        [DataType(DataType.DateTime)]
+        [Display(Name = "Ngày cập nhật")]
+        public DateTime? UpdatedDate { get; set; }
+    }
+
+    public sealed class CategoryMetadata
+    {
+        [Required(ErrorMessage = "Tên danh mục là bắt buộc")]
+        [StringLength(100)]
+        [Display(Name = "Tên danh mục")]
+        public string CategoryName { get; set; }
+
+        [StringLength(500)]
+        [Display(Name = "Mô tả")]
+        public string Description { get; set; }
+
+        [StringLength(255)]
+        [Display(Name = "Hình ảnh")]
+        public string ImageUrl { get; set; }
+
+        [Required]
+        [Display(Name = "Thứ tự hiển thị")]
+        public int DisplayOrder { get; set; }
+
+        [Required]
+        [Display(Name = "Kích hoạt")]
+        public bool IsActive { get; set; }
+
+        [StringLength(200)]
+        [Display(Name = "Slug")]
+        public string Slug { get; set; }
+
+        [StringLength(200)]
+        [Display(Name = "Meta Title")]
+        public string MetaTitle { get; set; }
+
+        [StringLength(500)]
+        [Display(Name = "Meta Description")]
+        public string MetaDescription { get; set; }
+
+        [Required]
+        [DataType(DataType.DateTime)]
+        public DateTime CreatedDate { get; set; }
+
+        [DataType(DataType.DateTime)]
+        [Display(Name = "Ngày cập nhật")]
+        public DateTime? UpdatedDate { get; set; }
+    }
+
+    public sealed class CollectionMetadata
+    {
+        [Required]
+        [StringLength(200)]
+        [Display(Name = "Tên bộ sưu tập")]
+        public string Name { get; set; }
+
+        [StringLength(500)]
+        [Display(Name = "Mô tả")]
+        public string Description { get; set; }
+
+        [StringLength(255)]
+        [Display(Name = "Hình ảnh")]
+        public string ImageUrl { get; set; }
+
+        [StringLength(200)]
+        [Display(Name = "Slug")]
+        public string Slug { get; set; }
+
+        [Display(Name = "Thứ tự hiển thị")]
+        public int DisplayOrder { get; set; }
+
+        [Required]
+        [Display(Name = "Kích hoạt")]
+        public bool IsActive { get; set; }
+
+        [Required]
+        [DataType(DataType.DateTime)]
+        [Display(Name = "Ngày tạo")]
+        public DateTime CreatedDate { get; set; }
+
+        [DataType(DataType.DateTime)]
+        [Display(Name = "Ngày cập nhật")]
+        public DateTime? UpdatedDate { get; set; }
+    }
+
+    public sealed class ColorMetadata
+    {
+        [Required(ErrorMessage = "Tên màu là bắt buộc")]
+        [StringLength(50)]
+        [Display(Name = "Tên màu")]
+        public string ColorName { get; set; }
+
+        [StringLength(20)]
+        [Display(Name = "Mã màu Hex")]
+        public string HexCode { get; set; }
+
+        [Required]
+        [Display(Name = "Thứ tự hiển thị")]
+        public int DisplayOrder { get; set; }
+
+        [Required]
+        [Display(Name = "Kích hoạt")]
+        public bool IsActive { get; set; }
+    }
+
+    public sealed class CouponMetadata
+    {
+        [Required]
+        [StringLength(50)]
+        [Display(Name = "Mã giảm giá")]
+        public string Code { get; set; }
+
+        [StringLength(200)]
+        [Display(Name = "Tên")]
+        public string Name { get; set; }
+
+        [StringLength(500)]
+        [Display(Name = "Mô tả")]
+        public string Description { get; set; }
+
+        [Required]
+        [StringLength(50)]
+        [Display(Name = "Loại")]
+        public string DiscountType { get; set; }
+
+        [Range(0, 100)]
+        [Display(Name = "Phần trăm giảm")]
+        public decimal? DiscountPercentage { get; set; }
+
+        [Range(0, double.MaxValue)]
+        [Display(Name = "Số tiền giảm")]
+        public decimal? DiscountAmount { get; set; }
+
+        [Range(0, double.MaxValue)]
+        [Display(Name = "Giá trị đơn tối thiểu")]
+        public decimal? MinimumOrderAmount { get; set; }
+
+        [Range(0, double.MaxValue)]
+        [Display(Name = "Giá trị giảm tối đa")]
+        public decimal? MaximumDiscountAmount { get; set; }
+
+        [Required]
+        [DataType(DataType.DateTime)]
+        [Display(Name = "Ngày bắt đầu")]
+        public DateTime StartDate { get; set; }
+
+        [Required]
+        [DataType(DataType.DateTime)]
+        [Display(Name = "Ngày kết thúc")]
+        public DateTime EndDate { get; set; }
+
+        [Display(Name = "Giới hạn số lượt")]
+        public int? UsageLimit { get; set; }
+
+        [Display(Name = "Số lượt đã dùng")]
+        public int UsedCount { get; set; }
+
+        [Display(Name = "Giới hạn số lượt mỗi user")]
+        public int? UsageLimitPerUser { get; set; }
+
+        [Required]
+        [Display(Name = "Kích hoạt")]
+        public bool IsActive { get; set; }
+
+        [Required]
+        [DataType(DataType.DateTime)]
+        [Display(Name = "Ngày tạo")]
+        public DateTime CreatedDate { get; set; }
+
+        [DataType(DataType.DateTime)]
+        [Display(Name = "Ngày cập nhật")]
+        public DateTime? UpdatedDate { get; set; }
+    }
+
+    public sealed class MaterialMetadata
+    {
+        [Required(ErrorMessage = "Tên chất liệu là bắt buộc")]
+        [StringLength(100)]
+        [Display(Name = "Tên chất liệu")]
+        public string MaterialName { get; set; }
+
+        [StringLength(500)]
+        [Display(Name = "Mô tả")]
+        public string Description { get; set; }
+
+        [Required]
+        [Display(Name = "Kích hoạt")]
+        public bool IsActive { get; set; }
+
+        [Required]
+        [DataType(DataType.DateTime)]
+        public DateTime CreatedDate { get; set; }
+    }
+
+    public sealed class OrderMetadata
+    {
+        [Required]
+        public int UserId { get; set; }
+
+        [Required]
+        [DataType(DataType.DateTime)]
+        [Display(Name = "Ngày đặt hàng")]
+        public DateTime OrderDate { get; set; }
+
+        [Required]
+        [Range(0, double.MaxValue)]
+        [DataType(DataType.Currency)]
+        [Display(Name = "Tổng tiền")]
+        public decimal TotalAmount { get; set; }
+
+        [Required]
+        [StringLength(50)]
+        [Display(Name = "Trạng thái")]
+        public string Status { get; set; }
+
+        [Required]
+        [StringLength(500)]
+        [Display(Name = "Địa chỉ giao hàng")]
+        public string ShippingAddress { get; set; }
+
+        [StringLength(50)]
+        [Display(Name = "Phương thức thanh toán")]
+        public string PaymentMethod { get; set; }
+
+        [StringLength(500)]
+        [Display(Name = "Ghi chú")]
+        public string Notes { get; set; }
+
+        [StringLength(20)]
+        [Display(Name = "Số điện thoại người nhận")]
+        public string RecipientPhone { get; set; }
+
+        [StringLength(100)]
+        [Display(Name = "Tên người nhận")]
+        public string RecipientName { get; set; }
+
+        [DataType(DataType.DateTime)]
+        [Display(Name = "Ngày duyệt")]
+        public DateTime? ApprovedDate { get; set; }
+
+        [DataType(DataType.DateTime)]
+        [Display(Name = "Ngày đóng gói")]
+        public DateTime? PackedDate { get; set; }
+
+        [DataType(DataType.DateTime)]
+        [Display(Name = "Ngày giao hàng")]
+        public DateTime? ShippedDate { get; set; }
+
+        [DataType(DataType.DateTime)]
+        [Display(Name = "Ngày hoàn thành")]
+        public DateTime? CompletedDate { get; set; }
+
+        [DataType(DataType.DateTime)]
+        [Display(Name = "Ngày hủy")]
+        public DateTime? CancelledDate { get; set; }
+
+        [StringLength(500)]
+        [Display(Name = "Lý do hủy")]
+        public string CancellationReason { get; set; }
+
+        [Range(0, double.MaxValue)]
+        [Display(Name = "Phí vận chuyển")]
+        public decimal ShippingFee { get; set; }
+
+        [Range(0, double.MaxValue)]
+        [Display(Name = "Giảm giá")]
+        public decimal DiscountAmount { get; set; }
+
+        [StringLength(50)]
+        [Display(Name = "Mã giảm giá")]
+        public string CouponCode { get; set; }
+
+        [DataType(DataType.DateTime)]
+        [Display(Name = "Ngày cập nhật")]
+        public DateTime? UpdatedDate { get; set; }
+    }
+
+    public sealed class ProductMetadata
+    {
+        [Required(ErrorMessage = "Tên sản phẩm là bắt buộc")]
+        [StringLength(200)]
+        [Display(Name = "Tên sản phẩm")]
+        public string ProductName { get; set; }
+
+        [Display(Name = "Mô tả")]
+        [DataType(DataType.MultilineText)]
+        public string Description { get; set; }
+
+        [Required(ErrorMessage = "Giá là bắt buộc")]
+        [Range(0, double.MaxValue, ErrorMessage = "Giá phải lớn hơn 0")]
+        [DataType(DataType.Currency)]
+        [Display(Name = "Giá")]
+        public decimal Price { get; set; }
+
+        [Range(0, double.MaxValue, ErrorMessage = "Giá khuyến mãi phải lớn hơn 0")]
+        [DataType(DataType.Currency)]
+        [Display(Name = "Giá khuyến mãi")]
+        public decimal? DiscountPrice { get; set; }
+
+        [Required]
+        [Display(Name = "Danh mục")]
+        public int CategoryId { get; set; }
+
+        [Display(Name = "Thương hiệu")]
+        public int? BrandId { get; set; }
+
+        [Display(Name = "Chất liệu")]
+        public int? MaterialId { get; set; }
+
+        [StringLength(30)]
+        [Display(Name = "Giới tính")]
+        public string TargetGender { get; set; }
+
+        [StringLength(50)]
+        [Display(Name = "Mùa / Phong cách")]
+        public string Season { get; set; }
+
+        [StringLength(255)]
+        [Display(Name = "Hình ảnh")]
+        public string ImageUrl { get; set; }
+
+        [StringLength(255)]
+        [Display(Name = "Hình ảnh chi tiết 1")]
+        public string Detail1 { get; set; }
+
+        [StringLength(255)]
+        [Display(Name = "Hình ảnh chi tiết 2")]
+        public string Detail2 { get; set; }
+
+        [Required]
+        [Range(0, int.MaxValue, ErrorMessage = "Số lượng tồn kho phải >= 0")]
+        [Display(Name = "Tồn kho")]
+        public int Stock { get; set; }
+
+        [Required]
+        [Display(Name = "Sản phẩm nổi bật")]
+        public bool Featured { get; set; }
+
+        [Required]
+        [Display(Name = "Kích hoạt")]
+        public bool IsActive { get; set; }
+
+        [Required]
+        [DataType(DataType.DateTime)]
+        [Display(Name = "Ngày tạo")]
+        public DateTime CreatedDate { get; set; }
+
+        [StringLength(200)]
+        [Display(Name = "Slug")]
+        public string Slug { get; set; }
+
+        [StringLength(200)]
+        [Display(Name = "Meta Title")]
+        public string MetaTitle { get; set; }
+
+        [StringLength(500)]
+        [Display(Name = "Meta Description")]
+        public string MetaDescription { get; set; }
+
+        [StringLength(50)]
+        [Display(Name = "SKU")]
+        public string SKU { get; set; }
+
+        [StringLength(50)]
+        [Display(Name = "Barcode")]
+        public string Barcode { get; set; }
+
+        [Range(0, double.MaxValue)]
+        [Display(Name = "Giá vốn")]
+        public decimal? CostPrice { get; set; }
+
+        [Range(0, int.MaxValue)]
+        [Display(Name = "Cảnh báo tồn thấp")]
+        public int LowStockThreshold { get; set; }
+
+        [DataType(DataType.DateTime)]
+        [Display(Name = "Ngày cập nhật")]
+        public DateTime? UpdatedDate { get; set; }
+    }
+
+    public sealed class ProductReviewMetadata
+    {
+        [Required]
+        public int ProductId { get; set; }
+
+        [Required]
+        public int UserId { get; set; }
+
+        [Required]
+        [Range(1, 5)]
+        [Display(Name = "Điểm đánh giá")]
+        public int Rating { get; set; }
+
+        [StringLength(200)]
+        [Display(Name = "Tiêu đề")]
+        public string Title { get; set; }
+
+        [StringLength(2000)]
+        [Display(Name = "Nội dung đánh giá")]
+        public string ReviewText { get; set; }
+
+        [Required]
+        [StringLength(50)]
+        [Display(Name = "Trạng thái")]
+        public string Status { get; set; }
+
+        [Display(Name = "Đã mua hàng")]
+        public bool IsVerifiedPurchase { get; set; }
+
+        [Display(Name = "Số lượt hữu ích")]
+        public int HelpfulCount { get; set; }
+
+        [Display(Name = "Số lượt không hữu ích")]
+        public int NotHelpfulCount { get; set; }
+
+        [Display(Name = "Số lượt báo cáo")]
+        public int ReportCount { get; set; }
+
+        [StringLength(500)]
+        [Display(Name = "Ghi chú admin")]
+        public string AdminNotes { get; set; }
+
+        [DataType(DataType.DateTime)]
+        [Display(Name = "Ngày duyệt")]
+        public DateTime? ReviewedDate { get; set; }
+
+        [Required]
+        [DataType(DataType.DateTime)]
+        [Display(Name = "Ngày tạo")]
+        public DateTime CreatedDate { get; set; }
+
+        [DataType(DataType.DateTime)]
+        [Display(Name = "Ngày cập nhật")]
+        public DateTime? UpdatedDate { get; set; }
+    }
+
+    public sealed class PromotionMetadata
+    {
+        [Required]
+        [StringLength(200)]
+        [Display(Name = "Tên khuyến mãi")]
+        public string Name { get; set; }
+
+        [StringLength(500)]
+        [Display(Name = "Mô tả")]
+        public string Description { get; set; }
+
+        [Required]
+        [StringLength(50)]
+        [Display(Name = "Loại")]
+        public string PromotionType { get; set; }
+
+        [Range(0, 100)]
+        [Display(Name = "Phần trăm giảm")]
+        public decimal? DiscountPercentage { get; set; }
+
+        [Range(0, double.MaxValue)]
+        [Display(Name = "Số tiền giảm")]
+        public decimal? DiscountAmount { get; set; }
+
+        [Range(0, double.MaxValue)]
+        [Display(Name = "Giá trị đơn tối thiểu")]
+        public decimal? MinimumOrderAmount { get; set; }
+
+        [Range(0, double.MaxValue)]
+        [Display(Name = "Giá trị đơn tối đa")]
+        public decimal? MaximumDiscountAmount { get; set; }
+
+        [Required]
+        [DataType(DataType.DateTime)]
+        [Display(Name = "Ngày bắt đầu")]
+        public DateTime StartDate { get; set; }
+
+        [Required]
+        [DataType(DataType.DateTime)]
+        [Display(Name = "Ngày kết thúc")]
+        public DateTime EndDate { get; set; }
+
+        [Display(Name = "Giới hạn số lượt")]
+        public int? UsageLimit { get; set; }
+
+        [Display(Name = "Số lượt đã dùng")]
+        public int UsedCount { get; set; }
+
+        [Required]
+        [Display(Name = "Kích hoạt")]
+        public bool IsActive { get; set; }
+
+        [Required]
+        [DataType(DataType.DateTime)]
+        [Display(Name = "Ngày tạo")]
+        public DateTime CreatedDate { get; set; }
+
+        [DataType(DataType.DateTime)]
+        [Display(Name = "Ngày cập nhật")]
+        public DateTime? UpdatedDate { get; set; }
+    }
+
+    public sealed class RefundMetadata
+    {
+        [Required]
+        public int OrderId { get; set; }
+
+        [Required]
+        [Range(0, double.MaxValue)]
+        [Display(Name = "Số tiền hoàn")]
+        public decimal Amount { get; set; }
+
+        [Required]
+        [StringLength(50)]
+        [Display(Name = "Loại hoàn")]
+        public string RefundType { get; set; }
+
+        [Required]
+        [StringLength(50)]
+        [Display(Name = "Trạng thái")]
+        public string Status { get; set; }
+
+        [StringLength(500)]
+        [Display(Name = "Lý do")]
+        public string Reason { get; set; }
+
+        [StringLength(100)]
+        [Display(Name = "Mã giao dịch hoàn")]
+        public string RefundTransactionId { get; set; }
+
+        [StringLength(500)]
+        [Display(Name = "Ghi chú")]
+        public string Notes { get; set; }
+
+        [Required]
+        [DataType(DataType.DateTime)]
+        [Display(Name = "Ngày tạo")]
+        public DateTime CreatedDate { get; set; }
+
+        [DataType(DataType.DateTime)]
+        [Display(Name = "Ngày hoàn thành")]
+        public DateTime? CompletedDate { get; set; }
+    }
+
+    public sealed class ReturnMetadata
+    {
+        [Required]
+        public int OrderId { get; set; }
+
+        [Required]
+        [StringLength(50)]
+        [Display(Name = "Loại yêu cầu")]
+        public string ReturnType { get; set; }
+
+        [Required]
+        [StringLength(50)]
+        [Display(Name = "Trạng thái")]
+        public string Status { get; set; }
+
+        [Required]
+        [StringLength(500)]
+        [Display(Name = "Lý do")]
+        public string Reason { get; set; }
+
+        [StringLength(1000)]
+        [Display(Name = "Mô tả chi tiết")]
+        public string Description { get; set; }
+
+        [StringLength(100)]
+        [Display(Name = "Mã vận đơn hoàn")]
+        public string ReturnTrackingNumber { get; set; }
+
+        [StringLength(500)]
+        [Display(Name = "Ghi chú")]
+        public string Notes { get; set; }
+
+        [Required]
+        [DataType(DataType.DateTime)]
+        [Display(Name = "Ngày yêu cầu")]
+        public DateTime RequestedDate { get; set; }
+
+        [DataType(DataType.DateTime)]
+        [Display(Name = "Ngày duyệt")]
+        public DateTime? ApprovedDate { get; set; }
+
+        [DataType(DataType.DateTime)]
+        [Display(Name = "Ngày nhận hàng")]
+        public DateTime? ReceivedDate { get; set; }
+
+        [DataType(DataType.DateTime)]
+        [Display(Name = "Ngày hoàn thành")]
+        public DateTime? CompletedDate { get; set; }
+    }
+
+    public sealed class SizeMetadata
+    {
+        [Required(ErrorMessage = "Mã size là bắt buộc")]
+        [StringLength(30)]
+        [Display(Name = "Mã size")]
+        public string SizeCode { get; set; }
+
+        [StringLength(50)]
+        [Display(Name = "Tên hiển thị")]
+        public string SizeName { get; set; }
+
+        [Required]
+        [StringLength(30)]
+        [Display(Name = "Nhóm size")]
+        public string SizeGroup { get; set; }
+
+        [Required]
+        [Display(Name = "Thứ tự hiển thị")]
+        public int DisplayOrder { get; set; }
+
+        [Required]
+        [Display(Name = "Kích hoạt")]
+        public bool IsActive { get; set; }
+    }
+
+    public sealed class StockReceiptMetadata
+    {
+        [Required]
+        [StringLength(50)]
+        [Display(Name = "Mã phiếu nhập")]
+        public string ReceiptCode { get; set; }
+
+        [Required]
+        [Display(Name = "Nhà cung cấp")]
+        public int SupplierId { get; set; }
+
+        [Required]
+        [DataType(DataType.DateTime)]
+        [Display(Name = "Ngày nhập")]
+        public DateTime ReceiptDate { get; set; }
+
+        [Required]
+        [Range(0, double.MaxValue)]
+        [Display(Name = "Tổng giá trị nhập")]
+        public decimal TotalAmount { get; set; }
+
+        [Required]
+        [StringLength(30)]
+        [Display(Name = "Trạng thái")]
+        public string Status { get; set; }
+
+        [StringLength(500)]
+        [Display(Name = "Ghi chú")]
+        public string Notes { get; set; }
+
+        [Required]
+        [DataType(DataType.DateTime)]
+        [Display(Name = "Ngày tạo")]
+        public DateTime CreatedDate { get; set; }
+
+        [DataType(DataType.DateTime)]
+        [Display(Name = "Ngày cập nhật")]
+        public DateTime? UpdatedDate { get; set; }
+    }
+
+    public sealed class SupplierMetadata
+    {
+        [Required(ErrorMessage = "Mã nhà cung cấp là bắt buộc")]
+        [StringLength(50)]
+        [Display(Name = "Mã NCC")]
+        public string SupplierCode { get; set; }
+
+        [Required(ErrorMessage = "Tên nhà cung cấp là bắt buộc")]
+        [StringLength(200)]
+        [Display(Name = "Tên nhà cung cấp")]
+        public string SupplierName { get; set; }
+
+        [StringLength(100)]
+        [Display(Name = "Người liên hệ")]
+        public string ContactName { get; set; }
+
+        [StringLength(20)]
+        [Display(Name = "Số điện thoại")]
+        public string Phone { get; set; }
+
+        [StringLength(100)]
+        [EmailAddress]
+        [Display(Name = "Email")]
+        public string Email { get; set; }
+
+        [StringLength(300)]
+        [Display(Name = "Địa chỉ")]
+        public string Address { get; set; }
+
+        [StringLength(50)]
+        [Display(Name = "Mã số thuế")]
+        public string TaxCode { get; set; }
+
+        [StringLength(500)]
+        [Display(Name = "Ghi chú")]
+        public string Notes { get; set; }
+
+        [Required]
+        [Display(Name = "Kích hoạt")]
+        public bool IsActive { get; set; }
+
+        [Required]
+        [DataType(DataType.DateTime)]
+        [Display(Name = "Ngày tạo")]
+        public DateTime CreatedDate { get; set; }
+
+        [DataType(DataType.DateTime)]
+        [Display(Name = "Ngày cập nhật")]
+        public DateTime? UpdatedDate { get; set; }
+    }
+
+    public sealed class UserMetadata
+    {
+        [Required(ErrorMessage = "Tên đăng nhập là bắt buộc")]
+        [StringLength(50, MinimumLength = 3, ErrorMessage = "Tên đăng nhập phải từ 3-50 ký tự")]
+        public string Username { get; set; }
+
+        [Required(ErrorMessage = "Email là bắt buộc")]
+        [EmailAddress(ErrorMessage = "Email không hợp lệ")]
+        [StringLength(100)]
+        public string Email { get; set; }
+
+        [Required]
+        [StringLength(255)]
+        public string PasswordHash { get; set; }
+
+        [StringLength(100)]
+        [Display(Name = "Họ và tên")]
+        public string FullName { get; set; }
+
+        [StringLength(20)]
+        [Phone(ErrorMessage = "Số điện thoại không hợp lệ")]
+        public string Phone { get; set; }
+
+        [StringLength(255)]
+        public string Address { get; set; }
+
+        [Required]
+        public int RoleId { get; set; }
+
+        [Required]
+        [DataType(DataType.DateTime)]
+        public DateTime CreatedDate { get; set; }
+
+        [Required]
+        public bool IsActive { get; set; }
+
+        [StringLength(50)]
+        [Display(Name = "Giới tính")]
+        public string Gender { get; set; }
+
+        [DataType(DataType.Date)]
+        [Display(Name = "Ngày sinh")]
+        public DateTime? DateOfBirth { get; set; }
+
+        [StringLength(100)]
+        [Display(Name = "Kênh chuyển đổi")]
+        public string ConversionChannel { get; set; }
+
+        [Display(Name = "Tổng giá trị đơn hàng")]
+        public decimal TotalOrderValue { get; set; }
+
+        [Display(Name = "Số đơn hàng")]
+        public int TotalOrders { get; set; }
+
+        [StringLength(500)]
+        [Display(Name = "Ghi chú nội bộ")]
+        public string InternalNotes { get; set; }
+
+        [DataType(DataType.DateTime)]
+        [Display(Name = "Ngày cập nhật")]
+        public DateTime? UpdatedDate { get; set; }
+
+        [DataType(DataType.DateTime)]
+        [Display(Name = "Lần đăng nhập cuối")]
+        public DateTime? LastLoginDate { get; set; }
+    }
+
+    public sealed class WishlistMetadata
+    {
+        [Required]
+        public int UserId { get; set; }
+
+        [Required]
+        public int ProductId { get; set; }
+
+        [Required]
+        [DataType(DataType.DateTime)]
+        [Display(Name = "Ngày thêm")]
+        public DateTime CreatedDate { get; set; }
+    }
+
+    #endregion
+}

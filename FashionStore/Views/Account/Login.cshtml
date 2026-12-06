@@ -348,6 +348,7 @@
                 @using (Html.BeginForm("Login", "Account", FormMethod.Post, new { id = "loginForm", novalidate = "novalidate" }))
                 {
                     @Html.AntiForgeryToken()
+                    <input type="hidden" name="returnUrl" value="@ViewBag.ReturnUrl" />
 
                     <div class="mb-4">
                         @Html.LabelFor(m => m.Username, new { @class = "form-label" })

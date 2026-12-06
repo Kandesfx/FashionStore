@@ -25,9 +25,12 @@
 }
 
 body {
-    font-family: 'Inter', sans-serif;
+    font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     background: var(--admin-content-bg);
     color: var(--admin-text);
+    font-size: 14px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
     overflow-x: hidden;
 }
 
@@ -93,7 +96,7 @@ body {
 }
 
 .sidebar-nav {
-    padding: 20px 0;
+    padding: 12px 0 24px;
 }
 
 .nav-menu {
@@ -102,17 +105,27 @@ body {
     margin: 0;
 }
 
+.nav-section-label {
+    padding: 14px 18px 4px;
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: rgba(255, 255, 255, 0.45);
+}
+
 .nav-item {
-    margin: 5px 0;
+    margin: 2px 0;
 }
 
 .nav-link {
     display: flex;
     align-items: center;
-    padding: 12px 20px;
-    color: rgba(255, 255, 255, 0.8);
+    padding: 9px 18px;
+    font-size: 13.5px;
+    color: rgba(255, 255, 255, 0.82);
     text-decoration: none;
-    transition: all 0.3s ease;
+    transition: all 0.2s ease;
     border-left: 3px solid transparent;
 }
 
@@ -227,19 +240,23 @@ body {
 /* ===== Cards ===== */
 .admin-card {
     background: #fff;
-    border-radius: 8px;
-    padding: 25px;
-    margin-bottom: 25px;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+    border-radius: 10px;
+    padding: 20px;
+    margin-bottom: 22px;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
     border: 1px solid var(--admin-border);
+}
+
+.admin-card > .p-4 {
+    padding: 0 !important;
 }
 
 .card-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 20px;
-    padding-bottom: 15px;
+    margin-bottom: 18px;
+    padding-bottom: 14px;
     border-bottom: 1px solid var(--admin-border);
 }
 
@@ -329,10 +346,15 @@ body {
 }
 
 .stat-value {
-    font-size: 28px;
+    font-size: 26px;
     font-weight: 700;
     color: var(--admin-text);
     margin-bottom: 5px;
+    font-variant-numeric: tabular-nums;
+}
+
+.stat-change {
+    font-variant-numeric: tabular-nums;
 }
 
 .stat-label {
@@ -362,15 +384,17 @@ body {
     font-weight: 600;
     text-transform: uppercase;
     font-size: 12px;
-    letter-spacing: 0.5px;
+    letter-spacing: 0.4px;
     border-bottom: 2px solid var(--admin-border);
-    padding: 15px;
+    padding: 13px 14px;
+    font-variant-numeric: tabular-nums;
 }
 
 .table tbody td {
-    padding: 15px;
+    padding: 13px 14px;
     vertical-align: middle;
     border-bottom: 1px solid var(--admin-border);
+    font-variant-numeric: tabular-nums;
 }
 
 .table tbody tr:hover {

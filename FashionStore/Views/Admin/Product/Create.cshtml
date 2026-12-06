@@ -17,7 +17,7 @@
         </a>
     </div>
 
-    @using (Html.BeginForm("Create", "AdminProduct", FormMethod.Post, new { @class = "p-4" }))
+    @using (Html.BeginForm("Create", "AdminProduct", FormMethod.Post, new { @class = "p-4", enctype = "multipart/form-data" }))
     {
         @Html.AntiForgeryToken()
 
@@ -188,6 +188,10 @@
                         "Chọn ảnh",
                         new { @class = "form-select", @id = "ImageUrlSelect" })
                     @Html.ValidationMessageFor(m => m.ImageUrl, "", new { @class = "text-danger" })
+                    <div class="mt-2">
+                        <label for="ImageFileInput" class="form-label small text-muted mb-1">Hoặc tải ảnh chính trực tiếp lên Server (.jpg, .png, .webp, tối đa 5MB):</label>
+                        <input type="file" name="imageFile" id="ImageFileInput" class="form-control form-control-sm" accept=".jpg,.jpeg,.png,.gif,.webp" />
+                    </div>
                     <div class="mt-2" id="imagePreviewContainer" style="display:@(string.IsNullOrEmpty(Model.ImageUrl) ? "none" : "block")">
                         <img id="imagePreview" src="@Model.ImageUrl" alt="Preview" style="max-width: 200px; border-radius: 4px;" />
                     </div>
@@ -198,7 +202,8 @@
                             new SelectList((IEnumerable<string>)(ViewBag.Detail1Options ?? new List<string>()), Model.Detail1),
                             "Chọn ảnh chi tiết 1",
                             new { @class = "form-select", @id = "Detail1Select" })
-                        <small class="text-muted d-block mt-1">Chỉ hiển thị các file kết thúc bằng detail1.jpg</small>
+                        <small class="text-muted d-block mt-1">Chọn file sẵn có hoặc tải ảnh chi tiết 1 lên Server:</small>
+                        <input type="file" name="detail1File" id="Detail1FileInput" class="form-control form-control-sm mt-1" accept=".jpg,.jpeg,.png,.gif,.webp" />
                         <div class="mt-2" id="detail1PreviewContainer" style="display:@(string.IsNullOrEmpty(Model.Detail1) ? "none" : "block")">
                             <img id="detail1Preview" src="@Model.Detail1" alt="Preview detail 1" style="max-width: 200px; border-radius: 4px;" />
                         </div>
@@ -210,7 +215,8 @@
                             new SelectList((IEnumerable<string>)(ViewBag.Detail2Options ?? new List<string>()), Model.Detail2),
                             "Chọn ảnh chi tiết 2",
                             new { @class = "form-select", @id = "Detail2Select" })
-                        <small class="text-muted d-block mt-1">Chỉ hiển thị các file kết thúc bằng detail2.jpg</small>
+                        <small class="text-muted d-block mt-1">Chọn file sẵn có hoặc tải ảnh chi tiết 2 lên Server:</small>
+                        <input type="file" name="detail2File" id="Detail2FileInput" class="form-control form-control-sm mt-1" accept=".jpg,.jpeg,.png,.gif,.webp" />
                         <div class="mt-2" id="detail2PreviewContainer" style="display:@(string.IsNullOrEmpty(Model.Detail2) ? "none" : "block")">
                             <img id="detail2Preview" src="@Model.Detail2" alt="Preview detail 2" style="max-width: 200px; border-radius: 4px;" />
                         </div>
@@ -279,58 +285,43 @@
         });
     }
 
-    // Update preview when selecting image
-    (function () {
-        const select = document.getElementById('ImageUrlSelect');
-        const previewContainer = document.getElementById('imagePreviewContainer');
-        const previewImg = document.getElementById('imagePreview');
-        if (select) {
-            select.addEventListener('change', function () {
-                const url = this.value;
-                if (url) {
-                    previewImg.src = url;
-                    previewContainer.style.display = 'block';
-                } else {
-                    previewImg.src = '';
-                    previewContainer.style.display = 'none';
-                }
-            });
-        }
-    })();
+    // Preview khi chọn từ dropdown hoặc upload file trực tiếp từ máy tính
+    function bindImagePreview(selectId, fileId, containerId, imgId) {
+        const selectEl = document.getElementById(selectId);
+        const fileEl = document.getElementById(fileId);
+        const containerEl = document.getElementById(containerId);
+        const imgEl = document.getElementById(imgId);
 
-    (function () {
-        const select1 = document.getElementById('Detail1Select');
-        const container1 = document.getElementById('detail1PreviewContainer');
-        const img1 = document.getElementById('detail1Preview');
-        if (select1) {
-            select1.addEventListener('change', function () {
-                const url = this.value;
-                if (url) {
-                    img1.src = url;
-                    container1.style.display = 'block';
-                } else {
-                    img1.src = '';
-                    container1.style.display = 'none';
+        if (selectEl && containerEl && imgEl) {
+            selectEl.addEventListener('change', function () {
+                if (this.value) {
+                    imgEl.src = this.value;
+                    containerEl.style.display = 'block';
+                } else if (!fileEl || !fileEl.files || !fileEl.files.length) {
+                    imgEl.src = '';
+                    containerEl.style.display = 'none';
                 }
             });
         }
 
-        const select2 = document.getElementById('Detail2Select');
-        const container2 = document.getElementById('detail2PreviewContainer');
-        const img2 = document.getElementById('detail2Preview');
-        if (select2) {
-            select2.addEventListener('change', function () {
-                const url = this.value;
-                if (url) {
-                    img2.src = url;
-                    container2.style.display = 'block';
-                } else {
-                    img2.src = '';
-                    container2.style.display = 'none';
+        if (fileEl && containerEl && imgEl) {
+            fileEl.addEventListener('change', function () {
+                const file = this.files && this.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = function (e) {
+                        imgEl.src = e.target.result;
+                        containerEl.style.display = 'block';
+                    };
+                    reader.readAsDataURL(file);
                 }
             });
         }
-    })();
+    }
+
+    bindImagePreview('ImageUrlSelect', 'ImageFileInput', 'imagePreviewContainer', 'imagePreview');
+    bindImagePreview('Detail1Select', 'Detail1FileInput', 'detail1PreviewContainer', 'detail1Preview');
+    bindImagePreview('Detail2Select', 'Detail2FileInput', 'detail2PreviewContainer', 'detail2Preview');
 </script>
 </div>
 

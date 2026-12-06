@@ -37,7 +37,11 @@ namespace FashionStore.Filters
         {
             if (filterContext.HttpContext.Session == null || filterContext.HttpContext.Session["UserId"] == null)
             {
-                filterContext.Result = new RedirectResult("~/Account/Login");
+                var rawUrl = filterContext.HttpContext.Request?.RawUrl;
+                var loginUrl = string.IsNullOrEmpty(rawUrl)
+                    ? "~/Account/Login"
+                    : "~/Account/Login?returnUrl=" + HttpUtility.UrlEncode(rawUrl);
+                filterContext.Result = new RedirectResult(loginUrl);
             }
             else
             {

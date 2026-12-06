@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8"?>
+<edmx:Edmx Version="3.0" xmlns:edmx="http://schemas.microsoft.com/ado/2009/11/edmx">
+  <edmx:Designer xmlns="http://schemas.microsoft.com/ado/2009/11/edmx">
+    <Diagrams>
+      <Diagram DiagramId="b95cd4f598154da4974fbd909b13c5ab" Name="Diagram1" ZoomLevel="68">
+        <EntityTypeShape EntityType="eFashionStoreModel.Role" Width="1.75" PointX="0.5" PointY="0.5" IsExpanded="true" />
+        <EntityTypeShape EntityType="eFashionStoreModel.Permission" Width="1.75" PointX="3.6" PointY="0.5" IsExpanded="true" />
+        <EntityTypeShape EntityType="eFashionStoreModel.RolePermission" Width="1.75" PointX="6.7" PointY="0.5" IsExpanded="true" />
+        <EntityTypeShape EntityType="eFashionStoreModel.User" Width="1.75" PointX="9.8" PointY="0.5" IsExpanded="true" />
+        <EntityTypeShape EntityType="eFashionStoreModel.Address" Width="1.75" PointX="12.9" PointY="0.5" IsExpanded="true" />
+        <EntityTypeShape EntityType="eFashionStoreModel.AuditLog" Width="1.75" PointX="16" PointY="0.5" IsExpanded="true" />
+        <EntityTypeShape EntityType="eFashionStoreModel.Category" Width="1.75" PointX="0.5" PointY="4.7" IsExpanded="true" />
+        <EntityTypeShape EntityType="eFashionStoreModel.Brand" Width="1.75" PointX="3.6" PointY="4.7" IsExpanded="true" />
+        <EntityTypeShape EntityType="eFashionStoreModel.Material" Width="1.75" PointX="6.7" PointY="4.7" IsExpanded="true" />
+        <EntityTypeShape EntityType="eFashionStoreModel.Size" Width="1.75" PointX="9.8" PointY="4.7" IsExpanded="true" />
+        <EntityTypeShape EntityType="eFashionStoreModel.Color" Width="1.75" PointX="12.9" PointY="4.7" IsExpanded="true" />
+        <EntityTypeShape EntityType="eFashionStoreModel.Wishlist" Width="1.75" PointX="16" PointY="4.7" IsExpanded="true" />
+        <EntityTypeShape EntityType="eFashionStoreModel.Product" Width="1.75" PointX="0.5" PointY="8.9" IsExpanded="true" />
+        <EntityTypeShape EntityType="eFashionStoreModel.ProductVariant" Width="1.75" PointX="3.6" PointY="8.9" IsExpanded="true" />
+        <EntityTypeShape EntityType="eFashionStoreModel.ProductImage" Width="1.75" PointX="6.7" PointY="8.9" IsExpanded="true" />
+        <EntityTypeShape EntityType="eFashionStoreModel.Collection" Width="1.75" PointX="9.8" PointY="8.9" IsExpanded="true" />
+        <EntityTypeShape EntityType="eFashionStoreModel.ProductCollection" Width="1.75" PointX="12.9" PointY="8.9" IsExpanded="true" />
+        <EntityTypeShape EntityType="eFashionStoreModel.Coupon" Width="1.75" PointX="16" PointY="8.9" IsExpanded="true" />
+        <EntityTypeShape EntityType="eFashionStoreModel.Cart" Width="1.75" PointX="0.5" PointY="13.1" IsExpanded="true" />
+        <EntityTypeShape EntityType="eFashionStoreModel.CartItem" Width="1.75" PointX="3.6" PointY="13.1" IsExpanded="true" />
+        <EntityTypeShape EntityType="eFashionStoreModel.Order" Width="1.75" PointX="6.7" PointY="13.1" IsExpanded="true" />
+        <EntityTypeShape EntityType="eFashionStoreModel.OrderDetail" Width="1.75" PointX="9.8" PointY="13.1" IsExpanded="true" />
+        <EntityTypeShape EntityType="eFashionStoreModel.Payment" Width="1.75" PointX="12.9" PointY="13.1" IsExpanded="true" />
+        <EntityTypeShape EntityType="eFashionStoreModel.Shipment" Width="1.75" PointX="16" PointY="13.1" IsExpanded="true" />
+        <EntityTypeShape EntityType="eFashionStoreModel.Return" Width="1.75" PointX="0.5" PointY="17.3" IsExpanded="true" />
+        <EntityTypeShape EntityType="eFashionStoreModel.Refund" Width="1.75" PointX="3.6" PointY="17.3" IsExpanded="true" />
+        <EntityTypeShape EntityType="eFashionStoreModel.Supplier" Width="1.75" PointX="6.7" PointY="17.3" IsExpanded="true" />
+        <EntityTypeShape EntityType="eFashionStoreModel.StockReceipt" Width="1.75" PointX="9.8" PointY="17.3" IsExpanded="true" />
+        <EntityTypeShape EntityType="eFashionStoreModel.StockReceiptDetail" Width="1.75" PointX="12.9" PointY="17.3" IsExpanded="true" />
+        <EntityTypeShape EntityType="eFashionStoreModel.InventoryTransaction" Width="1.75" PointX="16" PointY="17.3" IsExpanded="true" />
+        <EntityTypeShape EntityType="eFashionStoreModel.Promotion" Width="1.75" PointX="0.5" PointY="21.5" IsExpanded="true" />
+        <EntityTypeShape EntityType="eFashionStoreModel.PromotionTarget" Width="1.75" PointX="3.6" PointY="21.5" IsExpanded="true" />
+        <EntityTypeShape EntityType="eFashionStoreModel.CouponUsage" Width="1.75" PointX="6.7" PointY="21.5" IsExpanded="true" />
+        <EntityTypeShape EntityType="eFashionStoreModel.ProductReview" Width="1.75" PointX="9.8" PointY="21.5" IsExpanded="true" />
+        <EntityTypeShape EntityType="eFashionStoreModel.ReviewImage" Width="1.75" PointX="12.9" PointY="21.5" IsExpanded="true" />
+        <EntityTypeShape EntityType="eFashionStoreModel.ReviewComment" Width="1.75" PointX="16" PointY="21.5" IsExpanded="true" />
+        <EntityTypeShape EntityType="eFashionStoreModel.ReviewHelpful" Width="1.75" PointX="0.5" PointY="25.7" IsExpanded="true" />
+        <EntityTypeShape EntityType="eFashionStoreModel.ReviewReport" Width="1.75" PointX="3.6" PointY="25.7" IsExpanded="true" />
+        <AssociationConnector Association="eFashionStoreModel.AuditLog_User" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.CartItem_Cart" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.Product_Brand" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.Category_ParentCategory" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.Product_Category" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.InventoryTransaction_CreatedBy" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.CouponUsage_Coupon" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.CouponUsage_Order" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.CouponUsage_User" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.OrderDetail_Order" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.OrderDetail_Product" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.ProductImage_Color" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.ProductImage_Product" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.ProductImage_ProductVariant" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.ProductVariant_ColorRef" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.ProductVariant_Product" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.ProductVariant_SizeRef" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.OrderDetail_ProductVariant" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.Payment_Order" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.ProductReview_Order" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.ProductReview_Product" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.ReviewComment_ParentComment" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.ReviewComment_ProductReview" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.ReviewComment_User" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.ProductReview_ReviewedBy" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.ReviewHelpful_ProductReview" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.ReviewHelpful_User" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.ReviewImage_ProductReview" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.ReviewReport_ProductReview" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.ReviewReport_ReviewComment" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.ReviewReport_ReviewedBy" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.ReviewReport_User" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.ProductReview_User" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.Refund_Order" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.Refund_Payment" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.Refund_ProcessedBy" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.Return_Order" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.Return_ProcessedBy" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.Shipment_Order" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.Order_User" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.InventoryTransaction_Order" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.InventoryTransaction_Product" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.InventoryTransaction_ProductVariant" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.StockReceiptDetail_Product" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.StockReceiptDetail_ProductVariant" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.StockReceiptDetail_StockReceipt" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.StockReceipt_ReceivedBy" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.StockReceipt_Supplier" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.InventoryTransaction_StockReceipt" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.Product_Material" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.ProductCollection_Collection" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.ProductCollection_Product" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.Wishlist_Product" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.Wishlist_User" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.CartItem_Product" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.CartItem_ProductVariant" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.Cart_User" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.User_InventoryTransactions" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.User_Refunds" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.User_Returns" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.RolePermission_Permission" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.RolePermission_Role" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.User_Role" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.Address_User" ManuallyRouted="false" />
+        <AssociationConnector Association="eFashionStoreModel.PromotionTarget_Promotion" ManuallyRouted="false" />
+      </Diagram>
+    </Diagrams>
+  </edmx:Designer>
+</edmx:Edmx>
