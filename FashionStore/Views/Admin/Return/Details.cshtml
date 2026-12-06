@@ -1,0 +1,143 @@
+@model FashionStore.Models.Entities.Return
+@{
+    ViewBag.Title = "Xử lý yêu cầu đổi/trả #" + Model.Id;
+    Layout = "~/Views/Shared/_AdminLayout.cshtml";
+    var refunds = ViewBag.Refunds as System.Collections.Generic.List<FashionStore.Models.Entities.Refund> ?? new System.Collections.Generic.List<FashionStore.Models.Entities.Refund>();
+}
+
+<div class="admin-card">
+    <div class="card-header">
+        <h5 class="card-title"><i class="fas fa-undo-alt me-2"></i>Chi tiết yêu cầu #RMA-@Model.Id</h5>
+        <a href="@Url.Action("Index", "AdminReturn")" class="btn btn-sm btn-secondary">Quay lại</a>
+    </div>
+
+    <div class="p-4">
+        <div class="row g-4">
+            <div class="col-lg-7">
+                <div class="card mb-3">
+                    <div class="card-header bg-light fw-semibold">Thông tin yêu cầu</div>
+                    <div class="card-body">
+                        <p><strong>Đơn hàng:</strong> <a href="@Url.Action("Details", "AdminOrder", new { id = Model.OrderId })">#@Model.OrderId</a> (Tổng: <strong>@((Model.Order?.TotalAmount ?? 0).ToString("N0")) đ</strong>)</p>
+                        <p><strong>Khách hàng:</strong> @(Model.Order?.User?.FullName ?? Model.Order?.User?.Username ?? "N/A")</p>
+                        <p><strong>Loại yêu cầu:</strong> @(Model.ReturnType == "Return" ? "Trả hàng / Hoàn tiền" : "Đổi hàng")</p>
+                        <p><strong>Trạng thái hiện tại:</strong> <span class="badge bg-info">@Model.Status</span></p>
+                        <p><strong>Lý do:</strong> @Model.Reason</p>
+                        @if (!string.IsNullOrEmpty(Model.Description))
+                        {
+                            <p><strong>Mô tả chi tiết:</strong> @Model.Description</p>
+                        }
+                        @if (!string.IsNullOrEmpty(Model.ReturnTrackingNumber))
+                        {
+                            <p><strong>Mã vận đơn hoàn:</strong> <code>@Model.ReturnTrackingNumber</code></p>
+                        }
+                    </div>
+                </div>
+
+                @if (Model.Order?.OrderDetails != null)
+                {
+                    <div class="card">
+                        <div class="card-header bg-light fw-semibold">Sản phẩm trong đơn #@Model.OrderId</div>
+                        <div class="table-responsive">
+                            <table class="table mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>Sản phẩm</th>
+                                        <th>Số lượng</th>
+                                        <th>Thành tiền</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var d in Model.Order.OrderDetails)
+                                    {
+                                        <tr>
+                                            <td>
+                                                @(d.Product?.ProductName ?? ("SP #" + d.ProductId))
+                                                @if (!string.IsNullOrEmpty(d.Size) || !string.IsNullOrEmpty(d.Color))
+                                                {
+                                                    <div class="small text-muted">@d.Size / @d.Color</div>
+                                                }
+                                            </td>
+                                            <td>@d.Quantity</td>
+                                            <td>@d.SubTotal.ToString("N0") đ</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                }
+            </div>
+
+            <div class="col-lg-5">
+                <div class="card mb-3">
+                    <div class="card-header bg-light fw-semibold">Cập nhật xử lý RMA</div>
+                    <div class="card-body">
+                        @using (Html.BeginForm("UpdateStatus", "AdminReturn", FormMethod.Post))
+                        {
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="id" value="@Model.Id" />
+
+                            <div class="mb-3">
+                                <label class="form-label">Trạng thái mới</label>
+                                <select name="status" class="form-select">
+                                    @foreach (var st in new[] { "Requested", "Approved", "Received", "Completed", "Rejected" })
+                                    {
+                                        <option value="@st" @(Model.Status == st ? "selected" : "")>@st</option>
+                                    }
+                                </select>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label">Mã vận đơn hàng hoàn</label>
+                                <input type="text" name="returnTrackingNumber" value="@Model.ReturnTrackingNumber" class="form-control" placeholder="VD: GHN-RET-123" />
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label">Ghi chú xử lý</label>
+                                <textarea name="notes" class="form-control" rows="2">@Model.Notes</textarea>
+                            </div>
+
+                            <div class="form-check mb-2">
+                                <input class="form-check-input" type="checkbox" name="restockInventory" value="true" id="restockChk" checked />
+                                <label class="form-check-label" for="restockChk">
+                                    Tự động hoàn tồn kho khi trạng thái là <strong>Received / Completed</strong>
+                                </label>
+                            </div>
+
+                            if (Model.ReturnType == "Return")
+                            {
+                                <div class="form-check mb-3">
+                                    <input class="form-check-input" type="checkbox" name="createRefund" value="true" id="refundChk" checked />
+                                    <label class="form-check-label" for="refundChk">
+                                        Tự động tạo phiếu hoàn tiền nếu chưa có
+                                    </label>
+                                </div>
+                            }
+
+                            <button type="submit" class="btn btn-primary w-100">
+                                <i class="fas fa-save me-1"></i>Cập nhật xử lý
+                            </button>
+                        }
+                    </div>
+                </div>
+
+                @if (refunds.Any())
+                {
+                    <div class="card">
+                        <div class="card-header bg-light fw-semibold">Phiếu hoàn tiền liên quan</div>
+                        <div class="card-body">
+                            @foreach (var rf in refunds)
+                            {
+                                <div class="border rounded p-2 mb-2">
+                                    <div><strong>#@rf.Id</strong> — @rf.Amount.ToString("N0") đ (<span class="badge bg-info">@rf.Status</span>)</div>
+                                    <div class="small text-muted">@rf.Reason</div>
+                                </div>
+                            }
+                            <a href="@Url.Action("Refunds", "AdminReturn")" class="btn btn-sm btn-outline-primary">Quản lý hoàn tiền</a>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>

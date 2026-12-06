@@ -48,12 +48,29 @@ namespace FashionStore.Repositories.Implementations
         public IEnumerable<Promotion> GetPromotionsForProduct(int productId)
         {
             var now = DateTime.Now;
-            // For now, return all active promotions
-            // Can be enhanced later with product-specific logic
+            var product = _context.Products
+                .AsNoTracking()
+                .Include(p => p.Category)
+                .FirstOrDefault(p => p.Id == productId);
+
+            if (product == null)
+                return Enumerable.Empty<Promotion>();
+
+            int? categoryId = product.CategoryId;
+            int? parentCategoryId = product.Category?.ParentCategoryId;
+            int? brandId = product.BrandId;
+
             return _dbSet
-                .Where(p => p.IsActive && 
-                           p.StartDate <= now && 
-                           p.EndDate >= now)
+                .Where(p => p.IsActive &&
+                           p.StartDate <= now &&
+                           p.EndDate >= now &&
+                           (!_context.PromotionTargets.Any(pt => pt.PromotionId == p.Id) ||
+                            _context.PromotionTargets.Any(pt => pt.PromotionId == p.Id && (
+                                pt.TargetType == "All" ||
+                                (pt.TargetType == "Product" && pt.TargetId == productId) ||
+                                (pt.TargetType == "Category" && (pt.TargetId == categoryId || (parentCategoryId.HasValue && pt.TargetId == parentCategoryId.Value))) ||
+                                (brandId.HasValue && pt.TargetType == "Brand" && pt.TargetId == brandId.Value)
+                            ))))
                 .OrderByDescending(p => p.DiscountPercentage)
                 .ThenByDescending(p => p.DiscountAmount)
                 .ToList();
@@ -62,12 +79,18 @@ namespace FashionStore.Repositories.Implementations
         public IEnumerable<Promotion> GetPromotionsForCategory(int categoryId)
         {
             var now = DateTime.Now;
-            // For now, return all active promotions
-            // Can be enhanced later with category-specific logic
+            var category = _context.Categories.AsNoTracking().FirstOrDefault(c => c.Id == categoryId);
+            int? parentCategoryId = category?.ParentCategoryId;
+
             return _dbSet
-                .Where(p => p.IsActive && 
-                           p.StartDate <= now && 
-                           p.EndDate >= now)
+                .Where(p => p.IsActive &&
+                           p.StartDate <= now &&
+                           p.EndDate >= now &&
+                           (!_context.PromotionTargets.Any(pt => pt.PromotionId == p.Id) ||
+                            _context.PromotionTargets.Any(pt => pt.PromotionId == p.Id && (
+                                pt.TargetType == "All" ||
+                                (pt.TargetType == "Category" && (pt.TargetId == categoryId || (parentCategoryId.HasValue && pt.TargetId == parentCategoryId.Value)))
+                            ))))
                 .OrderByDescending(p => p.DiscountPercentage)
                 .ThenByDescending(p => p.DiscountAmount)
                 .ToList();

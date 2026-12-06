@@ -133,6 +133,125 @@
                 <p class="mb-0">@Model.Notes</p>
             </div>
         }
+
+        @{
+            var shipment = ViewBag.Shipment as FashionStore.Models.Entities.Shipment;
+            var returns = ViewBag.Returns as System.Collections.Generic.List<FashionStore.Models.Entities.Return> ?? new System.Collections.Generic.List<FashionStore.Models.Entities.Return>();
+            var refunds = ViewBag.Refunds as System.Collections.Generic.List<FashionStore.Models.Entities.Refund> ?? new System.Collections.Generic.List<FashionStore.Models.Entities.Refund>();
+        }
+
+        <div class="row mt-4 g-4">
+            <div class="col-lg-6">
+                <div class="admin-card">
+                    <h6 class="mb-3"><i class="fas fa-truck me-2"></i>Vận chuyển / Vận đơn (Shipment)</h6>
+                    @using (Html.BeginForm("SaveShipment", "AdminOrder", FormMethod.Post))
+                    {
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="orderId" value="@Model.Id" />
+                        <div class="mb-2">
+                            <label class="form-label">Đơn vị vận chuyển</label>
+                            <select name="shippingCompany" class="form-select form-select-sm">
+                                @foreach (var comp in new[] { "Giao Hàng Nhanh (GHN)", "Giao Hàng Tiết Kiệm (GHTK)", "ViettelPost", "J&T Express", "GrabExpress" })
+                                {
+                                    <option value="@comp" @(shipment != null && shipment.ShippingCompany == comp ? "selected" : "")>@comp</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="row g-2 mb-2">
+                            <div class="col-md-6">
+                                <label class="form-label">Mã vận đơn</label>
+                                <input type="text" name="trackingNumber" value="@(shipment?.TrackingNumber)" class="form-control form-control-sm" placeholder="VD: GHN12345678" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Trạng thái vận chuyển</label>
+                                <select name="status" class="form-select form-select-sm">
+                                    @foreach (var st in new[] { "Pending", "Packed", "Shipped", "InTransit", "Delivered", "Failed" })
+                                    {
+                                        <option value="@st" @(shipment != null && shipment.Status == st ? "selected" : "")>@st</option>
+                                    }
+                                </select>
+                            </div>
+                        </div>
+                        <div class="row g-2 mb-2">
+                            <div class="col-md-6">
+                                <label class="form-label">Phí vận chuyển</label>
+                                <input type="number" step="1000" min="0" name="shippingFee" value="@(shipment?.ShippingFee ?? Model.ShippingFee)" class="form-control form-control-sm" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Ghi chú vận đơn</label>
+                                <input type="text" name="notes" value="@(shipment?.Notes)" class="form-control form-control-sm" />
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-sm btn-primary mt-2">
+                            <i class="fas fa-save me-1"></i>Lưu thông tin vận đơn
+                        </button>
+                    }
+                </div>
+            </div>
+
+            <div class="col-lg-6">
+                <div class="admin-card">
+                    <h6 class="mb-3"><i class="fas fa-undo-alt me-2"></i>Đổi / Trả & Hoàn tiền (Return / Refund)</h6>
+                    @if (returns.Any())
+                    {
+                        foreach (var r in returns)
+                        {
+                            <div class="border rounded p-2 mb-2">
+                                <div class="d-flex justify-content-between">
+                                    <strong>#RMA-@r.Id (@r.ReturnType)</strong>
+                                    <span class="badge bg-info">@r.Status</span>
+                                </div>
+                                <div class="small text-muted">@r.Reason</div>
+                                <a href="@Url.Action("Details", "AdminReturn", new { id = r.Id })" class="btn btn-xs btn-outline-primary btn-sm mt-1">Xử lý RMA</a>
+                            </div>
+                        }
+                    }
+                    else
+                    {
+                        <p class="text-muted small">Chưa có yêu cầu đổi/trả cho đơn này.</p>
+                    }
+
+                    @if (refunds.Any())
+                    {
+                        <hr />
+                        <div class="fw-semibold small mb-2">Phiếu hoàn tiền:</div>
+                        foreach (var rf in refunds)
+                        {
+                            <div class="border rounded p-2 mb-2 bg-light">
+                                <strong>#@rf.Id</strong> — @rf.Amount.ToString("N0") đ (<span class="badge bg-secondary">@rf.Status</span>)
+                                <div class="small text-muted">@rf.Reason</div>
+                            </div>
+                        }
+                    }
+
+                    <hr />
+                    @using (Html.BeginForm("CreateRefund", "AdminReturn", FormMethod.Post))
+                    {
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="orderId" value="@Model.Id" />
+                        <div class="row g-2 align-items-end">
+                            <div class="col-md-4">
+                                <label class="form-label small">Số tiền hoàn</label>
+                                <input type="number" step="1000" min="1000" max="@Model.TotalAmount" name="amount" value="@Model.TotalAmount" class="form-control form-control-sm" required />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small">Loại hoàn</label>
+                                <select name="refundType" class="form-select form-select-sm">
+                                    <option value="Full">Toàn phần</option>
+                                    <option value="Partial">Một phần</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <button type="submit" class="btn btn-sm btn-warning w-100">Tạo hoàn tiền</button>
+                            </div>
+                            <div class="col-12">
+                                <input type="text" name="reason" class="form-control form-control-sm mt-1" placeholder="Lý do hoàn tiền..." />
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
     </div>
 </div>
 

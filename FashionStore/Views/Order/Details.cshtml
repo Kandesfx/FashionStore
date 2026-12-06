@@ -461,9 +461,21 @@
                     }
                     else if (!status.Equals("Cancelled", StringComparison.OrdinalIgnoreCase) && !status.Equals("Failed", StringComparison.OrdinalIgnoreCase))
                     {
-                        <a class="btn-primary" href="#">
+                        <a class="btn-outline" href="#shipmentSection">
                             <i class="fas fa-truck"></i>
-                            Theo dõi đơn hàng
+                            Theo dõi vận đơn
+                        </a>
+                    }
+
+                    @{
+                        var orderReturns = ViewBag.Returns as System.Collections.Generic.List<FashionStore.Models.Entities.Return> ?? new System.Collections.Generic.List<FashionStore.Models.Entities.Return>();
+                        var hasActiveReturn = orderReturns.Any(r => !string.Equals(r.Status, "Rejected", StringComparison.OrdinalIgnoreCase));
+                    }
+                    @if ((status.Equals("Delivered", StringComparison.OrdinalIgnoreCase) || status.Equals("Completed", StringComparison.OrdinalIgnoreCase)) && !hasActiveReturn)
+                    {
+                        <a class="btn-primary" href="@Url.Action("Create", "Return", new { orderId = Model.Id })">
+                            <i class="fas fa-undo-alt"></i>
+                            Yêu cầu đổi / trả hàng
                         </a>
                     }
                 </div>
@@ -534,6 +546,40 @@
                 }
             </div>
         </div>
+
+        @{
+            var orderShipments = ViewBag.Shipments as System.Collections.Generic.List<FashionStore.Models.Entities.Shipment> ?? new System.Collections.Generic.List<FashionStore.Models.Entities.Shipment>();
+            var orderReturnsBottom = ViewBag.Returns as System.Collections.Generic.List<FashionStore.Models.Entities.Return> ?? new System.Collections.Generic.List<FashionStore.Models.Entities.Return>();
+            var orderRefundsBottom = ViewBag.Refunds as System.Collections.Generic.List<FashionStore.Models.Entities.Refund> ?? new System.Collections.Generic.List<FashionStore.Models.Entities.Refund>();
+        }
+        @if (orderShipments.Any() || orderReturnsBottom.Any() || orderRefundsBottom.Any())
+        {
+            <div class="card" id="shipmentSection" style="margin-top:20px;">
+                <div class="section-title">Vận chuyển &amp; Đổi trả / Hoàn tiền</div>
+                @foreach (var s in orderShipments)
+                {
+                    <div class="note-box" style="margin-bottom:10px;">
+                        <strong>Vận đơn:</strong> @(s.ShippingCompany ?? "Đơn vị vận chuyển") — Mã: <code>@(s.TrackingNumber ?? "Đang cập nhật")</code> — Trạng thái: <strong>@s.Status</strong>
+                        @if (s.DeliveredDate.HasValue)
+                        {
+                            <span>(Giao lúc @s.DeliveredDate.Value.ToString("dd/MM/yyyy HH:mm"))</span>
+                        }
+                    </div>
+                }
+                @foreach (var r in orderReturnsBottom)
+                {
+                    <div class="note-box" style="margin-bottom:10px;">
+                        <strong>Yêu cầu #RMA-@r.Id (@r.ReturnType):</strong> @r.Reason — Trạng thái: <strong>@r.Status</strong>
+                    </div>
+                }
+                @foreach (var rf in orderRefundsBottom)
+                {
+                    <div class="note-box" style="margin-bottom:10px;">
+                        <strong>Hoàn tiền #@rf.Id:</strong> @rf.Amount.ToString("N0") đ — Trạng thái: <strong>@rf.Status</strong>
+                    </div>
+                }
+            </div>
+        }
     </div>
 </section>
 

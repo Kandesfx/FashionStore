@@ -632,6 +632,99 @@ namespace FashionStore.Data
                 ProductId = p4.Id,
                 CreatedDate = DateTime.Now
             });
+
+            // 14. Seed Addresses, Collections, Shipments, Permissions & RolePermissions
+            context.Addresses.Add(new Address
+            {
+                UserId = testUser.Id,
+                RecipientName = "Test User",
+                Phone = "0987654321",
+                StreetAddress = "123 Đường Lê Lợi",
+                Ward = "Phường Bến Nghé",
+                District = "Quận 1",
+                Province = "TP.HCM",
+                AddressType = "Home",
+                IsDefault = true,
+                CreatedDate = DateTime.Now
+            });
+
+            var colSummer = new Collection
+            {
+                Name = "Bộ Sưu Tập Xuân - Hè 2026",
+                Description = "Thiết kế thoáng nhẹ, chất liệu cotton và lanh cho ngày nắng",
+                ImageUrl = "/Image/ao10.jpg",
+                Slug = "bo-suu-tap-xuan-he-2026",
+                DisplayOrder = 1,
+                IsActive = true,
+                CreatedDate = DateTime.Now
+            };
+            var colEssential = new Collection
+            {
+                Name = "Minimalist Office Essentials",
+                Description = "Phong cách công sở tối giản, lịch sự và dễ phối đồ",
+                ImageUrl = "/Image/ao12.jpg",
+                Slug = "minimalist-office-essentials",
+                DisplayOrder = 2,
+                IsActive = true,
+                CreatedDate = DateTime.Now
+            };
+            context.Collections.AddRange(new[] { colSummer, colEssential });
+            context.SaveChanges();
+
+            context.ProductCollections.AddRange(new[]
+            {
+                new ProductCollection { CollectionId = colSummer.Id, ProductId = p2.Id, DisplayOrder = 1, CreatedDate = DateTime.Now },
+                new ProductCollection { CollectionId = colSummer.Id, ProductId = p5.Id, DisplayOrder = 2, CreatedDate = DateTime.Now },
+                new ProductCollection { CollectionId = colEssential.Id, ProductId = p1.Id, DisplayOrder = 1, CreatedDate = DateTime.Now },
+                new ProductCollection { CollectionId = colEssential.Id, ProductId = p3.Id, DisplayOrder = 2, CreatedDate = DateTime.Now },
+                new ProductCollection { CollectionId = colEssential.Id, ProductId = p4.Id, DisplayOrder = 3, CreatedDate = DateTime.Now }
+            });
+
+            context.Shipments.Add(new Shipment
+            {
+                OrderId = order1.Id,
+                ShippingCompany = "Giao Hàng Nhanh (GHN)",
+                TrackingNumber = "GHN-SEED-1001",
+                Status = "Delivered",
+                ShippingFee = 30000,
+                ShippingAddress = order1.ShippingAddress,
+                RecipientName = order1.RecipientName,
+                RecipientPhone = order1.RecipientPhone,
+                PackedDate = DateTime.Now.AddDays(-2),
+                ShippedDate = DateTime.Now.AddDays(-1).AddHours(-12),
+                DeliveredDate = DateTime.Now.AddDays(-1),
+                CreatedDate = DateTime.Now.AddDays(-2)
+            });
+
+            var defaultPerms = new[]
+            {
+                new Permission { Name = "Product.View", Description = "Xem danh sách sản phẩm", Module = "Product", Action = "View", CreatedDate = DateTime.Now },
+                new Permission { Name = "Product.Create", Description = "Thêm mới sản phẩm", Module = "Product", Action = "Create", CreatedDate = DateTime.Now },
+                new Permission { Name = "Product.Edit", Description = "Chỉnh sửa sản phẩm", Module = "Product", Action = "Edit", CreatedDate = DateTime.Now },
+                new Permission { Name = "Product.Delete", Description = "Xóa sản phẩm", Module = "Product", Action = "Delete", CreatedDate = DateTime.Now },
+                new Permission { Name = "Catalog.Manage", Description = "Quản lý danh mục, thương hiệu, thuộc tính, bộ sưu tập", Module = "Catalog", Action = "Edit", CreatedDate = DateTime.Now },
+                new Permission { Name = "Inventory.Manage", Description = "Quản lý kho, nhà cung cấp và phiếu nhập kho", Module = "Inventory", Action = "Approve", CreatedDate = DateTime.Now },
+                new Permission { Name = "Order.View", Description = "Xem đơn hàng", Module = "Order", Action = "View", CreatedDate = DateTime.Now },
+                new Permission { Name = "Order.Update", Description = "Cập nhật trạng thái đơn hàng & vận đơn", Module = "Order", Action = "Edit", CreatedDate = DateTime.Now },
+                new Permission { Name = "Return.Manage", Description = "Xử lý đổi/trả hàng và hoàn tiền", Module = "Return", Action = "Refund", CreatedDate = DateTime.Now },
+                new Permission { Name = "Promotion.Manage", Description = "Quản lý khuyến mãi & mã giảm giá", Module = "Promotion", Action = "Edit", CreatedDate = DateTime.Now },
+                new Permission { Name = "User.Manage", Description = "Quản lý tài khoản người dùng", Module = "User", Action = "Edit", CreatedDate = DateTime.Now },
+                new Permission { Name = "Review.Manage", Description = "Kiểm duyệt đánh giá và bình luận", Module = "Review", Action = "Approve", CreatedDate = DateTime.Now },
+                new Permission { Name = "AuditLog.View", Description = "Xem nhật ký thao tác hệ thống", Module = "Report", Action = "View", CreatedDate = DateTime.Now },
+                new Permission { Name = "Permission.Manage", Description = "Quản lý vai trò và phân quyền", Module = "Permission", Action = "Approve", CreatedDate = DateTime.Now }
+            };
+            context.Permissions.AddRange(defaultPerms);
+            context.SaveChanges();
+
+            foreach (var perm in defaultPerms)
+            {
+                context.RolePermissions.Add(new RolePermission
+                {
+                    RoleId = adminRole.Id,
+                    PermissionId = perm.Id,
+                    CreatedDate = DateTime.Now
+                });
+            }
             context.SaveChanges();
 
             base.Seed(context);

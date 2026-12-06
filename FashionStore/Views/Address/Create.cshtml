@@ -1,0 +1,63 @@
+@model FashionStore.Models.Entities.Address
+@{
+    ViewBag.Title = "Thêm địa chỉ giao hàng";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+<section class="py-5 bg-light" style="min-height: 70vh;">
+    <div class="container" style="max-width: 720px;">
+        <div class="card border-0 shadow-sm p-4">
+            <h3 class="mb-3" style="font-family:'Playfair Display',serif;">Thêm Địa Chỉ Giao Hàng</h3>
+            @using (Html.BeginForm("Create", "Address", FormMethod.Post))
+            {
+                @Html.AntiForgeryToken()
+                @Html.ValidationSummary(true, "", new { @class = "alert alert-danger" })
+
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        @Html.LabelFor(m => m.RecipientName, new { @class = "form-label" })
+                        @Html.TextBoxFor(m => m.RecipientName, new { @class = "form-control", required = "required" })
+                        @Html.ValidationMessageFor(m => m.RecipientName, "", new { @class = "text-danger" })
+                    </div>
+                    <div class="col-md-6">
+                        @Html.LabelFor(m => m.Phone, new { @class = "form-label" })
+                        @Html.TextBoxFor(m => m.Phone, new { @class = "form-control", required = "required" })
+                        @Html.ValidationMessageFor(m => m.Phone, "", new { @class = "text-danger" })
+                    </div>
+                    <div class="col-12">
+                        @Html.LabelFor(m => m.StreetAddress, new { @class = "form-label" })
+                        @Html.TextBoxFor(m => m.StreetAddress, new { @class = "form-control", placeholder = "Số nhà, tên đường", required = "required" })
+                        @Html.ValidationMessageFor(m => m.StreetAddress, "", new { @class = "text-danger" })
+                    </div>
+                    <div class="col-md-4">
+                        @Html.LabelFor(m => m.Ward, new { @class = "form-label" })
+                        @Html.TextBoxFor(m => m.Ward, new { @class = "form-control", placeholder = "Phường/Xã" })
+                    </div>
+                    <div class="col-md-4">
+                        @Html.LabelFor(m => m.District, new { @class = "form-label" })
+                        @Html.TextBoxFor(m => m.District, new { @class = "form-control", placeholder = "Quận/Huyện" })
+                    </div>
+                    <div class="col-md-4">
+                        @Html.LabelFor(m => m.Province, new { @class = "form-label" })
+                        @Html.TextBoxFor(m => m.Province, new { @class = "form-control", placeholder = "Tỉnh/TP" })
+                    </div>
+                    <div class="col-md-6">
+                        @Html.LabelFor(m => m.AddressType, new { @class = "form-label" })
+                        @Html.DropDownListFor(m => m.AddressType, new SelectList(new[] { "Home", "Office", "Other" }, Model.AddressType), new { @class = "form-select" })
+                    </div>
+                    <div class="col-md-6 d-flex align-items-end">
+                        <div class="form-check mb-2">
+                            @Html.CheckBoxFor(m => m.IsDefault, new { @class = "form-check-input" })
+                            @Html.LabelFor(m => m.IsDefault, new { @class = "form-check-label" })
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-4 d-flex gap-2">
+                    <button type="submit" class="btn btn-dark"><i class="fas fa-save me-1"></i>Lưu địa chỉ</button>
+                    <a href="@Url.Action("Index", "Address")" class="btn btn-outline-secondary">Hủy</a>
+                </div>
+            }
+        </div>
+    </div>
+</section>

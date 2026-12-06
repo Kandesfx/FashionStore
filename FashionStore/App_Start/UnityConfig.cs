@@ -70,6 +70,15 @@ namespace FashionStore
             container.RegisterType<IStockReceiptRepository, StockReceiptRepository>();
             container.RegisterType<IPromotionTargetRepository, PromotionTargetRepository>();
             container.RegisterType<IWishlistRepository, WishlistRepository>();
+            container.RegisterType<IAddressRepository, AddressRepository>();
+            container.RegisterType<ICollectionRepository, CollectionRepository>();
+            container.RegisterType<IProductCollectionRepository, ProductCollectionRepository>();
+            container.RegisterType<IShipmentRepository, ShipmentRepository>();
+            container.RegisterType<IReturnRepository, ReturnRepository>();
+            container.RegisterType<IRefundRepository, RefundRepository>();
+            container.RegisterType<IAuditLogRepository, AuditLogRepository>();
+            container.RegisterType<IPermissionRepository, PermissionRepository>();
+            container.RegisterType<IRolePermissionRepository, RolePermissionRepository>();
 
             // Register Services
             container.RegisterType<IProductService, ProductService>();
@@ -90,6 +99,14 @@ namespace FashionStore
             container.RegisterType<ISupplierService, SupplierService>();
             container.RegisterType<IStockReceiptService, StockReceiptService>();
             container.RegisterType<IWishlistService, WishlistService>();
+            container.RegisterType<IProductImageService, ProductImageService>();
+            container.RegisterType<IAddressService, AddressService>();
+            container.RegisterType<ICollectionService, CollectionService>();
+            container.RegisterType<IShipmentService, ShipmentService>();
+            container.RegisterType<IReturnService, ReturnService>();
+            container.RegisterType<IRefundService, RefundService>();
+            container.RegisterType<IAuditLogService, AuditLogService>();
+            container.RegisterType<IPermissionService, PermissionService>();
         }
     }
 }

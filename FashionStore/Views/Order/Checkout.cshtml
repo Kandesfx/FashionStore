@@ -790,6 +790,34 @@
                             Thông Tin Giao Hàng
                         </div>
 
+                        @{
+                            var savedAddresses = ViewBag.Addresses as System.Collections.Generic.List<FashionStore.Models.Entities.Address>;
+                        }
+                        @if (savedAddresses != null && savedAddresses.Any())
+                        {
+                            <div class="mb-3 p-3 border rounded bg-light">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <span class="fw-semibold small"><i class="fas fa-address-book me-1"></i>Chọn nhanh từ sổ địa chỉ đã lưu:</span>
+                                    <a href="@Url.Action("Index", "Address")" class="small text-decoration-none">Quản lý địa chỉ</a>
+                                </div>
+                                <div class="d-flex flex-column gap-2">
+                                    @foreach (var addr in savedAddresses)
+                                    {
+                                        var addrLine = string.Join(", ", new[] { addr.StreetAddress, addr.Ward, addr.District, addr.Province }.Where(s => !string.IsNullOrWhiteSpace(s)));
+                                        <button type="button"
+                                                class="btn btn-sm btn-outline-secondary text-start saved-address-btn"
+                                                data-name="@addr.RecipientName"
+                                                data-phone="@addr.Phone"
+                                                data-address="@addrLine">
+                                            <strong>@addr.RecipientName</strong> - @addr.Phone
+                                            @if (addr.IsDefault) { <span class="badge bg-warning text-dark ms-1">Mặc định</span> }
+                                            <div class="small text-muted">@addrLine</div>
+                                        </button>
+                                    }
+                                </div>
+                            </div>
+                        }
+
                         <div class="row">
                             <div class="col-md-6">
                                 <div class="form-group">
@@ -999,6 +1027,15 @@
                     // Phone number validation
                     $('#Phone').on('input', function() {
                         this.value = this.value.replace(/[^0-9]/g, '');
+                    });
+
+                    // Chọn nhanh từ sổ địa chỉ
+                    $('.saved-address-btn').on('click', function() {
+                        $('#FullName').val($(this).data('name') || '');
+                        $('#Phone').val($(this).data('phone') || '');
+                        $('#ShippingAddress').val($(this).data('address') || '');
+                        $('.saved-address-btn').removeClass('btn-dark text-white').addClass('btn-outline-secondary');
+                        $(this).removeClass('btn-outline-secondary').addClass('btn-dark text-white');
                     });
                 });
             }

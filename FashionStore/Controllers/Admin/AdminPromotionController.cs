@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Web.Mvc;
 using FashionStore.Filters;
@@ -11,10 +12,45 @@ namespace FashionStore.Controllers.Admin
     public class AdminPromotionController : Controller
     {
         private readonly IPromotionService _promotionService;
+        private readonly ICategoryService _categoryService;
+        private readonly IBrandService _brandService;
+        private readonly IProductService _productService;
+        private readonly IAuditLogService _auditLogService;
 
-        public AdminPromotionController(IPromotionService promotionService)
+        public AdminPromotionController(
+            IPromotionService promotionService,
+            ICategoryService categoryService,
+            IBrandService brandService,
+            IProductService productService,
+            IAuditLogService auditLogService)
         {
             _promotionService = promotionService;
+            _categoryService = categoryService;
+            _brandService = brandService;
+            _productService = productService;
+            _auditLogService = auditLogService;
+        }
+
+        private void PopulateTargetOptions(int? promotionId = null)
+        {
+            ViewBag.Categories = _categoryService.GetActiveCategories().OrderBy(c => c.CategoryName).ToList();
+            ViewBag.Brands = _brandService.GetActiveBrands().OrderBy(b => b.BrandName).ToList();
+            ViewBag.Products = _productService.GetActiveProducts().OrderBy(p => p.ProductName).ToList();
+
+            var selectedTargetType = "All";
+            var selectedTargetIds = new List<int>();
+            if (promotionId.HasValue)
+            {
+                var targets = _promotionService.GetTargets(promotionId.Value).ToList();
+                if (targets.Any())
+                {
+                    selectedTargetType = targets[0].TargetType ?? "All";
+                    selectedTargetIds = targets.Where(t => t.TargetId.HasValue).Select(t => t.TargetId.Value).ToList();
+                }
+            }
+
+            ViewBag.SelectedTargetType = selectedTargetType;
+            ViewBag.SelectedTargetIds = selectedTargetIds;
         }
 
         // GET: Admin/Promotion
@@ -22,7 +58,7 @@ namespace FashionStore.Controllers.Admin
         {
             int pageSize = 20;
             var promotions = _promotionService.GetAll().ToList();
-            
+
             int totalCount = promotions.Count;
             var pagedPromotions = promotions.Skip((page - 1) * pageSize).Take(pageSize).ToList();
 
@@ -36,19 +72,22 @@ namespace FashionStore.Controllers.Admin
         // GET: Admin/Promotion/Create
         public ActionResult Create()
         {
+            PopulateTargetOptions();
             return View("~/Views/Admin/Promotion/Create.cshtml");
         }
 
         // POST: Admin/Promotion/Create
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public ActionResult Create(Promotion promotion)
+        public ActionResult Create(Promotion promotion, string targetType = "All", int[] targetIds = null)
         {
             try
             {
                 if (ModelState.IsValid)
                 {
                     _promotionService.Create(promotion);
+                    _promotionService.ReplaceTargets(promotion.Id, targetType, targetIds);
+                    _auditLogService.Log("Promotion", promotion.Id, "Create", Session["UserId"] as int?, null, null, promotion.Name, Request?.UserHostAddress, $"Tạo khuyến mãi {promotion.Name} ({targetType})");
                     TempData["SuccessMessage"] = "Khuyến mãi đã được tạo thành công.";
                     return RedirectToAction("Index");
                 }
@@ -58,6 +97,9 @@ namespace FashionStore.Controllers.Admin
                 TempData["ErrorMessage"] = "Lỗi khi tạo khuyến mãi: " + ex.Message;
             }
 
+            PopulateTargetOptions();
+            ViewBag.SelectedTargetType = targetType ?? "All";
+            ViewBag.SelectedTargetIds = targetIds?.ToList() ?? new List<int>();
             return View("~/Views/Admin/Promotion/Create.cshtml", promotion);
         }
 
@@ -70,19 +112,22 @@ namespace FashionStore.Controllers.Admin
                 return HttpNotFound();
             }
 
+            PopulateTargetOptions(id);
             return View("~/Views/Admin/Promotion/Edit.cshtml", promotion);
         }
 
         // POST: Admin/Promotion/Edit/5
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public ActionResult Edit(Promotion promotion)
+        public ActionResult Edit(Promotion promotion, string targetType = "All", int[] targetIds = null)
         {
             try
             {
                 if (ModelState.IsValid)
                 {
                     _promotionService.Update(promotion);
+                    _promotionService.ReplaceTargets(promotion.Id, targetType, targetIds);
+                    _auditLogService.Log("Promotion", promotion.Id, "Update", Session["UserId"] as int?, null, null, promotion.Name, Request?.UserHostAddress, $"Cập nhật khuyến mãi #{promotion.Id} ({targetType})");
                     TempData["SuccessMessage"] = "Khuyến mãi đã được cập nhật thành công.";
                     return RedirectToAction("Index");
                 }
@@ -92,6 +137,9 @@ namespace FashionStore.Controllers.Admin
                 TempData["ErrorMessage"] = "Lỗi khi cập nhật khuyến mãi: " + ex.Message;
             }
 
+            PopulateTargetOptions(promotion?.Id);
+            ViewBag.SelectedTargetType = targetType ?? "All";
+            ViewBag.SelectedTargetIds = targetIds?.ToList() ?? new List<int>();
             return View("~/Views/Admin/Promotion/Edit.cshtml", promotion);
         }
 
@@ -104,8 +152,33 @@ namespace FashionStore.Controllers.Admin
                 return HttpNotFound();
             }
 
+            var targets = _promotionService.GetTargets(id).ToList();
+            var targetDescriptions = new List<string>();
+            if (!targets.Any() || targets.Any(t => t.TargetType == "All"))
+            {
+                targetDescriptions.Add("Toàn bộ cửa hàng");
+            }
+            else
+            {
+                var catMap = _categoryService.GetAll().ToDictionary(c => c.Id, c => c.CategoryName);
+                var brandMap = _brandService.GetAll().ToDictionary(b => b.Id, b => b.BrandName);
+                var prodMap = _productService.GetAll().ToDictionary(p => p.Id, p => p.ProductName);
+
+                foreach (var t in targets)
+                {
+                    if (!t.TargetId.HasValue) continue;
+                    if (t.TargetType == "Category" && catMap.ContainsKey(t.TargetId.Value))
+                        targetDescriptions.Add("Danh mục: " + catMap[t.TargetId.Value]);
+                    else if (t.TargetType == "Brand" && brandMap.ContainsKey(t.TargetId.Value))
+                        targetDescriptions.Add("Thương hiệu: " + brandMap[t.TargetId.Value]);
+                    else if (t.TargetType == "Product" && prodMap.ContainsKey(t.TargetId.Value))
+                        targetDescriptions.Add("Sản phẩm: " + prodMap[t.TargetId.Value]);
+                }
+            }
+
             ViewBag.Promotion = promotion;
             ViewBag.IsValid = _promotionService.IsPromotionValid(id);
+            ViewBag.TargetDescriptions = targetDescriptions;
 
             return View("~/Views/Admin/Promotion/Details.cshtml");
         }
@@ -118,6 +191,7 @@ namespace FashionStore.Controllers.Admin
             try
             {
                 _promotionService.Delete(id);
+                _auditLogService.Log("Promotion", id, "Delete", Session["UserId"] as int?, null, null, null, Request?.UserHostAddress, $"Xóa khuyến mãi #{id}");
                 TempData["SuccessMessage"] = "Khuyến mãi đã được xóa thành công.";
             }
             catch (Exception ex)
@@ -129,4 +203,5 @@ namespace FashionStore.Controllers.Admin
         }
     }
 }
+
 

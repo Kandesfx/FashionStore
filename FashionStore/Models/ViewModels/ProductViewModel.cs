@@ -71,6 +71,9 @@ namespace FashionStore.Models.ViewModels
 
         // Variants (size, color, SKU, price, stock)
         public System.Collections.Generic.List<ProductVariantInput> Variants { get; set; } = new System.Collections.Generic.List<ProductVariantInput>();
+
+        // Product gallery images (ProductImage table)
+        public System.Collections.Generic.List<ProductImageInput> GalleryImages { get; set; } = new System.Collections.Generic.List<ProductImageInput>();
     }
 
     public class ProductVariantInput
@@ -82,6 +85,15 @@ namespace FashionStore.Models.ViewModels
         public string Color { get; set; }
         public decimal? Price { get; set; }
         public int Stock { get; set; }
+    }
+
+    public class ProductImageInput
+    {
+        public string ImageUrl { get; set; }
+        public int? ColorId { get; set; }
+        public string AltText { get; set; }
+        public bool IsPrimary { get; set; }
+        public int DisplayOrder { get; set; }
     }
 }
 

@@ -708,20 +708,38 @@
                         }
                     </div>
                     <div class="thumbnail-gallery">
-                        <div class="thumbnail-item active" onclick="changeImage('@Model.ImageUrl')">
-                            <img src="@Model.ImageUrl" alt="@Model.ProductName">
-                        </div>
-                        @if (!string.IsNullOrEmpty(Model.Detail1))
-                        {
-                            <div class="thumbnail-item" onclick="changeImage('@Model.Detail1')">
-                                <img src="@Model.Detail1" alt="@Model.ProductName">
-                            </div>
+                        @{
+                            var productImages = ViewBag.ProductImages as System.Collections.Generic.List<FashionStore.Models.Entities.ProductImage>;
                         }
-                        @if (!string.IsNullOrEmpty(Model.Detail2))
+                        @if (productImages != null && productImages.Any())
                         {
-                            <div class="thumbnail-item" onclick="changeImage('@Model.Detail2')">
-                                <img src="@Model.Detail2" alt="@Model.ProductName">
+                            var idx = 0;
+                            foreach (var img in productImages)
+                            {
+                                var colorName = img.Color != null ? img.Color.ColorName : "";
+                                <div class="thumbnail-item @(idx == 0 ? "active" : "")" data-color="@colorName" onclick="changeImage('@img.ImageUrl', this)">
+                                    <img src="@img.ImageUrl" alt="@(!string.IsNullOrEmpty(img.AltText) ? img.AltText : Model.ProductName)">
+                                </div>
+                                idx++;
+                            }
+                        }
+                        else
+                        {
+                            <div class="thumbnail-item active" onclick="changeImage('@Model.ImageUrl', this)">
+                                <img src="@Model.ImageUrl" alt="@Model.ProductName">
                             </div>
+                            if (!string.IsNullOrEmpty(Model.Detail1))
+                            {
+                                <div class="thumbnail-item" onclick="changeImage('@Model.Detail1', this)">
+                                    <img src="@Model.Detail1" alt="@Model.ProductName">
+                                </div>
+                            }
+                            if (!string.IsNullOrEmpty(Model.Detail2))
+                            {
+                                <div class="thumbnail-item" onclick="changeImage('@Model.Detail2', this)">
+                                    <img src="@Model.Detail2" alt="@Model.ProductName">
+                                </div>
+                            }
                         }
                     </div>
                 </div>
@@ -801,6 +819,22 @@
                             @if (!string.IsNullOrEmpty(Model.Season))
                             {
                                 <span class="badge bg-light text-dark border"><i class="fas fa-sun me-1"></i>@Model.Season</span>
+                            }
+                        </div>
+                    }
+
+                    @if (ViewBag.ActivePromotions != null && ((System.Collections.Generic.List<FashionStore.Models.Entities.Promotion>)ViewBag.ActivePromotions).Any())
+                    {
+                        <div class="alert alert-warning py-2 px-3 mb-3">
+                            <div class="fw-semibold mb-1"><i class="fas fa-tags me-1"></i>Khuyến mãi đang áp dụng:</div>
+                            @foreach (var promo in (System.Collections.Generic.List<FashionStore.Models.Entities.Promotion>)ViewBag.ActivePromotions)
+                            {
+                                <div class="small">
+                                    • <strong>@promo.Name</strong>
+                                    @if (promo.DiscountPercentage.HasValue) { <text>(Giảm @promo.DiscountPercentage.Value.ToString("0.##")%)</text> }
+                                    else if (promo.DiscountAmount.HasValue) { <text>(Giảm @promo.DiscountAmount.Value.ToString("N0") đ)</text> }
+                                    @if (promo.MinimumOrderAmount.HasValue) { <text>- Đơn tối thiểu @promo.MinimumOrderAmount.Value.ToString("N0") đ</text> }
+                                </div>
                             }
                         </div>
                     }
@@ -987,14 +1021,17 @@
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
     <script>
         // Change main image
-        function changeImage(imageUrl) {
+        function changeImage(imageUrl, element) {
             document.getElementById('mainImage').src = imageUrl;
 
             // Update active thumbnail
             document.querySelectorAll('.thumbnail-item').forEach(item => {
                 item.classList.remove('active');
             });
-            event.currentTarget.classList.add('active');
+            var targetEl = element || (typeof event !== 'undefined' ? event.currentTarget : null);
+            if (targetEl) {
+                targetEl.classList.add('active');
+            }
         }
 
         // Quantity controls
@@ -1042,6 +1079,14 @@
                     // Add selected class to clicked button
                     if (buttonElement) {
                         buttonElement.classList.add('selected');
+                    }
+
+                    // Nếu có ảnh trong ProductImage gắn với màu này thì tự chuyển sang ảnh đó
+                    var matchedThumb = Array.from(document.querySelectorAll('.thumbnail-item[data-color]'))
+                        .find(el => (el.getAttribute('data-color') || '').toLowerCase() === (value || '').toLowerCase());
+                    if (matchedThumb) {
+                        var thumbImg = matchedThumb.querySelector('img');
+                        if (thumbImg) changeImage(thumbImg.getAttribute('src'), matchedThumb);
                     }
                 }
 

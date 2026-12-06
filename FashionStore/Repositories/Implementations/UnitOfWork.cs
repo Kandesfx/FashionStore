@@ -38,6 +38,15 @@ namespace FashionStore.Repositories.Implementations
         private IStockReceiptRepository _stockReceipts;
         private IPromotionTargetRepository _promotionTargets;
         private IWishlistRepository _wishlists;
+        private IAddressRepository _addresses;
+        private ICollectionRepository _collections;
+        private IProductCollectionRepository _productCollections;
+        private IShipmentRepository _shipments;
+        private IReturnRepository _returns;
+        private IRefundRepository _refunds;
+        private IAuditLogRepository _auditLogs;
+        private IPermissionRepository _permissions;
+        private IRolePermissionRepository _rolePermissions;
 
         public UnitOfWork(ApplicationDbContext context)
         {
@@ -239,6 +248,51 @@ namespace FashionStore.Repositories.Implementations
         public IWishlistRepository Wishlists
         {
             get { return _wishlists ?? (_wishlists = new WishlistRepository(_context)); }
+        }
+
+        public IAddressRepository Addresses
+        {
+            get { return _addresses ?? (_addresses = new AddressRepository(_context)); }
+        }
+
+        public ICollectionRepository Collections
+        {
+            get { return _collections ?? (_collections = new CollectionRepository(_context)); }
+        }
+
+        public IProductCollectionRepository ProductCollections
+        {
+            get { return _productCollections ?? (_productCollections = new ProductCollectionRepository(_context)); }
+        }
+
+        public IShipmentRepository Shipments
+        {
+            get { return _shipments ?? (_shipments = new ShipmentRepository(_context)); }
+        }
+
+        public IReturnRepository Returns
+        {
+            get { return _returns ?? (_returns = new ReturnRepository(_context)); }
+        }
+
+        public IRefundRepository Refunds
+        {
+            get { return _refunds ?? (_refunds = new RefundRepository(_context)); }
+        }
+
+        public IAuditLogRepository AuditLogs
+        {
+            get { return _auditLogs ?? (_auditLogs = new AuditLogRepository(_context)); }
+        }
+
+        public IPermissionRepository Permissions
+        {
+            get { return _permissions ?? (_permissions = new PermissionRepository(_context)); }
+        }
+
+        public IRolePermissionRepository RolePermissions
+        {
+            get { return _rolePermissions ?? (_rolePermissions = new RolePermissionRepository(_context)); }
         }
 
         public int Complete()

@@ -1,0 +1,84 @@
+@model IEnumerable<FashionStore.Models.Entities.Collection>
+@{
+    ViewBag.Title = "Quản lý bộ sưu tập";
+    Layout = "~/Views/Shared/_AdminLayout.cshtml";
+}
+
+<div class="admin-card">
+    <div class="card-header">
+        <h5 class="card-title"><i class="fas fa-layer-group me-2"></i>Danh sách bộ sưu tập</h5>
+        <a href="@Url.Action("Create", "AdminCollection")" class="btn btn-primary btn-sm">
+            <i class="fas fa-plus me-1"></i>Tạo bộ sưu tập
+        </a>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Ảnh</th>
+                    <th>Tên bộ sưu tập</th>
+                    <th>Slug</th>
+                    <th>Số sản phẩm</th>
+                    <th>Thứ tự</th>
+                    <th>Trạng thái</th>
+                    <th style="width: 150px;">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model != null && Model.Any())
+                {
+                    foreach (var item in Model)
+                    {
+                        <tr>
+                            <td>#@item.Id</td>
+                            <td>
+                                @if (!string.IsNullOrEmpty(item.ImageUrl))
+                                {
+                                    <img src="@item.ImageUrl" alt="@item.Name" style="width:52px;height:52px;object-fit:cover;border-radius:6px;" />
+                                }
+                            </td>
+                            <td>
+                                <strong>@item.Name</strong>
+                                @if (!string.IsNullOrEmpty(item.Description))
+                                {
+                                    <div class="text-muted small">@item.Description</div>
+                                }
+                            </td>
+                            <td><code>@item.Slug</code></td>
+                            <td><span class="badge bg-info">@(item.ProductCollections?.Count ?? 0) SP</span></td>
+                            <td>@item.DisplayOrder</td>
+                            <td>
+                                @if (item.IsActive)
+                                {
+                                    <span class="badge bg-success">Hiển thị</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-secondary">Ẩn</span>
+                                }
+                            </td>
+                            <td>
+                                <a href="@Url.Action("Edit", "AdminCollection", new { id = item.Id })" class="btn btn-sm btn-warning">
+                                    <i class="fas fa-edit"></i>
+                                </a>
+                                @using (Html.BeginForm("Delete", "AdminCollection", new { id = item.Id }, FormMethod.Post, new { @class = "d-inline", onsubmit = "return confirm('Xóa bộ sưu tập này?');" }))
+                                {
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="btn btn-sm btn-danger"><i class="fas fa-trash"></i></button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                }
+                else
+                {
+                    <tr>
+                        <td colspan="8" class="text-center text-muted py-4">Chưa có bộ sưu tập nào.</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

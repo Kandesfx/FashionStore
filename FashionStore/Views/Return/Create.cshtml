@@ -1,0 +1,49 @@
+@{
+    ViewBag.Title = "Yêu cầu đổi / trả hàng";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    var order = ViewBag.Order as FashionStore.Models.Entities.Order;
+}
+
+<section class="py-5 bg-light" style="min-height: 70vh;">
+    <div class="container" style="max-width: 720px;">
+        <div class="card border-0 shadow-sm p-4">
+            <h3 class="mb-3" style="font-family:'Playfair Display',serif;">
+                Yêu Cầu Đổi / Trả Đơn Hàng #@(order?.Id ?? 0)
+            </h3>
+
+            @if (TempData["ErrorMessage"] != null)
+            {
+                <div class="alert alert-danger">@TempData["ErrorMessage"]</div>
+            }
+
+            @using (Html.BeginForm("Create", "Return", FormMethod.Post))
+            {
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="orderId" value="@(order?.Id ?? 0)" />
+
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Hình thức yêu cầu</label>
+                    <select name="returnType" class="form-select" required>
+                        <option value="Return">Trả hàng và hoàn tiền</option>
+                        <option value="Exchange">Đổi sang size / màu khác</option>
+                    </select>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Lý do đổi / trả</label>
+                    <input type="text" name="reason" class="form-control" placeholder="VD: Mặc không vừa size, sản phẩm có lỗi chỉ..." required />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Mô tả chi tiết</label>
+                    <textarea name="description" class="form-control" rows="4" placeholder="Mô tả tình trạng sản phẩm hoặc size/màu muốn đổi..."></textarea>
+                </div>
+
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-dark"><i class="fas fa-paper-plane me-1"></i>Gửi yêu cầu</button>
+                    <a href="@Url.Action("Details", "Order", new { id = order?.Id ?? 0 })" class="btn btn-outline-secondary">Quay lại đơn hàng</a>
+                </div>
+            }
+        </div>
+    </div>
+</section>

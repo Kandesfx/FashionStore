@@ -1,0 +1,117 @@
+@model FashionStore.Models.ViewModels.ProductViewModel
+@{
+    var colors = ViewBag.Colors as IEnumerable<FashionStore.Models.Entities.Color> ?? Enumerable.Empty<FashionStore.Models.Entities.Color>();
+    var allImages = new System.Collections.Generic.List<string>();
+    if (ViewBag.ImageOptions is IEnumerable<string> mainImgs) { allImages.AddRange(mainImgs); }
+    if (ViewBag.Detail1Options is IEnumerable<string> d1Imgs) { allImages.AddRange(d1Imgs); }
+    if (ViewBag.Detail2Options is IEnumerable<string> d2Imgs) { allImages.AddRange(d2Imgs); }
+    allImages = allImages.Distinct().OrderBy(x => x).ToList();
+    var gallery = Model?.GalleryImages ?? new System.Collections.Generic.List<FashionStore.Models.ViewModels.ProductImageInput>();
+}
+
+<div class="mb-3 mt-3 p-3 border rounded bg-light">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+        <label class="form-label mb-0 fw-semibold">
+            <i class="fas fa-images me-1"></i>Thư viện ảnh sản phẩm theo màu (ProductImage)
+        </label>
+        <button type="button" class="btn btn-outline-primary btn-sm" onclick="addGalleryRow()">
+            <i class="fas fa-plus me-1"></i>Thêm ảnh vào thư viện
+        </button>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-bordered table-sm bg-white align-middle mb-1" id="galleryTable">
+            <thead>
+                <tr>
+                    <th style="width: 34%">Đường dẫn ảnh</th>
+                    <th style="width: 22%">Màu sắc (tùy chọn)</th>
+                    <th style="width: 24%">Mô tả ảnh (AltText)</th>
+                    <th style="width: 10%" class="text-center">Ảnh chính</th>
+                    <th style="width: 10%" class="text-center">Xóa</th>
+                </tr>
+            </thead>
+            <tbody>
+                @for (int i = 0; i < gallery.Count; i++)
+                {
+                    var imgItem = gallery[i];
+                    <tr>
+                        <td>
+                            <select name="GalleryImages[@i].ImageUrl" class="form-select form-select-sm gallery-url-select">
+                                <option value="">-- Chọn ảnh --</option>
+                                @if (!string.IsNullOrEmpty(imgItem.ImageUrl) && !allImages.Contains(imgItem.ImageUrl))
+                                {
+                                    <option value="@imgItem.ImageUrl" selected>@imgItem.ImageUrl</option>
+                                }
+                                @foreach (var u in allImages)
+                                {
+                                    <option value="@u" @(imgItem.ImageUrl == u ? "selected" : "")>@u</option>
+                                }
+                            </select>
+                        </td>
+                        <td>
+                            <select name="GalleryImages[@i].ColorId" class="form-select form-select-sm">
+                                <option value="">-- Chung --</option>
+                                @foreach (var c in colors)
+                                {
+                                    <option value="@c.Id" @(imgItem.ColorId == c.Id ? "selected" : "")>@c.ColorName</option>
+                                }
+                            </select>
+                        </td>
+                        <td>
+                            <input type="text" name="GalleryImages[@i].AltText" value="@imgItem.AltText" class="form-control form-control-sm" placeholder="Mô tả ảnh" />
+                            <input type="hidden" name="GalleryImages[@i].DisplayOrder" value="@(i + 1)" />
+                        </td>
+                        <td class="text-center">
+                            <input type="checkbox" name="GalleryImages[@i].IsPrimary" value="true" class="form-check-input gallery-primary-check" @(imgItem.IsPrimary ? "checked" : "") onclick="selectSinglePrimary(this)" />
+                        </td>
+                        <td class="text-center">
+                            <button type="button" class="btn btn-sm btn-danger" onclick="removeGalleryRow(this)"><i class="fas fa-trash"></i></button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <small class="text-muted">Nếu để trống bảng này, hệ thống sẽ tự đồng bộ từ Ảnh chính + Chi tiết 1 + Chi tiết 2.</small>
+</div>
+
+<script>
+    const galleryUrlOptionsHtml = `<option value="">-- Chọn ảnh --</option>@foreach (var u in allImages) { <text><option value="@u">@u</option></text> }`;
+    const galleryColorOptionsHtml = `<option value="">-- Chung --</option>@foreach (var c in colors) { <text><option value="@c.Id">@c.ColorName</option></text> }`;
+
+    function addGalleryRow() {
+        const tbody = document.querySelector('#galleryTable tbody');
+        const index = tbody.querySelectorAll('tr').length;
+        const row = document.createElement('tr');
+        row.innerHTML = `
+            <td><select name="GalleryImages[${index}].ImageUrl" class="form-select form-select-sm gallery-url-select">${galleryUrlOptionsHtml}</select></td>
+            <td><select name="GalleryImages[${index}].ColorId" class="form-select form-select-sm">${galleryColorOptionsHtml}</select></td>
+            <td><input type="text" name="GalleryImages[${index}].AltText" class="form-control form-control-sm" placeholder="Mô tả ảnh" /><input type="hidden" name="GalleryImages[${index}].DisplayOrder" value="${index + 1}" /></td>
+            <td class="text-center"><input type="checkbox" name="GalleryImages[${index}].IsPrimary" value="true" class="form-check-input gallery-primary-check" onclick="selectSinglePrimary(this)" /></td>
+            <td class="text-center"><button type="button" class="btn btn-sm btn-danger" onclick="removeGalleryRow(this)"><i class="fas fa-trash"></i></button></td>
+        `;
+        tbody.appendChild(row);
+    }
+
+    function removeGalleryRow(btn) {
+        const row = btn.closest('tr');
+        const tbody = row.parentElement;
+        tbody.removeChild(row);
+        tbody.querySelectorAll('tr').forEach((tr, idx) => {
+            tr.querySelectorAll('input, select').forEach(el => {
+                if (el.name) {
+                    el.name = el.name.replace(/GalleryImages\[\d+\]/, `GalleryImages[${idx}]`);
+                }
+                if (el.name && el.name.endsWith('.DisplayOrder')) {
+                    el.value = idx + 1;
+                }
+            });
+        });
+    }
+
+    function selectSinglePrimary(checkbox) {
+        if (!checkbox.checked) return;
+        document.querySelectorAll('.gallery-primary-check').forEach(cb => {
+            if (cb !== checkbox) cb.checked = false;
+        });
+    }
+</script>

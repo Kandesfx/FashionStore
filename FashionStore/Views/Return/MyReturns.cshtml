@@ -1,0 +1,83 @@
+@model IEnumerable<FashionStore.Models.Entities.Return>
+@{
+    ViewBag.Title = "Yêu cầu đổi / trả hàng";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    var refundByOrder = ViewBag.RefundByOrder as System.Collections.Generic.Dictionary<int, FashionStore.Models.Entities.Refund>
+        ?? new System.Collections.Generic.Dictionary<int, FashionStore.Models.Entities.Refund>();
+}
+
+<section class="py-5 bg-light" style="min-height: 70vh;">
+    <div class="container">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <h2 class="mb-1" style="font-family:'Playfair Display',serif;">Đổi / Trả Hàng Của Tôi</h2>
+                <p class="text-muted mb-0">Theo dõi tiến độ xử lý đổi trả và hoàn tiền cho đơn hàng của bạn</p>
+            </div>
+            <a href="@Url.Action("MyOrders", "Order")" class="btn btn-outline-dark">
+                <i class="fas fa-box me-1"></i>Đơn hàng của tôi
+            </a>
+        </div>
+
+        @if (TempData["SuccessMessage"] != null)
+        {
+            <div class="alert alert-success">@TempData["SuccessMessage"]</div>
+        }
+        @if (TempData["ErrorMessage"] != null)
+        {
+            <div class="alert alert-danger">@TempData["ErrorMessage"]</div>
+        }
+
+        @if (Model == null || !Model.Any())
+        {
+            <div class="card border-0 shadow-sm p-5 text-center">
+                <i class="fas fa-undo-alt fa-3x text-muted mb-3"></i>
+                <h5>Bạn chưa có yêu cầu đổi/trả hàng nào</h5>
+                <p class="text-muted">Với các đơn hàng đã giao thành công, bạn có thể gửi yêu cầu đổi/trả ngay trong trang chi tiết đơn hàng.</p>
+            </div>
+        }
+        else
+        {
+            <div class="card border-0 shadow-sm">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Mã yêu cầu</th>
+                                <th>Đơn hàng</th>
+                                <th>Loại</th>
+                                <th>Lý do</th>
+                                <th>Trạng thái RMA</th>
+                                <th>Hoàn tiền</th>
+                                <th>Ngày gửi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var r in Model)
+                            {
+                                var refund = refundByOrder.ContainsKey(r.OrderId) ? refundByOrder[r.OrderId] : null;
+                                <tr>
+                                    <td><strong>#RMA-@r.Id</strong></td>
+                                    <td><a href="@Url.Action("Details", "Order", new { id = r.OrderId })">Đơn #@r.OrderId</a></td>
+                                    <td>@(r.ReturnType == "Return" ? "Trả hàng / Hoàn tiền" : "Đổi hàng")</td>
+                                    <td>@r.Reason</td>
+                                    <td><span class="badge bg-info">@r.Status</span></td>
+                                    <td>
+                                        @if (refund != null)
+                                        {
+                                            <span>@refund.Amount.ToString("N0") đ (@refund.Status)</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted">-</span>
+                                        }
+                                    </td>
+                                    <td>@r.RequestedDate.ToString("dd/MM/yyyy HH:mm")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+    </div>
+</section>

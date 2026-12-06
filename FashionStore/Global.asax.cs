@@ -35,7 +35,8 @@ namespace FashionStore
                 var migrationFiles = new[]
                 {
                     "~/Migrations/002_Add_OrderDetail_ProductVariant.sql",
-                    "~/Migrations/003_Standardize_Fashion_Catalog_And_Constraints.sql"
+                    "~/Migrations/003_Standardize_Fashion_Catalog_And_Constraints.sql",
+                    "~/Migrations/004_Seed_Permissions_Collections_And_PostSales.sql"
                 };
 
                 foreach (var virtualPath in migrationFiles)

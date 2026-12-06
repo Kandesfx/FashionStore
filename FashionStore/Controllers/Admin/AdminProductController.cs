@@ -19,6 +19,8 @@ namespace FashionStore.Controllers.Admin
         private readonly IBrandService _brandService;
         private readonly IMaterialService _materialService;
         private readonly IAttributeService _attributeService;
+        private readonly IProductImageService _productImageService;
+        private readonly IAuditLogService _auditLogService;
 
         public AdminProductController(
             IProductService productService,
@@ -26,7 +28,9 @@ namespace FashionStore.Controllers.Admin
             IProductVariantService productVariantService,
             IBrandService brandService,
             IMaterialService materialService,
-            IAttributeService attributeService)
+            IAttributeService attributeService,
+            IProductImageService productImageService,
+            IAuditLogService auditLogService)
         {
             _productService = productService;
             _categoryService = categoryService;
@@ -34,6 +38,8 @@ namespace FashionStore.Controllers.Admin
             _brandService = brandService;
             _materialService = materialService;
             _attributeService = attributeService;
+            _productImageService = productImageService;
+            _auditLogService = auditLogService;
         }
 
         // GET: Admin/Product
@@ -153,6 +159,39 @@ namespace FashionStore.Controllers.Admin
                 }).ToList();
         }
 
+        private List<ProductImage> BuildGalleryImagesFromInput(ProductViewModel model)
+        {
+            var result = new List<ProductImage>();
+            if (model.GalleryImages != null)
+            {
+                int order = 1;
+                foreach (var img in model.GalleryImages.Where(g => g != null && !string.IsNullOrWhiteSpace(g.ImageUrl)))
+                {
+                    result.Add(new ProductImage
+                    {
+                        ImageUrl = img.ImageUrl.Trim(),
+                        ColorId = img.ColorId,
+                        AltText = string.IsNullOrWhiteSpace(img.AltText) ? model.ProductName : img.AltText.Trim(),
+                        IsPrimary = img.IsPrimary,
+                        DisplayOrder = img.DisplayOrder > 0 ? img.DisplayOrder : order
+                    });
+                    order++;
+                }
+            }
+
+            if (!result.Any())
+            {
+                if (!string.IsNullOrWhiteSpace(model.ImageUrl))
+                    result.Add(new ProductImage { ImageUrl = model.ImageUrl.Trim(), AltText = model.ProductName, IsPrimary = true, DisplayOrder = 1 });
+                if (!string.IsNullOrWhiteSpace(model.Detail1))
+                    result.Add(new ProductImage { ImageUrl = model.Detail1.Trim(), AltText = model.ProductName, IsPrimary = false, DisplayOrder = 2 });
+                if (!string.IsNullOrWhiteSpace(model.Detail2))
+                    result.Add(new ProductImage { ImageUrl = model.Detail2.Trim(), AltText = model.ProductName, IsPrimary = false, DisplayOrder = 3 });
+            }
+
+            return result;
+        }
+
         // GET: Admin/Product/Create
         public ActionResult Create()
         {
@@ -203,6 +242,12 @@ namespace FashionStore.Controllers.Admin
                 {
                     _productVariantService.ReplaceVariants(product.Id, variants);
                 }
+
+                // Save gallery images (ProductImage)
+                var galleryImages = BuildGalleryImagesFromInput(model);
+                _productImageService.ReplaceImages(product.Id, galleryImages);
+
+                _auditLogService.Log("Product", product.Id, "Create", Session["UserId"] as int?, null, null, product.ProductName, Request?.UserHostAddress, $"Tạo sản phẩm {product.ProductName}");
                 return RedirectToAction("Index");
             }
             catch (System.Exception ex)
@@ -234,6 +279,16 @@ namespace FashionStore.Controllers.Admin
                     Stock = v.Stock
                 }).ToList();
 
+            var galleryImages = _productImageService.GetByProductId(product.Id)
+                .Select(img => new ProductImageInput
+                {
+                    ImageUrl = img.ImageUrl,
+                    ColorId = img.ColorId,
+                    AltText = img.AltText,
+                    IsPrimary = img.IsPrimary,
+                    DisplayOrder = img.DisplayOrder
+                }).ToList();
+
             var model = new ProductViewModel
             {
                 Id = product.Id,
@@ -254,7 +309,8 @@ namespace FashionStore.Controllers.Admin
                 Stock = product.Stock,
                 Featured = product.Featured,
                 IsActive = product.IsActive,
-                Variants = variants
+                Variants = variants,
+                GalleryImages = galleryImages
             };
 
             PopulateDropdowns();
@@ -306,6 +362,12 @@ namespace FashionStore.Controllers.Admin
                     var variants = BuildVariantsFromInput(model.Variants);
                     _productVariantService.ReplaceVariants(product.Id, variants);
                 }
+
+                // Save gallery images (ProductImage)
+                var galleryImages = BuildGalleryImagesFromInput(model);
+                _productImageService.ReplaceImages(product.Id, galleryImages);
+
+                _auditLogService.Log("Product", product.Id, "Update", Session["UserId"] as int?, null, null, product.ProductName, Request?.UserHostAddress, $"Cập nhật sản phẩm #{product.Id}");
                 return RedirectToAction("Index");
             }
             catch (System.Exception ex)
@@ -334,7 +396,9 @@ namespace FashionStore.Controllers.Admin
         {
             try
             {
+                var product = _productService.GetById(id);
                 _productService.Delete(id);
+                _auditLogService.Log("Product", id, "Delete", Session["UserId"] as int?, null, product?.ProductName, null, Request?.UserHostAddress, $"Xóa sản phẩm #{id}");
                 return RedirectToAction("Index");
             }
             catch (System.Exception ex)

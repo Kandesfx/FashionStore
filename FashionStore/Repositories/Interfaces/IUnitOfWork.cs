@@ -33,6 +33,15 @@ namespace FashionStore.Repositories.Interfaces
         IStockReceiptRepository StockReceipts { get; }
         IPromotionTargetRepository PromotionTargets { get; }
         IWishlistRepository Wishlists { get; }
+        IAddressRepository Addresses { get; }
+        ICollectionRepository Collections { get; }
+        IProductCollectionRepository ProductCollections { get; }
+        IShipmentRepository Shipments { get; }
+        IReturnRepository Returns { get; }
+        IRefundRepository Refunds { get; }
+        IAuditLogRepository AuditLogs { get; }
+        IPermissionRepository Permissions { get; }
+        IRolePermissionRepository RolePermissions { get; }
 
         int Complete();
         DbContextTransaction BeginTransaction();

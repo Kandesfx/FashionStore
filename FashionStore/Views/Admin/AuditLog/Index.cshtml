@@ -1,0 +1,103 @@
+@model IEnumerable<FashionStore.Models.Entities.AuditLog>
+@{
+    ViewBag.Title = "Nhật ký hệ thống (AuditLog)";
+    Layout = "~/Views/Shared/_AdminLayout.cshtml";
+    var tableName = ViewBag.TableName as string;
+    var actionType = ViewBag.ActionType as string;
+    int currentPage = ViewBag.CurrentPage ?? 1;
+    int totalPages = ViewBag.TotalPages ?? 1;
+}
+
+<div class="admin-card">
+    <div class="card-header">
+        <h5 class="card-title"><i class="fas fa-history me-2"></i>Nhật ký thao tác quản trị (AuditLog)</h5>
+        <span class="badge bg-dark">Tổng: @(ViewBag.TotalCount ?? 0) bản ghi</span>
+    </div>
+
+    <div class="p-3 border-bottom">
+        @using (Html.BeginForm("Index", "AdminAuditLog", FormMethod.Get, new { @class = "row g-2 align-items-end" }))
+        {
+            <div class="col-md-4">
+                <label class="form-label small">Bảng dữ liệu</label>
+                <select name="tableName" class="form-select form-select-sm">
+                    <option value="">-- Tất cả bảng --</option>
+                    @foreach (var tbl in new[] { "Product", "Order", "Shipment", "Return", "Refund", "StockReceipt", "Promotion", "Collection", "User", "Role", "RolePermission" })
+                    {
+                        <option value="@tbl" @(tableName == tbl ? "selected" : "")>@tbl</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small">Hành động</label>
+                <select name="actionType" class="form-select form-select-sm">
+                    <option value="">-- Tất cả hành động --</option>
+                    @foreach (var act in new[] { "Create", "Update", "Delete" })
+                    {
+                        <option value="@act" @(actionType == act ? "selected" : "")>@act</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-4 d-flex gap-2">
+                <button type="submit" class="btn btn-sm btn-primary"><i class="fas fa-filter me-1"></i>Lọc</button>
+                <a href="@Url.Action("Index", "AdminAuditLog")" class="btn btn-sm btn-outline-secondary">Xóa lọc</a>
+            </div>
+        }
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead>
+                <tr>
+                    <th>Thời gian</th>
+                    <th>Người thao tác</th>
+                    <th>Bảng</th>
+                    <th>ID bản ghi</th>
+                    <th>Hành động</th>
+                    <th>Chi tiết</th>
+                    <th>Ghi chú</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model != null && Model.Any())
+                {
+                    foreach (var log in Model)
+                    {
+                        <tr>
+                            <td class="small text-muted">@log.CreatedDate.ToString("dd/MM/yyyy HH:mm:ss")</td>
+                            <td>@(log.User?.Username ?? ("User #" + (log.UserId?.ToString() ?? "System")))</td>
+                            <td><code>@log.TableName</code></td>
+                            <td>#@log.RecordId</td>
+                            <td>
+                                <span class="badge @(log.Action == "Delete" ? "bg-danger" : (log.Action == "Create" ? "bg-success" : "bg-info"))">@log.Action</span>
+                            </td>
+                            <td class="small">
+                                @if (!string.IsNullOrEmpty(log.OldValue) || !string.IsNullOrEmpty(log.NewValue))
+                                {
+                                    <span>@log.OldValue &rarr; <strong>@log.NewValue</strong></span>
+                                }
+                            </td>
+                            <td class="small">@log.Notes</td>
+                        </tr>
+                    }
+                }
+                else
+                {
+                    <tr>
+                        <td colspan="7" class="text-center text-muted py-4">Chưa có nhật ký thao tác nào.</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    @if (totalPages > 1)
+    {
+        <div class="p-3 d-flex justify-content-center gap-1">
+            @for (int p = 1; p <= totalPages; p++)
+            {
+                <a href="@Url.Action("Index", "AdminAuditLog", new { tableName, actionType, page = p })"
+                   class="btn btn-sm @(p == currentPage ? "btn-dark" : "btn-outline-secondary")">@p</a>
+            }
+        </div>
+    }
+</div>

@@ -662,6 +662,12 @@
                                    
                                 </li>
                                 <li class="nav-item">
+                                    <a class="nav-link" href="@Url.Action("Index", "Collection")">Bộ sưu tập</a>
+                                </li>
+                                <li class="nav-item">
+                                    <a class="nav-link" href="@Url.Action("Index", "Collection")">Bộ sưu tập</a>
+                                </li>
+                                <li class="nav-item">
                                     <a class="nav-link" href="@Url.Action("About", "Home")">Về chúng tôi</a>
                                 </li>
                                 <li class="nav-item">
@@ -697,7 +703,9 @@
                                     </a>
                                     <ul class="dropdown-menu dropdown-menu-end">
                                         <li><a class="dropdown-item" href="@Url.Action("UserProfile", "Account")"><i class="fas fa-user me-2"></i>Tài khoản</a></li>
+                                        <li><a class="dropdown-item" href="@Url.Action("Index", "Address")"><i class="fas fa-map-marker-alt me-2"></i>Sổ địa chỉ</a></li>
                                         <li><a class="dropdown-item" href="@Url.Action("MyOrders", "Order")"><i class="fas fa-box me-2"></i>Đơn hàng</a></li>
+                                        <li><a class="dropdown-item" href="@Url.Action("MyReturns", "Return")"><i class="fas fa-undo-alt me-2"></i>Đổi / Trả hàng</a></li>
                                         @if (Session["Role"] != null && Session["Role"].ToString() == "Admin")
                                         {
                                             <li><hr class="dropdown-divider"></li>
@@ -746,6 +754,9 @@
                                         <li><a class="dropdown-item" href="@Url.Action("Index", "Product", new { category = "quan-nu" })">Quần Nữ</a></li>
                                         <li><a class="dropdown-item" href="@Url.Action("Index", "Product", new { category = "vay" })">Váy</a></li>
                                     </ul>
+                                </li>
+                                <li class="nav-item">
+                                    <a class="nav-link" href="@Url.Action("Index", "Collection")">Bộ sưu tập</a>
                                 </li>
                                 <li class="nav-item">
                                     <a class="nav-link" href="@Url.Action("About", "Home")">Về chúng tôi</a>

@@ -15,6 +15,8 @@ namespace FashionStore.Controllers
         private readonly IMaterialService _materialService;
         private readonly IAttributeService _attributeService;
         private readonly IWishlistService _wishlistService;
+        private readonly IProductImageService _productImageService;
+        private readonly IPromotionService _promotionService;
 
         public ProductController(
             IProductService productService,
@@ -23,7 +25,9 @@ namespace FashionStore.Controllers
             IBrandService brandService,
             IMaterialService materialService,
             IAttributeService attributeService,
-            IWishlistService wishlistService)
+            IWishlistService wishlistService,
+            IProductImageService productImageService,
+            IPromotionService promotionService)
         {
             _productService = productService;
             _categoryService = categoryService;
@@ -32,6 +36,8 @@ namespace FashionStore.Controllers
             _materialService = materialService;
             _attributeService = attributeService;
             _wishlistService = wishlistService;
+            _productImageService = productImageService;
+            _promotionService = promotionService;
         }
 
         // GET: Product
@@ -163,11 +169,16 @@ namespace FashionStore.Controllers
                 isInWishlist = _wishlistService.IsInWishlist((int)Session["UserId"], id);
             }
 
+            var productImages = _productImageService.GetByProductId(id).ToList();
+            var activePromotions = _promotionService.GetApplicablePromotions(productId: id).ToList();
+
             ViewBag.RelatedProducts = relatedProducts;
             ViewBag.Variants = variantsForJson;
             ViewBag.Sizes = sizes;
             ViewBag.Colors = colors;
             ViewBag.IsInWishlist = isInWishlist;
+            ViewBag.ProductImages = productImages;
+            ViewBag.ActivePromotions = activePromotions;
             return View(product);
         }
 

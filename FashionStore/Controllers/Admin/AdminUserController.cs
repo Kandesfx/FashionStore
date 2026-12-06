@@ -14,11 +14,16 @@ namespace FashionStore.Controllers.Admin
     {
         private readonly IUserService _userService;
         private readonly FashionStore.Repositories.Interfaces.IRoleRepository _roleRepository;
+        private readonly IAuditLogService _auditLogService;
 
-        public AdminUserController(IUserService userService, FashionStore.Repositories.Interfaces.IRoleRepository roleRepository)
+        public AdminUserController(
+            IUserService userService,
+            FashionStore.Repositories.Interfaces.IRoleRepository roleRepository,
+            IAuditLogService auditLogService)
         {
             _userService = userService;
             _roleRepository = roleRepository;
+            _auditLogService = auditLogService;
         }
 
         // GET: Admin/User
@@ -116,6 +121,7 @@ namespace FashionStore.Controllers.Admin
                 existingUser.IsActive = model.IsActive;
 
                 _userService.Add(existingUser);
+                _auditLogService.Log("User", existingUser.Id, "Update", Session["UserId"] as int?, "Role/Status", null, $"RoleId={existingUser.RoleId}, IsActive={existingUser.IsActive}", Request?.UserHostAddress, $"Cập nhật người dùng {existingUser.Username}");
                 return RedirectToAction("Index");
             }
             catch (System.Exception ex)
@@ -157,6 +163,7 @@ namespace FashionStore.Controllers.Admin
                 {
                     user.IsActive = false;
                     _userService.Add(user);
+                    _auditLogService.Log("User", id, "Delete", Session["UserId"] as int?, "IsActive", "True", "False", Request?.UserHostAddress, $"Vô hiệu hóa người dùng {user.Username}");
                 }
                 return RedirectToAction("Index");
             }

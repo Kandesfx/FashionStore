@@ -111,6 +111,26 @@
                     </div>
 
                     <div class="mb-3">
+                        <strong>Phạm vi áp dụng:</strong><br />
+                        @{
+                            var targetDescs = ViewBag.TargetDescriptions as System.Collections.Generic.List<string>;
+                        }
+                        @if (targetDescs != null && targetDescs.Any())
+                        {
+                            <div class="d-flex flex-wrap gap-2 mt-1">
+                                @foreach (var desc in targetDescs)
+                                {
+                                    <span class="badge bg-light text-dark border">@desc</span>
+                                }
+                            </div>
+                        }
+                        else
+                        {
+                            <span class="badge bg-light text-dark border">Toàn bộ cửa hàng</span>
+                        }
+                    </div>
+
+                    <div class="mb-3">
                         <strong>Trạng thái:</strong><br />
                         @if (isActive)
                         {

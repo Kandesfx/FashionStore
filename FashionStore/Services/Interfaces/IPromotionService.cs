@@ -24,6 +24,10 @@ namespace FashionStore.Services.Interfaces
         // Validation
         bool IsPromotionValid(int promotionId);
         bool IsPromotionApplicable(int promotionId, decimal orderAmount, int? productId = null, int? categoryId = null);
+
+        // Promotion Targets (All, Category, Brand, Product)
+        IEnumerable<PromotionTarget> GetTargets(int promotionId);
+        void ReplaceTargets(int promotionId, string targetType, IEnumerable<int> targetIds);
     }
 }
 

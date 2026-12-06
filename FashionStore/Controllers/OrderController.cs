@@ -15,17 +15,29 @@ namespace FashionStore.Controllers
         private readonly ICartService _cartService;
         private readonly ISePayService _sePayService;
         private readonly ICouponService _couponService;
+        private readonly IAddressService _addressService;
+        private readonly IShipmentService _shipmentService;
+        private readonly IReturnService _returnService;
+        private readonly IRefundService _refundService;
 
         public OrderController(
             IOrderService orderService,
             ICartService cartService,
             ISePayService sePayService,
-            ICouponService couponService)
+            ICouponService couponService,
+            IAddressService addressService,
+            IShipmentService shipmentService,
+            IReturnService returnService,
+            IRefundService refundService)
         {
             _orderService = orderService;
             _cartService = cartService;
             _sePayService = sePayService;
             _couponService = couponService;
+            _addressService = addressService;
+            _shipmentService = shipmentService;
+            _returnService = returnService;
+            _refundService = refundService;
         }
 
         // GET: Order/Checkout
@@ -40,15 +52,23 @@ namespace FashionStore.Controllers
                 return RedirectToAction("Index", "Cart");
             }
 
+            var addresses = _addressService.GetByUserId(userId).ToList();
+            var defaultAddr = addresses.FirstOrDefault(a => a.IsDefault) ?? addresses.FirstOrDefault();
+
+            var fullAddressText = defaultAddr == null
+                ? ""
+                : string.Join(", ", new[] { defaultAddr.StreetAddress, defaultAddr.Ward, defaultAddr.District, defaultAddr.Province }.Where(s => !string.IsNullOrWhiteSpace(s)));
+
             var model = new CheckoutViewModel
             {
-                FullName = Session["FullName"]?.ToString() ?? "",
-                Phone = "",
-                ShippingAddress = "",
+                FullName = defaultAddr != null ? defaultAddr.RecipientName : (Session["FullName"]?.ToString() ?? ""),
+                Phone = defaultAddr != null ? defaultAddr.Phone : "",
+                ShippingAddress = fullAddressText,
                 PaymentMethod = "COD",
                 Notes = ""
             };
 
+            ViewBag.Addresses = addresses;
             ViewBag.Cart = cart;
             return View(model);
         }
@@ -63,6 +83,7 @@ namespace FashionStore.Controllers
                 var userId = GetCurrentUserId();
                 var cart = _cartService.GetCartViewModel(userId);
                 ApplyCouponToCart(userId, cart);
+                ViewBag.Addresses = _addressService.GetByUserId(userId).ToList();
                 ViewBag.Cart = cart;
                 return View(model);
             }
@@ -74,6 +95,7 @@ namespace FashionStore.Controllers
             if (cart2 == null || !cart2.Items.Any())
             {
                 ModelState.AddModelError("", "Giỏ hàng trống. Vui lòng thêm sản phẩm vào giỏ hàng trước khi đặt hàng.");
+                ViewBag.Addresses = _addressService.GetByUserId(userId2).ToList();
                 ViewBag.Cart = cart2;
                 return View(model);
             }
@@ -82,6 +104,7 @@ namespace FashionStore.Controllers
             if (!_cartService.ValidateCart(userId2))
             {
                 ModelState.AddModelError("", "Giỏ hàng có sản phẩm không hợp lệ hoặc đã hết hàng. Vui lòng kiểm tra lại giỏ hàng.");
+                ViewBag.Addresses = _addressService.GetByUserId(userId2).ToList();
                 ViewBag.Cart = cart2;
                 return View(model);
             }
@@ -91,6 +114,8 @@ namespace FashionStore.Controllers
             {
                 UserId = userId2,
                 OrderDate = System.DateTime.Now,
+                RecipientName = model.FullName,
+                RecipientPhone = model.Phone,
                 ShippingAddress = model.ShippingAddress,
                 PaymentMethod = model.PaymentMethod,
                 Notes = model.Notes,
@@ -216,6 +241,9 @@ namespace FashionStore.Controllers
                 return HttpNotFound();
             }
 
+            ViewBag.Shipments = _shipmentService.GetByOrderId(id).ToList();
+            ViewBag.Returns = _returnService.GetByOrderId(id).ToList();
+            ViewBag.Refunds = _refundService.GetByOrderId(id).ToList();
             return View(order);
         }
 

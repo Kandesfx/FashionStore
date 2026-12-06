@@ -210,6 +210,50 @@ namespace FashionStore.Services.Implementations
 
             return true;
         }
+
+        public IEnumerable<PromotionTarget> GetTargets(int promotionId)
+        {
+            return _unitOfWork.PromotionTargets.GetByPromotionId(promotionId);
+        }
+
+        public void ReplaceTargets(int promotionId, string targetType, IEnumerable<int> targetIds)
+        {
+            var existing = _unitOfWork.PromotionTargets.Find(pt => pt.PromotionId == promotionId).ToList();
+            if (existing.Any())
+            {
+                _unitOfWork.PromotionTargets.RemoveRange(existing);
+            }
+
+            var normalizedType = string.IsNullOrWhiteSpace(targetType) ? "All" : targetType.Trim();
+            var validTypes = new[] { "All", "Category", "Brand", "Product" };
+            if (!validTypes.Contains(normalizedType))
+                normalizedType = "All";
+
+            var ids = (targetIds ?? Enumerable.Empty<int>()).Where(id => id > 0).Distinct().ToList();
+            if (normalizedType == "All" || !ids.Any())
+            {
+                _unitOfWork.PromotionTargets.Add(new PromotionTarget
+                {
+                    PromotionId = promotionId,
+                    TargetType = "All",
+                    TargetId = null
+                });
+            }
+            else
+            {
+                foreach (var targetId in ids)
+                {
+                    _unitOfWork.PromotionTargets.Add(new PromotionTarget
+                    {
+                        PromotionId = promotionId,
+                        TargetType = normalizedType,
+                        TargetId = targetId
+                    });
+                }
+            }
+
+            _unitOfWork.Complete();
+        }
     }
 }
 

@@ -16,17 +16,20 @@ namespace FashionStore.Controllers.Admin
         private readonly ISupplierService _supplierService;
         private readonly IProductService _productService;
         private readonly IProductVariantService _productVariantService;
+        private readonly IAuditLogService _auditLogService;
 
         public AdminStockReceiptController(
             IStockReceiptService stockReceiptService,
             ISupplierService supplierService,
             IProductService productService,
-            IProductVariantService productVariantService)
+            IProductVariantService productVariantService,
+            IAuditLogService auditLogService)
         {
             _stockReceiptService = stockReceiptService;
             _supplierService = supplierService;
             _productService = productService;
             _productVariantService = productVariantService;
+            _auditLogService = auditLogService;
         }
 
         // GET: Admin/StockReceipt
@@ -97,6 +100,7 @@ namespace FashionStore.Controllers.Admin
                 };
 
                 var created = _stockReceiptService.CreateReceipt(receipt, details, completeImmediately);
+                _auditLogService.Log("StockReceipt", created.Id, "Create", Session["UserId"] as int?, null, null, created.ReceiptCode, Request?.UserHostAddress, $"Tạo phiếu nhập {created.ReceiptCode}");
                 TempData["SuccessMessage"] = completeImmediately
                     ? $"Đã tạo và nhập kho thành công phiếu {created.ReceiptCode}."
                     : $"Đã lưu phiếu nháp {created.ReceiptCode}.";
@@ -118,6 +122,7 @@ namespace FashionStore.Controllers.Admin
             {
                 var userId = Session["UserId"] as int?;
                 _stockReceiptService.CompleteReceipt(id, userId);
+                _auditLogService.Log("StockReceipt", id, "Update", userId, "Status", "Draft", "Completed", Request?.UserHostAddress, $"Hoàn tất phiếu nhập kho #{id}");
                 TempData["SuccessMessage"] = "Đã hoàn tất phiếu nhập và cập nhật tồn kho.";
             }
             catch (Exception ex)
@@ -134,6 +139,7 @@ namespace FashionStore.Controllers.Admin
             try
             {
                 _stockReceiptService.CancelReceipt(id);
+                _auditLogService.Log("StockReceipt", id, "Update", Session["UserId"] as int?, "Status", null, "Cancelled", Request?.UserHostAddress, $"Hủy phiếu nhập kho #{id}");
                 TempData["SuccessMessage"] = "Đã hủy phiếu nhập kho.";
             }
             catch (Exception ex)
