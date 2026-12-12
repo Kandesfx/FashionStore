@@ -206,9 +206,42 @@
         }
 
         /* 2-Level Category Mega Dropdown */
+        .category-mega-dropdown {
+            position: relative;
+        }
+
         .category-dropdown-menu {
             min-width: 240px;
             overflow: visible;
+            top: 100%;
+            left: 0;
+            margin-top: 6px;
+            padding: 8px 0;
+            border: 1px solid var(--border-color);
+            box-shadow: 0 10px 28px rgba(0,0,0,0.10);
+        }
+
+        .category-mega-dropdown > .category-dropdown-menu::before {
+            content: '';
+            position: absolute;
+            top: -12px;
+            left: 0;
+            right: 0;
+            height: 12px;
+        }
+
+        .category-dropdown-menu .dropdown-item {
+            padding: 9px 18px;
+            font-size: 14px;
+            color: var(--text-color);
+            transition: background-color 0.18s ease, color 0.18s ease, padding-left 0.18s ease;
+        }
+
+        .category-dropdown-menu .dropdown-item:hover,
+        .category-dropdown-menu .dropdown-submenu:hover > .category-group-title {
+            background: var(--bg-light);
+            color: var(--accent-color);
+            padding-left: 22px;
         }
 
         .category-dropdown-menu .dropdown-submenu {
@@ -218,57 +251,108 @@
         .category-dropdown-menu .category-submenu {
             display: none;
             position: absolute;
-            top: -8px;
+            top: -9px;
             left: 100%;
             min-width: 210px;
             margin-top: 0;
-            margin-left: 2px;
+            margin-left: 4px;
+            padding: 8px 0;
+            border: 1px solid var(--border-color);
+            box-shadow: 0 10px 28px rgba(0,0,0,0.10);
         }
 
-        @@media (min-width: 992px) {
-            .category-mega-dropdown:hover > .category-dropdown-menu {
-                display: block;
-            }
-
-            .category-dropdown-menu .dropdown-submenu:hover > .category-submenu {
-                display: block;
-            }
+        .category-dropdown-menu .category-submenu::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            left: -10px;
+            width: 10px;
         }
 
         /* Main Navigation */
         .main-menu {
+            --nav-link-px: 12px;
             justify-content: center;
-            gap: 4px;
+            align-items: center;
+            gap: 2px;
         }
 
-        .nav-link {
+        .navbar-expand-lg .navbar-nav.main-menu > .nav-item > .nav-link {
             color: var(--text-color);
             font-weight: 500;
             font-size: 14.5px;
-            padding: 8px 14px;
+            line-height: 1.4;
+            padding: 8px var(--nav-link-px);
             white-space: nowrap;
-            transition: all 0.25s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
             position: relative;
+            transition: color 0.2s ease;
         }
 
-        .nav-link::after {
-            content: '';
-            position: absolute;
-            bottom: 5px;
-            left: 50%;
-            transform: translateX(-50%);
-            width: 0;
-            height: 2px;
-            background: var(--accent-color);
-            transition: width 0.3s ease;
+        .category-caret {
+            font-size: 10px;
+            line-height: 1;
+            opacity: 0.75;
+            transition: transform 0.22s ease, opacity 0.22s ease;
         }
 
-        .nav-link:hover {
-            color: var(--accent-color);
+        .category-mega-dropdown > .nav-link.dropdown-toggle::after,
+        .mobile-category-dropdown > .nav-link.dropdown-toggle::after {
+            display: none;
         }
 
-        .nav-link:hover::after {
-            width: 80%;
+        @@media (min-width: 992px) {
+            .category-mega-dropdown:hover > .category-dropdown-menu,
+            .category-mega-dropdown:focus-within > .category-dropdown-menu {
+                display: block;
+            }
+
+            .category-dropdown-menu .dropdown-submenu:hover > .category-submenu,
+            .category-dropdown-menu .dropdown-submenu:focus-within > .category-submenu {
+                display: block;
+            }
+
+            .navbar-expand-lg .navbar-nav.main-menu > .nav-item > .nav-link::before {
+                content: '';
+                position: absolute;
+                left: var(--nav-link-px);
+                right: var(--nav-link-px);
+                bottom: 2px;
+                height: 2px;
+                border-radius: 2px;
+                background: var(--accent-color);
+                transform: scaleX(0);
+                transform-origin: center;
+                transition: transform 0.22s ease;
+                pointer-events: none;
+            }
+
+            .navbar-expand-lg .navbar-nav.main-menu > .nav-item > .nav-link:hover,
+            .navbar-expand-lg .navbar-nav.main-menu > .nav-item > .nav-link.active,
+            .navbar-expand-lg .navbar-nav.main-menu > .nav-item > .nav-link.show,
+            .navbar-expand-lg .navbar-nav.main-menu > .nav-item > .nav-link:focus-visible,
+            .navbar-expand-lg .navbar-nav.main-menu > .nav-item.category-mega-dropdown:hover > .nav-link,
+            .navbar-expand-lg .navbar-nav.main-menu > .nav-item.category-mega-dropdown:focus-within > .nav-link {
+                color: var(--accent-color);
+            }
+
+            .navbar-expand-lg .navbar-nav.main-menu > .nav-item > .nav-link:hover::before,
+            .navbar-expand-lg .navbar-nav.main-menu > .nav-item > .nav-link.active::before,
+            .navbar-expand-lg .navbar-nav.main-menu > .nav-item > .nav-link.show::before,
+            .navbar-expand-lg .navbar-nav.main-menu > .nav-item > .nav-link:focus-visible::before,
+            .navbar-expand-lg .navbar-nav.main-menu > .nav-item.category-mega-dropdown:hover > .nav-link::before,
+            .navbar-expand-lg .navbar-nav.main-menu > .nav-item.category-mega-dropdown:focus-within > .nav-link::before {
+                transform: scaleX(1);
+            }
+
+            .category-mega-dropdown:hover > .nav-link .category-caret,
+            .category-mega-dropdown:focus-within > .nav-link .category-caret {
+                transform: rotate(180deg);
+                opacity: 1;
+            }
         }
 
         /* Buttons */
@@ -658,11 +742,24 @@
             }
 
             .main-menu {
-                padding: 15px 0;
+                align-items: stretch;
+                padding: 12px 0;
             }
 
-            .nav-link {
+            .navbar-expand-lg .navbar-nav.main-menu > .nav-item > .nav-link {
                 padding: 10px 15px;
+                width: 100%;
+                justify-content: space-between;
+            }
+
+            .navbar-expand-lg .navbar-nav.main-menu > .nav-item > .nav-link:hover,
+            .navbar-expand-lg .navbar-nav.main-menu > .nav-item > .nav-link.active {
+                color: var(--accent-color);
+            }
+
+            .mobile-category-dropdown > .nav-link[aria-expanded="true"] .category-caret {
+                transform: rotate(180deg);
+                opacity: 1;
             }
         }
 
@@ -686,6 +783,18 @@
 </head>
 <body>
     
+    @{
+        var navController = (ViewContext.RouteData.Values["controller"] ?? "").ToString();
+        var navAction = (ViewContext.RouteData.Values["action"] ?? "").ToString();
+        var isHomeActive = string.Equals(navController, "Home", StringComparison.OrdinalIgnoreCase)
+            && string.Equals(navAction, "Index", StringComparison.OrdinalIgnoreCase);
+        var isAboutActive = string.Equals(navController, "Home", StringComparison.OrdinalIgnoreCase)
+            && string.Equals(navAction, "About", StringComparison.OrdinalIgnoreCase);
+        var isContactActive = string.Equals(navController, "Home", StringComparison.OrdinalIgnoreCase)
+            && string.Equals(navAction, "Contact", StringComparison.OrdinalIgnoreCase);
+        var isCollectionActive = string.Equals(navController, "Collection", StringComparison.OrdinalIgnoreCase);
+    }
+
     <!-- Main Navbar -->
     <nav class="navbar navbar-expand-lg navbar-light sticky-top">
         <div class="container">
@@ -697,19 +806,19 @@
 
                 <!-- Main Navigation Menu (Desktop) -->
                 <div class="d-none d-lg-flex align-items-center">
-                    <ul class="navbar-nav main-menu d-flex flex-row">
+                    <ul class="navbar-nav main-menu d-flex flex-row align-items-center">
                         <li class="nav-item">
-                            <a class="nav-link" href="@Url.Action("Index", "Home")">Trang chủ</a>
+                            <a class="nav-link @(isHomeActive ? "active" : "")" href="@Url.Action("Index", "Home")">Trang chủ</a>
                         </li>
                         @Html.Action("CategoryMenu", "Home", new { isMobile = false })
                         <li class="nav-item">
-                            <a class="nav-link" href="@Url.Action("Index", "Collection")">Bộ sưu tập</a>
+                            <a class="nav-link @(isCollectionActive ? "active" : "")" href="@Url.Action("Index", "Collection")">Bộ sưu tập</a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link" href="@Url.Action("About", "Home")">Về chúng tôi</a>
+                            <a class="nav-link @(isAboutActive ? "active" : "")" href="@Url.Action("About", "Home")">Về chúng tôi</a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link" href="@Url.Action("Contact", "Home")">Liên hệ</a>
+                            <a class="nav-link @(isContactActive ? "active" : "")" href="@Url.Action("Contact", "Home")">Liên hệ</a>
                         </li>
                     </ul>
                 </div>
@@ -793,17 +902,17 @@
                         <div class="bg-white border-top mt-2">
                             <ul class="navbar-nav main-menu">
                                 <li class="nav-item">
-                                    <a class="nav-link" href="@Url.Action("Index", "Home")">Trang chủ</a>
+                                    <a class="nav-link @(isHomeActive ? "active" : "")" href="@Url.Action("Index", "Home")">Trang chủ</a>
                                 </li>
                                 @Html.Action("CategoryMenu", "Home", new { isMobile = true })
                                 <li class="nav-item">
-                                    <a class="nav-link" href="@Url.Action("Index", "Collection")">Bộ sưu tập</a>
+                                    <a class="nav-link @(isCollectionActive ? "active" : "")" href="@Url.Action("Index", "Collection")">Bộ sưu tập</a>
                                 </li>
                                 <li class="nav-item">
-                                    <a class="nav-link" href="@Url.Action("About", "Home")">Về chúng tôi</a>
+                                    <a class="nav-link @(isAboutActive ? "active" : "")" href="@Url.Action("About", "Home")">Về chúng tôi</a>
                                 </li>
                                 <li class="nav-item">
-                                    <a class="nav-link" href="@Url.Action("Contact", "Home")">Liên hệ</a>
+                                    <a class="nav-link @(isContactActive ? "active" : "")" href="@Url.Action("Contact", "Home")">Liên hệ</a>
                                 </li>
                             </ul>
 
@@ -961,7 +1070,7 @@
 
         // Close mobile menu when clicking outside
         document.addEventListener('click', function (event) {
-            const navbar = document.getElementById('mainNav');
+            const navbar = document.getElementById('mobileNav');
             const toggler = document.querySelector('.navbar-toggler');
 
             if (navbar && toggler && !navbar.contains(event.target) && !toggler.contains(event.target)) {

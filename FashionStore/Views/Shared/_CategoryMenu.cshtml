@@ -9,13 +9,19 @@
         .ThenBy(c => c.Id)
         .ToList();
     var isMobile = ViewBag.IsMobile != null && (bool)ViewBag.IsMobile;
+    var parentRoute = ViewContext.ParentActionViewContext != null
+        ? ViewContext.ParentActionViewContext.RouteData.Values
+        : ViewContext.RouteData.Values;
+    var currentController = (parentRoute["controller"] ?? "").ToString();
+    var isProductActive = string.Equals(currentController, "Product", StringComparison.OrdinalIgnoreCase);
 }
 
 @if (!isMobile)
 {
     <li class="nav-item dropdown category-mega-dropdown">
-        <a class="nav-link dropdown-toggle" href="@Url.Action("Index", "Product")" id="desktopCategoryDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-            Sản phẩm
+        <a class="nav-link category-nav-link @(isProductActive ? "active" : "")" href="@Url.Action("Index", "Product")" id="desktopCategoryDropdown" aria-haspopup="true">
+            <span>Sản phẩm</span>
+            <i class="fas fa-chevron-down category-caret" aria-hidden="true"></i>
         </a>
         <ul class="dropdown-menu category-dropdown-menu" aria-labelledby="desktopCategoryDropdown">
             <li>
@@ -68,11 +74,12 @@
 }
 else
 {
-    <li class="nav-item dropdown">
-        <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-            Sản phẩm
+    <li class="nav-item dropdown mobile-category-dropdown">
+        <a class="nav-link dropdown-toggle @(isProductActive ? "active" : "")" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+            <span>Sản phẩm</span>
+            <i class="fas fa-chevron-down category-caret" aria-hidden="true"></i>
         </a>
-        <ul class="dropdown-menu">
+        <ul class="dropdown-menu border-0 shadow-none mt-0 ps-2">
             <li>
                 <a class="dropdown-item fw-semibold" href="@Url.Action("Index", "Product")">Tất cả sản phẩm</a>
             </li>
