@@ -1,0 +1,175 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Isolated Windows web server and private release bucket for FashionStore
+Parameters:
+  Network: {Type: 'AWS::EC2::VPC::Id'}
+  ZoneSubnet: {Type: 'AWS::EC2::Subnet::Id'}
+  Image: {Type: 'AWS::EC2::Image::Id'}
+  CloudFrontList: {Type: String}
+  Repository: {Type: String, Default: Kandesfx/FashionStore}
+  ReleaseBranch: {Type: String, Default: codex/fashionstore-production}
+  OidcArn: {Type: String, Default: ''}
+Conditions:
+  CreateProvider: !Equals [!Ref OidcArn, '']
+Resources:
+  Artifacts:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}
+      OwnershipControls:
+        Rules: [{ObjectOwnership: BucketOwnerEnforced}]
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      LifecycleConfiguration:
+        Rules:
+          - {Id: CleanReleases, Status: Enabled, ExpirationInDays: 7, AbortIncompleteMultipartUpload: {DaysAfterInitiation: 1}}
+  TLSOnly:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref Artifacts
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource: [!GetAtt Artifacts.Arn, !Sub '${Artifacts.Arn}/*']
+            Condition: {Bool: {'aws:SecureTransport': 'false'}}
+  ServerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: ec2.amazonaws.com}
+            Action: sts:AssumeRole
+      ManagedPolicyArns: [!Sub 'arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore']
+      Policies:
+        - PolicyName: FashionStoreArtifacts
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource: [!Sub '${Artifacts.Arn}/releases/*', !Sub '${Artifacts.Arn}/setup/*']
+  ServerProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles: [!Ref ServerRole]
+  WebTraffic:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: FashionStore origin from CloudFront only
+      VpcId: !Ref Network
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 80
+          ToPort: 80
+          SourcePrefixListId: !Ref CloudFrontList
+  Server:
+    Type: AWS::EC2::Instance
+    Properties:
+      InstanceType: t3.small
+      CreditSpecification: {CPUCredits: standard}
+      ImageId: !Ref Image
+      SubnetId: !Ref ZoneSubnet
+      IamInstanceProfile: !Ref ServerProfile
+      SecurityGroupIds: [!Ref WebTraffic]
+      MetadataOptions: {HttpTokens: required, HttpPutResponseHopLimit: 1, HttpEndpoint: enabled}
+      BlockDeviceMappings:
+        - DeviceName: /dev/sda1
+          Ebs: {Encrypted: true, VolumeType: gp3, VolumeSize: 75, DeleteOnTermination: true}
+      Tags:
+        - {Key: Name, Value: FashionStore-Web}
+        - {Key: Project, Value: FashionStore}
+      UserData:
+        Fn::Base64: |
+          <powershell>
+          $ErrorActionPreference='Stop'
+          Set-TimeZone -Id 'SE Asia Standard Time'
+          New-Item -ItemType Directory -Force -Path C:\FashionStore | Out-Null
+          Install-WindowsFeature Web-Server,Web-Asp-Net45,Web-Http-Logging,Web-Mgmt-Console,Web-Scripting-Tools,Web-Filtering,Web-Static-Content,Web-Dyn-Compression -IncludeManagementTools | Out-File C:\FashionStore\iis-setup.log
+          Import-Module WebAdministration
+          Stop-Website 'Default Web Site'
+          Set-ItemProperty 'IIS:\Sites\Default Web Site' -Name serverAutoStart -Value $false
+          </powershell>
+  StableIP:
+    Type: AWS::EC2::EIP
+    Properties:
+      Domain: vpc
+      InstanceId: !Ref Server
+      Tags: [{Key: Name, Value: FashionStore-Web}]
+  Identity:
+    Type: AWS::IAM::OIDCProvider
+    Condition: CreateProvider
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList: [sts.amazonaws.com]
+  Publish:
+    Type: AWS::SSM::Document
+    Properties:
+      DocumentType: Command
+      UpdateMethod: NewVersion
+      Content:
+        schemaVersion: '2.2'
+        description: Publish a digest-checked FashionStore build
+        parameters:
+          Release:
+            type: String
+            allowedPattern: '^[a-f0-9]{40}-[0-9]+-[0-9]+$'
+          Digest:
+            type: String
+            allowedPattern: '^[a-f0-9]{64}$'
+        mainSteps:
+          - name: RetrieveSite
+            action: aws:downloadContent
+            inputs:
+              sourceType: S3
+              sourceInfo: !Sub '{"path":"https://${Artifacts}.s3.${AWS::Region}.amazonaws.com/releases/{{ Release }}.zip"}'
+              destinationPath: 'C:\FashionStore\incoming'
+          - name: UpdateSite
+            action: aws:runPowerShellScript
+            inputs:
+              timeoutSeconds: '900'
+              runCommand:
+                - |
+                    $ErrorActionPreference='Stop'
+                    & C:\FashionStore\Publish.ps1 -Release '{{ Release }}' -Digest '{{ Digest }}'
+  GithubRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !If [CreateProvider, !Ref Identity, !Ref OidcArn]
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Sub 'repo:${Repository}:ref:refs/heads/${ReleaseBranch}'
+      Policies:
+        - PolicyName: PublishSingleSite
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub '${Artifacts.Arn}/releases/*'
+              - Effect: Allow
+                Action: ssm:SendCommand
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/${Server}'
+                  - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:document/${Publish}'
+Outputs:
+  WebId: {Value: !Ref Server}
+  IPv4: {Value: !Ref StableIP}
+  RoleArn: {Value: !GetAtt GithubRole.Arn}
+  Bucket: {Value: !Ref Artifacts}
+  DocumentName: {Value: !Ref Publish}

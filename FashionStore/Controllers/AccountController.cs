@@ -156,6 +156,15 @@ namespace FashionStore.Controllers
             return View(model);
         }
 
+        private string GoogleCallbackUrl()
+        {
+            // CloudFront terminates HTTPS before forwarding the request to IIS.
+            var scheme = ConfigurationManager.AppSettings["FashionStore:Production"] == "true"
+                ? Uri.UriSchemeHttps
+                : Request.Url?.Scheme ?? Uri.UriSchemeHttps;
+            return Url.Action("GoogleCallback", "Account", null, scheme);
+        }
+
         // GET: Account/GoogleLogin
         [HttpGet]
         public ActionResult GoogleLogin(string returnUrl = null)
@@ -175,7 +184,7 @@ namespace FashionStore.Controllers
             Session["GoogleOAuthState"] = state;
             Session["GoogleReturnUrl"] = returnUrl;
 
-            var redirectUri = Url.Action("GoogleCallback", "Account", null, Request.Url?.Scheme ?? "https");
+            var redirectUri = GoogleCallbackUrl();
             var authUrl = "https://accounts.google.com/o/oauth2/v2/auth"
                 + "?client_id=" + Uri.EscapeDataString(clientId)
                 + "&redirect_uri=" + Uri.EscapeDataString(redirectUri)
@@ -213,7 +222,7 @@ namespace FashionStore.Controllers
 
             var clientId = (ConfigurationManager.AppSettings["GoogleAuth:ClientId"] ?? string.Empty).Trim();
             var clientSecret = (ConfigurationManager.AppSettings["GoogleAuth:ClientSecret"] ?? string.Empty).Trim();
-            var redirectUri = Url.Action("GoogleCallback", "Account", null, Request.Url?.Scheme ?? "https");
+            var redirectUri = GoogleCallbackUrl();
 
             try
             {

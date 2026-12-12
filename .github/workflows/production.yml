@@ -1,0 +1,76 @@
+name: FashionStore production
+on:
+  push:
+    branches: [codex/fashionstore-production]
+    paths:
+      - 'FashionStore/**'
+      - 'deploy/aws/**'
+      - '.github/workflows/production.yml'
+      - 'FashionStore.sln'
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: fashionstore-production
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'Kandesfx/FashionStore' && github.ref == 'refs/heads/codex/fashionstore-production'
+    runs-on: windows-2022
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: microsoft/setup-msbuild@30375c66a4eea26614e0d39710365f22f8b0af57 # v3
+      - name: Restore .NET dependencies
+        run: |
+          nuget restore FashionStore.sln -NonInteractive -Verbosity quiet -PackagesDirectory packages
+          if ($LASTEXITCODE) {throw 'Restore failed'}
+      - name: Build the MVC site
+        run: ./deploy/aws/Build.ps1 -Destination "$env:RUNNER_TEMP\fashionstore"
+      - name: Obtain short-lived AWS permissions
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.FS_ROLE }}
+          role-session-name: fashionstore-${{ github.run_id }}
+          aws-region: ap-southeast-1
+          mask-aws-account-id: true
+      - name: Publish to IIS and wait for application health
+        env:
+          FS_BUCKET: ${{ vars.FS_BUCKET }}
+          FS_SERVER: ${{ vars.FS_SERVER }}
+          FS_DOCUMENT: ${{ vars.FS_DOCUMENT }}
+          FS_SITE: ${{ vars.FS_SITE }}
+        run: |
+          $ErrorActionPreference='Stop'
+          $id="$env:GITHUB_SHA-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          $zip="$env:RUNNER_TEMP\fashionstore\site.zip"
+          $hash=(Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          aws s3 cp $zip "s3://$env:FS_BUCKET/releases/$id.zip" --only-show-errors
+          if ($LASTEXITCODE) {throw 'Upload failed'}
+          aws ssm send-command --document-name $env:FS_DOCUMENT --instance-ids $env:FS_SERVER --parameters "Release=$id,Digest=$hash" --timeout-seconds 120 --query Command.CommandId --output text
+          if ($LASTEXITCODE) {throw 'Publish could not start'}
+          $until=(Get-Date).AddMinutes(12)
+          do {
+            Start-Sleep -Seconds 10
+            try {
+              $check=Invoke-WebRequest -UseBasicParsing -Uri "https://$env:FS_SITE/release.txt" -TimeoutSec 20
+              if ($check.StatusCode -eq 200 -and ([string]$check.Content).Trim() -eq $id) {
+                Write-Host 'IIS is serving this release.'
+                exit 0
+              }
+            } catch { Write-Host 'Waiting for the new site to start.' }
+          } while ((Get-Date) -lt $until)
+          throw 'No release confirmation from IIS'
+      - name: Verify public HTTPS
+        if: vars.FS_SITE != ''
+        env:
+          FS_SITE: ${{ vars.FS_SITE }}
+        run: |
+          $page=Invoke-WebRequest -UseBasicParsing -Uri "https://$env:FS_SITE/Product" -TimeoutSec 60
+          if ($page.StatusCode -ne 200 -or $page.Content -notmatch 'Product/Details') {throw 'Catalogue unavailable'}

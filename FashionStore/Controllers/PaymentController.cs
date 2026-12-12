@@ -96,7 +96,7 @@ namespace FashionStore.Controllers
         [ValidateAntiForgeryToken]
         public ActionResult SimulateLocalPayment(int orderId)
         {
-            if (!Request.IsLocal)
+            if (!Request.IsLocal || ConfigurationManager.AppSettings["FashionStore:Production"] == "true")
             {
                 Response.StatusCode = (int)HttpStatusCode.Forbidden;
                 return Json(new { success = false, message = "Chức năng giả lập chỉ hỗ trợ trên localhost." });
