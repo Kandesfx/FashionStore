@@ -1,7 +1,7 @@
 name: FashionStore production
 on:
   push:
-    branches: [codex/fashionstore-production]
+    branches: [main]
     paths:
       - 'FashionStore/**'
       - 'deploy/aws/**'
@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   publish:
-    if: github.repository == 'Kandesfx/FashionStore' && github.ref == 'refs/heads/codex/fashionstore-production'
+    if: github.repository == 'Kandesfx/FashionStore' && github.ref == 'refs/heads/main'
     runs-on: windows-2022
     timeout-minutes: 25
     defaults:

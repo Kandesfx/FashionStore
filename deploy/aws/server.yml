@@ -6,7 +6,7 @@ Parameters:
   Image: {Type: 'AWS::EC2::Image::Id'}
   CloudFrontList: {Type: String}
   Repository: {Type: String, Default: Kandesfx/FashionStore}
-  ReleaseBranch: {Type: String, Default: codex/fashionstore-production}
+  ReleaseBranch: {Type: String, Default: main}
   OidcArn: {Type: String, Default: ''}
 Conditions:
   CreateProvider: !Equals [!Ref OidcArn, '']
