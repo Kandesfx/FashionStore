@@ -40,7 +40,8 @@ namespace FashionStore.Services.Implementations
 
         public SePayPaymentViewModel CreatePaymentViewModel(int orderId, decimal amount)
         {
-            var transferContent = $"{_orderPrefix}{orderId}";
+            // SePay recognizes a suffix of at least six characters for this prefix.
+            var transferContent = $"{_orderPrefix}{orderId:D6}";
             var amountVnd = (long)Math.Round(Math.Max(0, amount), MidpointRounding.AwayFromZero);
 
             bool isConfigured = !string.IsNullOrWhiteSpace(_bankCode) && !string.IsNullOrWhiteSpace(_accountNumber);
