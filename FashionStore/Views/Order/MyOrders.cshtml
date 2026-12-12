@@ -471,6 +471,11 @@
                             statusBadgeClass = "status-pending";
                             statusText = "Chờ xử lý";
                             break;
+                        case "Paid":
+                            statusClass = "processing";
+                            statusBadgeClass = "status-processing";
+                            statusText = "Đã thanh toán";
+                            break;
                         case "Processing":
                             statusClass = "processing";
                             statusBadgeClass = "status-processing";
@@ -501,7 +506,7 @@
                         <div class="order-header">
                             <div class="order-info">
                                 <div class="order-id">
-                                    Đơn hàng <span>#@order.Id</span>
+                                    Đơn hàng <span>#@order.OrderCode</span>
                                 </div>
                                 <div class="order-date">
                                     <i class="far fa-calendar-alt"></i>
@@ -535,9 +540,9 @@
                             </a>
                             @if (order.Status == "Shipped" || order.Status == "Delivered")
                             {
-                                <a href="@Url.Action("Track", "Order", new { id = order.Id })" class="btn-track">
-                                    <i class="fas fa-map-marker-alt"></i>
-                                    Theo Dõi Đơn Hàng
+                                <a href="@Url.Action("Details", "Order", new { id = order.Id })" class="btn-track">
+                                    <i class="fas fa-truck"></i>
+                                    Theo Dõi Vận Đơn
                                 </a>
                             }
                         </div>

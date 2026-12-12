@@ -40,7 +40,7 @@
                     {
                         <tr>
                             <td>#@rf.Id</td>
-                            <td><a href="@Url.Action("Details", "AdminOrder", new { id = rf.OrderId })">#@rf.OrderId</a></td>
+                            <td><a href="@Url.Action("Details", "AdminOrder", new { id = rf.OrderId })">#@FashionStore.Utilities.OrderCodeHelper.FormatOrderCode(rf.OrderId)</a></td>
                             <td>@(rf.Order?.User?.FullName ?? rf.Order?.User?.Username ?? "N/A")</td>
                             <td class="fw-bold text-danger">@rf.Amount.ToString("N0") đ</td>
                             <td>@rf.RefundType</td>

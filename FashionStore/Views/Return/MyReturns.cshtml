@@ -57,7 +57,7 @@
                                 var refund = refundByOrder.ContainsKey(r.OrderId) ? refundByOrder[r.OrderId] : null;
                                 <tr>
                                     <td><strong>#RMA-@r.Id</strong></td>
-                                    <td><a href="@Url.Action("Details", "Order", new { id = r.OrderId })">Đơn #@r.OrderId</a></td>
+                                    <td><a href="@Url.Action("Details", "Order", new { id = r.OrderId })">Đơn #@FashionStore.Utilities.OrderCodeHelper.FormatOrderCode(r.OrderId)</a></td>
                                     <td>@(r.ReturnType == "Return" ? "Trả hàng / Hoàn tiền" : "Đổi hàng")</td>
                                     <td>@r.Reason</td>
                                     <td><span class="badge bg-info">@r.Status</span></td>

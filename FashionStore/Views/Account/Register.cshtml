@@ -235,6 +235,61 @@
             transform: translateY(0);
         }
 
+        .btn-register.loading {
+            pointer-events: none;
+            position: relative;
+        }
+
+        .btn-register.loading::after {
+            content: "";
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            top: 50%;
+            left: 50%;
+            margin-left: -10px;
+            margin-top: -10px;
+            border: 2px solid #E7E9BB;
+            border-top-color: transparent;
+            border-radius: 50%;
+            animation: spin 0.6s linear infinite;
+        }
+
+        @@keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .btn-register.loading span {
+            visibility: hidden;
+        }
+
+        .back-home-bar {
+            margin-bottom: 14px;
+            display: flex;
+            justify-content: flex-start;
+        }
+
+        .back-home-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 14px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.92);
+            color: #403B4A;
+            text-decoration: none;
+            font-size: 14px;
+            font-weight: 600;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+            transition: all 0.25s ease;
+        }
+
+        .back-home-link:hover {
+            background: #ffffff;
+            color: #1a1a1a;
+            transform: translateX(-2px);
+        }
+
         .login-link {
             text-align: center;
             margin-top: 25px;
@@ -250,7 +305,7 @@
         }
 
         .login-link a:hover {
-            color: #E7E9BB;
+            color: #1a1a1a;
             text-decoration: underline;
         }
 
@@ -358,6 +413,12 @@
 </head>
 <body>
     <div class="register-container">
+        <div class="back-home-bar">
+            <a href="@Url.Action("Index", "Home")" class="back-home-link">
+                <i class="fas fa-arrow-left"></i>
+                <span>Quay lại trang chủ</span>
+            </a>
+        </div>
         <div class="register-card">
             <div class="register-header">
                 <h2><i class="fas fa-user-plus me-2"></i>Đăng Ký</h2>
@@ -444,7 +505,7 @@
                 </div>
 
                     <button type="submit" class="btn btn-register" id="submitBtn">
-                        <i class="fas fa-check-circle me-2"></i>Đăng Ký
+                        <span><i class="fas fa-check-circle me-2"></i>Đăng Ký</span>
                     </button>
 
                     if (!String.IsNullOrWhiteSpace(System.Configuration.ConfigurationManager.AppSettings["GoogleAuth:ClientId"]) &&
@@ -589,7 +650,8 @@
             // Set field state
             function setFieldState(field, isValid, message) {
                 if (!field) return;
-                const feedback = field.parentElement.querySelector('.field-validation-error');
+                const group = field.closest('.form-group') || field.parentElement;
+                const feedback = group ? group.querySelector('.field-validation-error') : null;
                 if (isValid) {
                     field.classList.remove('is-invalid');
                     field.classList.add('is-valid');
@@ -679,21 +741,20 @@
                     if (phone) setFieldState(phone, phoneResult.valid, phoneResult.message);
                     if (address) setFieldState(address, addressResult.valid, addressResult.message);
                     if (password) setFieldState(password, passwordResult.valid, passwordResult.message);
-                    // Vẫn hiển thị lỗi real-time cho confirmPassword nhưng không chặn submit
+                    const confirmResult = confirmPassword ? validateConfirmPassword(confirmPassword.value, password ? password.value : '') : { valid: true };
                     if (confirmPassword) {
-                        const confirmResult = validateConfirmPassword(confirmPassword.value, password ? password.value : '');
                         setFieldState(confirmPassword, confirmResult.valid, confirmResult.message);
                     }
 
-                    // Chỉ kiểm tra các field khác, bỏ qua confirmPassword trong validation chặn submit
-                    if (usernameResult.valid && fullnameResult.valid && emailResult.valid && 
-                        phoneResult.valid && addressResult.valid && passwordResult.valid) {
-                        // Form is valid, allow submission (server sẽ kiểm tra confirmPassword)
+                    if (usernameResult.valid && fullnameResult.valid && emailResult.valid &&
+                        phoneResult.valid && addressResult.valid && passwordResult.valid && confirmResult.valid) {
                         if (submitBtn) {
                             submitBtn.classList.add('loading');
                         }
                     } else {
                         e.preventDefault();
+                        const firstInvalid = form.querySelector('.is-invalid');
+                        if (firstInvalid) firstInvalid.focus();
                         return false;
                     }
                 });

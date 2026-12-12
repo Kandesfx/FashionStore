@@ -19,6 +19,9 @@
             <a href="@Url.Action("Index", "AdminOrder", new { status = "Pending" })" class="btn btn-sm @(ViewBag.CurrentStatus == "Pending" ? "btn-primary" : "btn-outline-primary")">
                 <i class="fas fa-clock me-1"></i>Chờ xử lý
             </a>
+            <a href="@Url.Action("Index", "AdminOrder", new { status = "Paid" })" class="btn btn-sm @(ViewBag.CurrentStatus == "Paid" ? "btn-primary" : "btn-outline-primary")">
+                <i class="fas fa-check-double me-1"></i>Đã thanh toán
+            </a>
             <a href="@Url.Action("Index", "AdminOrder", new { status = "Processing" })" class="btn btn-sm @(ViewBag.CurrentStatus == "Processing" ? "btn-primary" : "btn-outline-primary")">
                 <i class="fas fa-cog me-1"></i>Đang xử lý
             </a>
@@ -52,7 +55,7 @@
                     @foreach (var order in ViewBag.Orders)
                     {
                         <tr>
-                            <td><strong>#@order.Id</strong></td>
+                            <td><strong>#@order.OrderCode</strong></td>
                             <td>
                                 <div>
                                     <strong>@(order.User?.FullName ?? "N/A")</strong>
@@ -65,6 +68,7 @@
                             <td>
                                 <select class="form-select form-select-sm status-select" data-order-id="@order.Id" style="min-width: 150px;">
                                     <option value="Pending" @(order.Status == "Pending" ? "selected" : "")>Chờ xử lý</option>
+                                    <option value="Paid" @(order.Status == "Paid" ? "selected" : "")>Đã thanh toán</option>
                                     <option value="Processing" @(order.Status == "Processing" ? "selected" : "")>Đang xử lý</option>
                                     <option value="Shipped" @(order.Status == "Shipped" ? "selected" : "")>Đã giao hàng</option>
                                     <option value="Delivered" @(order.Status == "Delivered" ? "selected" : "")>Đã nhận hàng</option>

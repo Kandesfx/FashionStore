@@ -7,6 +7,7 @@ using System.Web.Mvc;
 using FashionStore.Filters;
 using FashionStore.Models.SePay;
 using FashionStore.Services.Interfaces;
+using FashionStore.Utilities;
 using Newtonsoft.Json;
 
 namespace FashionStore.Controllers
@@ -43,7 +44,7 @@ namespace FashionStore.Controllers
 
             if (!string.Equals(order.Status, "Pending", StringComparison.OrdinalIgnoreCase))
             {
-                TempData["ErrorMessage"] = $"Đơn hàng #{order.Id} hiện ở trạng thái {order.Status}, không thể thanh toán.";
+                TempData["ErrorMessage"] = $"Đơn hàng #{order.OrderCode} hiện ở trạng thái {order.Status}, không thể thanh toán.";
                 return RedirectToAction("Details", "Order", new { id = order.Id });
             }
 
@@ -113,12 +114,12 @@ namespace FashionStore.Controllers
 
             if (string.Equals(order.Status, "Paid", StringComparison.OrdinalIgnoreCase))
             {
-                return Json(new { success = true, message = $"Đơn hàng #{order.Id} đã được thanh toán trước đó." });
+                return Json(new { success = true, message = $"Đơn hàng #{order.OrderCode} đã được thanh toán trước đó." });
             }
 
             if (!string.Equals(order.Status, "Pending", StringComparison.OrdinalIgnoreCase))
             {
-                return Json(new { success = false, message = $"Đơn hàng #{order.Id} đang ở trạng thái {order.Status}, không thể thanh toán." });
+                return Json(new { success = false, message = $"Đơn hàng #{order.OrderCode} đang ở trạng thái {order.Status}, không thể thanh toán." });
             }
 
             var orderPrefix = (ConfigurationManager.AppSettings["SePay:OrderPrefix"] ?? "FS").Trim().ToUpperInvariant();
@@ -126,6 +127,7 @@ namespace FashionStore.Controllers
 
             var bankCode = ConfigurationManager.AppSettings["SePay:BankCode"] ?? "MBBank";
             var accountNumber = ConfigurationManager.AppSettings["SePay:AccountNumber"] ?? string.Empty;
+            var transferCode = OrderCodeHelper.GenerateSePayTransferContent(order.Id, order.TotalAmount, orderPrefix);
 
             var payload = new SePayWebhookPayload
             {
@@ -133,8 +135,8 @@ namespace FashionStore.Controllers
                 Gateway = string.IsNullOrWhiteSpace(bankCode) ? "MBBank" : bankCode,
                 TransactionDate = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
                 AccountNumber = accountNumber,
-                Code = $"{orderPrefix}{order.Id}",
-                Content = $"Thanh toan don hang {orderPrefix}{order.Id} (Local Demo)",
+                Code = transferCode,
+                Content = $"Thanh toan don hang {transferCode} (Local Demo)",
                 TransferType = "in",
                 TransferAmount = Math.Round(order.TotalAmount, MidpointRounding.AwayFromZero),
                 ReferenceCode = $"LOCAL{DateTime.Now:yyyyMMddHHmmss}"

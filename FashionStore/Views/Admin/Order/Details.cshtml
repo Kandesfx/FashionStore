@@ -8,7 +8,7 @@
 <div class="admin-card">
     <div class="card-header">
         <h5 class="card-title">
-            <i class="fas fa-receipt me-2"></i>Chi tiết đơn hàng #@Model.Id
+            <i class="fas fa-receipt me-2"></i>Chi tiết đơn hàng #@Model.OrderCode
         </h5>
         <a href="@Url.Action("Index", "AdminOrder")" class="btn btn-sm btn-secondary">
             <i class="fas fa-arrow-left me-1"></i>Quay lại
@@ -24,7 +24,7 @@
                     </h6>
                     <div class="mb-2">
                         <strong>Mã đơn hàng:</strong>
-                        <span class="badge badge-primary">#@Model.Id</span>
+                        <span class="badge badge-primary">#@Model.OrderCode</span>
                     </div>
                     <div class="mb-2">
                         <strong>Ngày đặt:</strong>

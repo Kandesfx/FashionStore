@@ -596,6 +596,7 @@
     <Compile Include="Services\Interfaces\ISupplierService.cs" />
     <Compile Include="Services\Interfaces\IUserService.cs" />
     <Compile Include="Services\Interfaces\IWishlistService.cs" />
+    <Compile Include="Utilities\OrderCodeHelper.cs" />
     <Compile Include="Utilities\Security\CookieHelper.cs" />
     <Compile Include="Utilities\Security\PasswordHasher.cs" />
   </ItemGroup>

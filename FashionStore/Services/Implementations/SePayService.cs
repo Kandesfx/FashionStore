@@ -3,6 +3,7 @@ using FashionStore.Models.SePay;
 using FashionStore.Models.ViewModels;
 using FashionStore.Repositories.Interfaces;
 using FashionStore.Services.Interfaces;
+using FashionStore.Utilities;
 using System;
 using System.Configuration;
 using System.Globalization;
@@ -40,8 +41,8 @@ namespace FashionStore.Services.Implementations
 
         public SePayPaymentViewModel CreatePaymentViewModel(int orderId, decimal amount)
         {
-            // SePay recognizes a suffix of at least six characters for this prefix.
-            var transferContent = $"{_orderPrefix}{orderId:D6}";
+            var orderCode = OrderCodeHelper.FormatOrderCode(orderId, _orderPrefix);
+            var transferContent = OrderCodeHelper.GenerateSePayTransferContent(orderId, amount, _orderPrefix);
             var amountVnd = (long)Math.Round(Math.Max(0, amount), MidpointRounding.AwayFromZero);
 
             bool isConfigured = !string.IsNullOrWhiteSpace(_bankCode) && !string.IsNullOrWhiteSpace(_accountNumber);
@@ -52,6 +53,7 @@ namespace FashionStore.Services.Implementations
             return new SePayPaymentViewModel
             {
                 OrderId = orderId,
+                OrderCode = orderCode,
                 Amount = amountVnd,
                 BankCode = _bankCode,
                 AccountNumber = _accountNumber,
@@ -84,24 +86,28 @@ namespace FashionStore.Services.Implementations
                 return null;
 
             var escapedPrefix = Regex.Escape(_orderPrefix);
-            var pattern = $@"\b{escapedPrefix}(\d+)\b";
+            var pattern = $@"\b{escapedPrefix}([0-9A-Z]{{4,20}})\b";
 
             if (!string.IsNullOrWhiteSpace(payload.Code))
             {
                 var codeTrimmed = payload.Code.Trim();
-                if (int.TryParse(codeTrimmed, out int directId) && directId > 0)
+                if (OrderCodeHelper.TryDecodeOrderId(codeTrimmed, out int directId, _orderPrefix))
                     return directId;
 
-                var codeMatch = Regex.Match(codeTrimmed, pattern, RegexOptions.IgnoreCase);
-                if (codeMatch.Success && int.TryParse(codeMatch.Groups[1].Value, out int parsedFromCode) && parsedFromCode > 0)
-                    return parsedFromCode;
+                foreach (Match codeMatch in Regex.Matches(codeTrimmed, pattern, RegexOptions.IgnoreCase))
+                {
+                    if (OrderCodeHelper.TryDecodeOrderId(codeMatch.Value, out int parsedFromCode, _orderPrefix))
+                        return parsedFromCode;
+                }
             }
 
             if (!string.IsNullOrWhiteSpace(payload.Content))
             {
-                var contentMatch = Regex.Match(payload.Content, pattern, RegexOptions.IgnoreCase);
-                if (contentMatch.Success && int.TryParse(contentMatch.Groups[1].Value, out int parsedFromContent) && parsedFromContent > 0)
-                    return parsedFromContent;
+                foreach (Match contentMatch in Regex.Matches(payload.Content, pattern, RegexOptions.IgnoreCase))
+                {
+                    if (OrderCodeHelper.TryDecodeOrderId(contentMatch.Value, out int parsedFromContent, _orderPrefix))
+                        return parsedFromContent;
+                }
             }
 
             return null;
@@ -171,7 +177,7 @@ namespace FashionStore.Services.Implementations
                 {
                     Success = true,
                     OrderId = order.Id,
-                    Message = $"Đơn hàng #{order.Id} đang ở trạng thái {order.Status}, bỏ qua cập nhật"
+                    Message = $"Đơn hàng #{order.OrderCode} đang ở trạng thái {order.Status}, bỏ qua cập nhật"
                 };
             }
 
@@ -241,7 +247,7 @@ namespace FashionStore.Services.Implementations
             {
                 Success = true,
                 OrderId = order.Id,
-                Message = $"Đã xác nhận thanh toán đơn hàng #{order.Id}"
+                Message = $"Đã xác nhận thanh toán đơn hàng #{order.OrderCode}"
             };
         }
 

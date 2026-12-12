@@ -312,6 +312,7 @@
         opacity: 0;
         transform: translateX(-20px);
         transition: all 0.3s ease;
+        z-index: 2;
     }
 
     .product-card:hover .product-actions {
@@ -702,7 +703,7 @@
                             <i class="fas fa-sliders-h me-2" style="color: #c9a063;"></i>
                             Bộ Lọc Chi Tiết
                         </h3>
-                        <form method="get" action="@Url.Action("Index", "Product")">
+                        <form method="get" action="@Url.Action("Index", "Product")" id="catalogFilterForm">
                             @if (ViewBag.CurrentCategoryId != null)
                             {
                                 <input type="hidden" name="categoryId" value="@ViewBag.CurrentCategoryId" />
@@ -775,7 +776,7 @@
 
                             <div class="mb-3">
                                 <label class="form-label small fw-semibold d-block">Màu sắc</label>
-                                <select name="colorId" class="form-select form-select-sm">
+                                <select name="colorId" id="filterColorSelect" class="form-select form-select-sm">
                                     <option value="">Tất cả màu sắc</option>
                                     @if (ViewBag.Colors != null)
                                     {
@@ -785,6 +786,22 @@
                                         }
                                     }
                                 </select>
+                                @if (ViewBag.Colors != null)
+                                {
+                                    <div class="d-flex flex-wrap gap-2 mt-2" id="filterColorSwatches">
+                                        @foreach (var c in ViewBag.Colors)
+                                        {
+                                            var isColorActive = ViewBag.CurrentColorId != null && (int)ViewBag.CurrentColorId == c.Id;
+                                            var swatchHex = !string.IsNullOrWhiteSpace(c.HexCode) ? c.HexCode : "#cbd5e1";
+                                            <button type="button"
+                                                    class="filter-color-dot @(isColorActive ? "active" : "")"
+                                                    data-color-id="@c.Id"
+                                                    title="@c.ColorName"
+                                                    aria-label="@c.ColorName"
+                                                    style="width: 22px; height: 22px; border-radius: 50%; background-color: @swatchHex; border: @(isColorActive ? "2px solid #c9a063" : "1px solid rgba(0,0,0,0.22)"); box-shadow: @(isColorActive ? "0 0 0 2px #fff, 0 0 0 3px #c9a063" : "none"); padding: 0; cursor: pointer;"></button>
+                                        }
+                                    </div>
+                                }
                             </div>
 
                             <div class="mb-3">
@@ -894,13 +911,15 @@
                                                     <i class="far fa-eye"></i>
                                                 </a>
                                             </div>
-                                            <img src="@product.ImageUrl" alt="@product.ProductName" class="product-image" 
-                                                 data-original="@product.ImageUrl" 
-                                                 data-detail1="@(product.Detail1 ?? product.ImageUrl)">
-                                            @if (!string.IsNullOrEmpty(product.Detail1) && product.Detail1 != product.ImageUrl)
-                                            {
-                                                <img src="@product.Detail1" alt="@product.ProductName" class="product-image-hover">
-                                            }
+                                            <a href="@Url.Action("Details", "Product", new { id = product.Id })" class="d-block w-100 h-100" aria-label="@product.ProductName">
+                                                <img src="@product.ImageUrl" alt="@product.ProductName" class="product-image" 
+                                                     data-original="@product.ImageUrl" 
+                                                     data-detail1="@(product.Detail1 ?? product.ImageUrl)">
+                                                @if (!string.IsNullOrEmpty(product.Detail1) && product.Detail1 != product.ImageUrl)
+                                                {
+                                                    <img src="@product.Detail1" alt="@product.ProductName" class="product-image-hover">
+                                                }
+                                            </a>
                                         </div>
                                         <div class="product-info">
                                             @if (product.Category != null)
@@ -913,7 +932,9 @@
                                                     }
                                                 </div>
                                             }
-                                            <h4 class="product-name">@product.ProductName</h4>
+                                            <h4 class="product-name">
+                                                <a href="@Url.Action("Details", "Product", new { id = product.Id })" class="text-decoration-none text-reset">@product.ProductName</a>
+                                            </h4>
                                             <div class="product-rating">
                                                 <span class="stars">
                                                     <i class="fas fa-star"></i>
@@ -1089,5 +1110,46 @@
         const imageToPreload = new Image();
         imageToPreload.src = img.src;
     });
+
+    // Đồng bộ chấm màu ở sidebar lọc sản phẩm
+    const filterColorSelect = document.getElementById('filterColorSelect');
+    const filterColorDots = document.querySelectorAll('.filter-color-dot');
+    function syncColorSwatches(selectedVal) {
+        filterColorDots.forEach(dot => {
+            const active = selectedVal && dot.getAttribute('data-color-id') === String(selectedVal);
+            dot.classList.toggle('active', !!active);
+            dot.style.border = active ? '2px solid #c9a063' : '1px solid rgba(0,0,0,0.22)';
+            dot.style.boxShadow = active ? '0 0 0 2px #fff, 0 0 0 3px #c9a063' : 'none';
+        });
+    }
+    if (filterColorSelect) {
+        filterColorDots.forEach(dot => {
+            dot.addEventListener('click', function () {
+                const cid = this.getAttribute('data-color-id');
+                filterColorSelect.value = (filterColorSelect.value === cid) ? '' : cid;
+                syncColorSwatches(filterColorSelect.value);
+            });
+        });
+        filterColorSelect.addEventListener('change', function () {
+            syncColorSwatches(this.value);
+        });
+    }
+
+    // Tự cân bằng khoảng giá nếu Từ > Đến
+    const filterForm = document.getElementById('catalogFilterForm');
+    if (filterForm) {
+        filterForm.addEventListener('submit', function () {
+            const minInput = filterForm.querySelector('input[name="minPrice"]');
+            const maxInput = filterForm.querySelector('input[name="maxPrice"]');
+            if (minInput && maxInput && minInput.value !== '' && maxInput.value !== '') {
+                const minVal = parseFloat(minInput.value);
+                const maxVal = parseFloat(maxInput.value);
+                if (!isNaN(minVal) && !isNaN(maxVal) && minVal > maxVal) {
+                    minInput.value = maxVal;
+                    maxInput.value = minVal;
+                }
+            }
+        });
+    }
     </script>
 }

@@ -8,7 +8,7 @@
     <div class="container" style="max-width: 720px;">
         <div class="card border-0 shadow-sm p-4">
             <h3 class="mb-3" style="font-family: var(--font-display);">
-                Yêu Cầu Đổi / Trả Đơn Hàng #@(order?.Id ?? 0)
+                Yêu Cầu Đổi / Trả Đơn Hàng #@(order != null ? order.OrderCode : "")
             </h3>
 
             @if (TempData["ErrorMessage"] != null)

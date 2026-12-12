@@ -186,14 +186,15 @@
         justify-content: center;
     }
 
-        .qty-btn:hover {
+        .qty-btn:hover:not(:disabled) {
             background: #c9a063;
             color: white;
         }
 
         .qty-btn:disabled {
-            opacity: 0.5;
+            opacity: 0.4;
             cursor: not-allowed;
+            pointer-events: none;
         }
 
     .qty-input {

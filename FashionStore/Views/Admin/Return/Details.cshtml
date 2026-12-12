@@ -17,7 +17,7 @@
                 <div class="card mb-3">
                     <div class="card-header bg-light fw-semibold">Thông tin yêu cầu</div>
                     <div class="card-body">
-                        <p><strong>Đơn hàng:</strong> <a href="@Url.Action("Details", "AdminOrder", new { id = Model.OrderId })">#@Model.OrderId</a> (Tổng: <strong>@((Model.Order?.TotalAmount ?? 0).ToString("N0")) đ</strong>)</p>
+                        <p><strong>Đơn hàng:</strong> <a href="@Url.Action("Details", "AdminOrder", new { id = Model.OrderId })">#@FashionStore.Utilities.OrderCodeHelper.FormatOrderCode(Model.OrderId)</a> (Tổng: <strong>@((Model.Order?.TotalAmount ?? 0).ToString("N0")) đ</strong>)</p>
                         <p><strong>Khách hàng:</strong> @(Model.Order?.User?.FullName ?? Model.Order?.User?.Username ?? "N/A")</p>
                         <p><strong>Loại yêu cầu:</strong> @(Model.ReturnType == "Return" ? "Trả hàng / Hoàn tiền" : "Đổi hàng")</p>
                         <p><strong>Trạng thái hiện tại:</strong> <span class="badge bg-info">@Model.Status</span></p>
@@ -36,7 +36,7 @@
                 @if (Model.Order?.OrderDetails != null)
                 {
                     <div class="card">
-                        <div class="card-header bg-light fw-semibold">Sản phẩm trong đơn #@Model.OrderId</div>
+                        <div class="card-header bg-light fw-semibold">Sản phẩm trong đơn #@FashionStore.Utilities.OrderCodeHelper.FormatOrderCode(Model.OrderId)</div>
                         <div class="table-responsive">
                             <table class="table mb-0">
                                 <thead>

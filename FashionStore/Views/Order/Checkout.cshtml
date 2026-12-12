@@ -1343,46 +1343,50 @@
                     // Form validation
                     $('form').submit(function(e) {
                         syncHiddenAddressFields();
-                        var isValid = true;
                         var errors = [];
+                        var firstInvalidEl = null;
+
+                        function flagInvalid(selector, message) {
+                            errors.push(message);
+                            if (!firstInvalidEl) {
+                                firstInvalidEl = document.querySelector(selector);
+                            }
+                        }
 
                         if (!$('#FullName').val().trim()) {
-                            errors.push('Vui lòng nhập họ tên');
-                            isValid = false;
+                            flagInvalid('#FullName', 'Vui lòng nhập họ tên');
                         }
 
                         if (!$('#Phone').val().trim()) {
-                            errors.push('Vui lòng nhập số điện thoại');
-                            isValid = false;
+                            flagInvalid('#Phone', 'Vui lòng nhập số điện thoại');
                         }
 
                         if (!$('#ProvinceName').val().trim()) {
-                            errors.push('Vui lòng chọn Tỉnh/Thành phố');
-                            isValid = false;
+                            flagInvalid('#ProvinceSelect', 'Vui lòng chọn Tỉnh/Thành phố');
                         }
 
                         if (!$('#DistrictName').val().trim()) {
-                            errors.push('Vui lòng chọn Quận/Huyện');
-                            isValid = false;
+                            flagInvalid('#DistrictSelect', 'Vui lòng chọn Quận/Huyện');
                         }
 
                         if (!$('#WardName').val().trim()) {
-                            errors.push('Vui lòng chọn Phường/Xã');
-                            isValid = false;
+                            flagInvalid('#WardSelect', 'Vui lòng chọn Phường/Xã');
                         }
 
                         if (!$('#StreetAddress').val().trim()) {
-                            errors.push('Vui lòng nhập số nhà, tên đường');
-                            isValid = false;
+                            flagInvalid('#StreetAddress', 'Vui lòng nhập số nhà, tên đường');
                         }
 
                         if (!$('input[name="PaymentMethod"]:checked').length) {
-                            errors.push('Vui lòng chọn phương thức thanh toán');
-                            isValid = false;
+                            flagInvalid('#payment-cod', 'Vui lòng chọn phương thức thanh toán');
                         }
 
-                        if (!isValid) {
+                        if (errors.length > 0) {
                             e.preventDefault();
+                            if (firstInvalidEl) {
+                                firstInvalidEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                                setTimeout(function () { firstInvalidEl.focus(); }, 250);
+                            }
                             alert(errors.join('\n'));
                             return false;
                         }

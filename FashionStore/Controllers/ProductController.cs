@@ -171,11 +171,24 @@ namespace FashionStore.Controllers
 
             var productImages = _productImageService.GetByProductId(id).ToList();
             var activePromotions = _promotionService.GetApplicablePromotions(productId: id).ToList();
+            var colorHexMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var c in _attributeService.GetActiveColors())
+            {
+                if (!string.IsNullOrWhiteSpace(c.ColorName) && !string.IsNullOrWhiteSpace(c.HexCode))
+                {
+                    var key = c.ColorName.Trim();
+                    if (!colorHexMap.ContainsKey(key))
+                    {
+                        colorHexMap[key] = c.HexCode.Trim();
+                    }
+                }
+            }
 
             ViewBag.RelatedProducts = relatedProducts;
             ViewBag.Variants = variantsForJson;
             ViewBag.Sizes = sizes;
             ViewBag.Colors = colors;
+            ViewBag.ColorHexMap = colorHexMap;
             ViewBag.IsInWishlist = isInWishlist;
             ViewBag.ProductImages = productImages;
             ViewBag.ActivePromotions = activePromotions;

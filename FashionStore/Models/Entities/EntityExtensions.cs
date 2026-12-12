@@ -30,7 +30,10 @@ namespace FashionStore.Models.Entities
     public partial class Material { }
 
     [MetadataType(typeof(OrderMetadata))]
-    public partial class Order { }
+    public partial class Order
+    {
+        public string OrderCode => FashionStore.Utilities.OrderCodeHelper.FormatOrderCode(Id);
+    }
 
     [MetadataType(typeof(ProductMetadata))]
     public partial class Product

@@ -7,23 +7,39 @@
     var status = Model.Status ?? "Pending";
     var orderItems = Model.OrderDetails ?? new List<FashionStore.Models.Entities.OrderDetail>();
     var statusClass = "status-badge pending";
+    var statusLabel = status;
 
     switch (status.ToLower())
     {
+        case "pending":
+            statusClass = "status-badge pending";
+            statusLabel = "Chờ xử lý";
+            break;
+        case "paid":
+            statusClass = "status-badge processing";
+            statusLabel = "Đã thanh toán";
+            break;
         case "processing":
             statusClass = "status-badge processing";
+            statusLabel = "Đang xử lý";
             break;
+        case "shipped":
         case "shipping":
             statusClass = "status-badge shipping";
+            statusLabel = "Đang giao hàng";
             break;
+        case "delivered":
         case "completed":
             statusClass = "status-badge completed";
+            statusLabel = "Đã nhận hàng";
             break;
         case "cancelled":
             statusClass = "status-badge cancelled";
+            statusLabel = "Đã hủy";
             break;
         case "failed":
             statusClass = "status-badge failed";
+            statusLabel = "Thất bại";
             break;
         default:
             statusClass = "status-badge pending";
@@ -343,7 +359,7 @@
             <span>Chi tiết</span>
         </nav>
 
-        <h1 class="page-title">Đơn hàng #@Model.Id</h1>
+        <h1 class="page-title">Đơn hàng #@Model.OrderCode</h1>
 
         @if (TempData["SuccessMessage"] != null)
         {
@@ -383,7 +399,7 @@
                             </div>
                         </div>
                     </div>
-                    <span class="@statusClass">@status</span>
+                    <span class="@statusClass">@statusLabel</span>
                 </div>
 
                 <div class="status-row" style="margin-top:18px;">

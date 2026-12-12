@@ -195,13 +195,13 @@
         }
 
         .btn-login {
-            background: linear-gradient(135deg, #403B4A 0%, #E7E9BB 100%);
+            background: linear-gradient(135deg, #403B4A 0%, #5A5463 100%);
             border: none;
             border-radius: 10px;
             padding: 14px;
             font-size: 16px;
             font-weight: 600;
-            color: white;
+            color: #E7E9BB;
             width: 100%;
             transition: all 0.3s ease;
             margin-top: 10px;
@@ -211,11 +211,65 @@
             .btn-login:hover {
                 transform: translateY(-2px);
                 box-shadow: 0 10px 25px rgba(64, 59, 74, 0.4);
+                color: #ffffff;
             }
 
             .btn-login:active {
                 transform: translateY(0);
             }
+
+        .back-home-bar {
+            margin-bottom: 14px;
+            display: flex;
+            justify-content: flex-start;
+        }
+
+        .back-home-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 14px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.9);
+            color: #403B4A;
+            text-decoration: none;
+            font-size: 14px;
+            font-weight: 600;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+            transition: all 0.25s ease;
+        }
+
+        .back-home-link:hover {
+            background: #ffffff;
+            color: #1a1a1a;
+            transform: translateX(-2px);
+        }
+
+        .password-input-group .form-control {
+            border-right: none;
+            border-radius: 0;
+        }
+
+        .password-toggle-btn {
+            background: #ffffff;
+            border: 2px solid #e0e0e0;
+            border-left: none;
+            border-radius: 0 10px 10px 0;
+            color: #666;
+            padding: 0 14px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            transition: color 0.2s ease, border-color 0.3s ease;
+        }
+
+        .password-toggle-btn:hover {
+            color: #403B4A;
+        }
+
+        .input-group:focus-within .password-toggle-btn {
+            border-color: #403B4A;
+        }
 
         .forgot-password {
             text-align: right;
@@ -226,11 +280,12 @@
                 color: #403B4A;
                 text-decoration: none;
                 font-size: 14px;
+                font-weight: 500;
                 transition: color 0.3s ease;
             }
 
                 .forgot-password a:hover {
-                    color: #E7E9BB;
+                    color: #1a1a1a;
                     text-decoration: underline;
                 }
 
@@ -251,7 +306,8 @@
             }
 
                 .register-link a:hover {
-                    color: #E7E9BB;
+                    color: #1a1a1a;
+                    text-decoration: underline;
                 }
 
         /* Responsive */
@@ -384,12 +440,24 @@
 </head>
 <body>
     <div class="login-container">
+        <div class="back-home-bar">
+            <a href="@Url.Action("Index", "Home")" class="back-home-link">
+                <i class="fas fa-arrow-left"></i>
+                <span>Quay lại trang chủ</span>
+            </a>
+        </div>
         <div class="login-card">
             <div class="login-header">
                 <h2><i class="fas fa-shopping-bag"></i> Fashion Store</h2>
                 <p>Đăng nhập để tiếp tục mua sắm</p>
             </div>
             <div class="login-body">
+                @if (TempData["SuccessMessage"] != null)
+                {
+                    <div class="alert alert-success" role="alert" style="border-radius: 10px; padding: 12px 15px; margin-bottom: 18px;">
+                        <i class="fas fa-check-circle me-1"></i> @TempData["SuccessMessage"]
+                    </div>
+                }
                 @if (TempData["ErrorMessage"] != null)
                 {
                     <div class="alert alert-danger" role="alert" style="border-radius: 10px; padding: 12px 15px; margin-bottom: 18px;">
@@ -414,11 +482,14 @@
 
                     <div class="mb-3">
                         @Html.LabelFor(m => m.Password, new { @class = "form-label" })
-                        <div class="input-group">
+                        <div class="input-group password-input-group">
                             <span class="input-group-text">
                                 <i class="fas fa-lock"></i>
                             </span>
                             @Html.PasswordFor(m => m.Password, new { @class = "form-control", placeholder = "Nhập mật khẩu", required = "required", id = "Password" })
+                            <button type="button" class="password-toggle-btn" id="toggleLoginPassword" aria-label="Hiện hoặc ẩn mật khẩu">
+                                <i class="fas fa-eye"></i>
+                            </button>
                         </div>
                         @Html.ValidationMessageFor(m => m.Password, "", new { @class = "field-validation-error" })
                     </div>
@@ -450,11 +521,14 @@
 
                     if (!ViewData.ModelState.IsValid)
                     {
-                        var errors = ViewData.ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage);
+                        var errors = ViewData.ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage).Where(m => !string.IsNullOrWhiteSpace(m)).Distinct().ToList();
                         if (errors.Any())
                         {
-                            <div class="alert alert-danger mt-3" role="alert" style="border-radius: 10px; padding: 12px 15px; margin-top: 15px;">
-                                <i class="fas fa-exclamation-circle"></i> @string.Join("<br/>", errors)
+                            <div class="alert alert-danger mt-3 validation-summary-errors" role="alert" style="border-radius: 10px; padding: 12px 15px; margin-top: 15px;">
+                                @foreach (var err in errors)
+                                {
+                                    <div><i class="fas fa-exclamation-circle me-1"></i> @err</div>
+                                }
                             </div>
                         }
                     }
@@ -486,11 +560,22 @@
 
             const modelRememberMe = @(Model?.RememberMe == true ? "true" : "false");
 
-            // Đảm bảo checkbox được tích nếu RememberMe = true hoặc có username đã lưu
+            // Chỉ tích RememberMe khi model trả về RememberMe = true
             if (rememberMeCheckbox) {
-                if (modelRememberMe === true || (usernameInput && usernameInput.value.trim() !== '')) {
-                    rememberMeCheckbox.checked = true;
-                }
+                rememberMeCheckbox.checked = (modelRememberMe === true);
+            }
+
+            const toggleLoginPassword = document.getElementById('toggleLoginPassword');
+            if (toggleLoginPassword && passwordInput) {
+                toggleLoginPassword.addEventListener('click', function () {
+                    const isPwd = passwordInput.getAttribute('type') === 'password';
+                    passwordInput.setAttribute('type', isPwd ? 'text' : 'password');
+                    const icon = this.querySelector('i');
+                    if (icon) {
+                        icon.classList.toggle('fa-eye', !isPwd);
+                        icon.classList.toggle('fa-eye-slash', isPwd);
+                    }
+                });
             }
 
             // Validation rules

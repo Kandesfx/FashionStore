@@ -14,7 +14,7 @@
                             <h4 class="mb-0" style="font-size: 1.25rem;">
                                 <i class="fas fa-qrcode me-2"></i>Thanh toán chuyển khoản VietQR (SePay)
                             </h4>
-                            <span class="badge bg-warning text-dark">Đơn hàng #@Model.OrderId</span>
+                            <span class="badge bg-warning text-dark">Đơn hàng #@(string.IsNullOrEmpty(Model.OrderCode) ? FashionStore.Utilities.OrderCodeHelper.FormatOrderCode(Model.OrderId) : Model.OrderCode)</span>
                         </div>
                     </div>
 

@@ -43,7 +43,7 @@
                         <tr>
                             <td><strong>#RMA-@item.Id</strong></td>
                             <td>
-                                <a href="@Url.Action("Details", "AdminOrder", new { id = item.OrderId })">#@item.OrderId</a>
+                                <a href="@Url.Action("Details", "AdminOrder", new { id = item.OrderId })">#@FashionStore.Utilities.OrderCodeHelper.FormatOrderCode(item.OrderId)</a>
                             </td>
                             <td>@(item.Order?.User?.FullName ?? item.Order?.User?.Username ?? "N/A")</td>
                             <td>
