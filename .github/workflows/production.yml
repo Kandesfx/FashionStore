@@ -1,0 +1,75 @@
+name: FashionStore production
+on:
+  push:
+    branches: [codex/fashionstore-production]
+    paths:
+      - 'FashionStore/**'
+      - 'deploy/aws/**'
+      - '.github/workflows/production.yml'
+      - 'FashionStore.sln'
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: fashionstore-production
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'Kandesfx/FashionStore' && github.ref == 'refs/heads/codex/fashionstore-production'
+    runs-on: windows-2022
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: microsoft/setup-msbuild@6fb02220983dee41ce7ae257b6f4d8f9bf5ed4ce
+      - name: Restore .NET dependencies
+        run: |
+          nuget restore FashionStore.sln -NonInteractive -Verbosity quiet -PackagesDirectory packages
+          if ($LASTEXITCODE) {throw 'Restore failed'}
+      - name: Build the MVC site
+        run: ./deploy/aws/Build.ps1 -Destination "$env:RUNNER_TEMP\fashionstore"
+      - name: Obtain short-lived AWS permissions
+        uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708
+        with:
+          role-to-assume: ${{ vars.FS_ROLE }}
+          role-session-name: fashionstore-${{ github.run_id }}
+          aws-region: ap-southeast-1
+          mask-aws-account-id: true
+      - name: Publish to IIS and wait for application health
+        env:
+          FS_BUCKET: ${{ vars.FS_BUCKET }}
+          FS_SERVER: ${{ vars.FS_SERVER }}
+          FS_DOCUMENT: ${{ vars.FS_DOCUMENT }}
+        run: |
+          $ErrorActionPreference='Stop'
+          $id="$env:GITHUB_SHA-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          $zip="$env:RUNNER_TEMP\fashionstore\site.zip"
+          $hash=(Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          aws s3 cp $zip "s3://$env:FS_BUCKET/releases/$id.zip" --only-show-errors
+          if ($LASTEXITCODE) {throw 'Upload failed'}
+          aws ssm send-command --document-name $env:FS_DOCUMENT --instance-ids $env:FS_SERVER --parameters "Release=$id,Digest=$hash" --timeout-seconds 120 --query Command.CommandId --output text
+          if ($LASTEXITCODE) {throw 'Publish could not start'}
+          $until=(Get-Date).AddMinutes(12)
+          do {
+            Start-Sleep -Seconds 10
+            $check="$env:RUNNER_TEMP\release-status.txt"
+            aws s3 cp "s3://$env:FS_BUCKET/status/$id.txt" $check --quiet
+            if (!$LASTEXITCODE) {
+              if ((Get-Content $check -Raw).Trim() -ne 'Healthy') {throw 'Deployment failed. See the instance deployment log.'}
+              Write-Host 'IIS is serving this release.'
+              exit 0
+            }
+          } while ((Get-Date) -lt $until)
+          throw 'No release confirmation from IIS'
+      - name: Verify public HTTPS
+        if: vars.FS_SITE != ''
+        env:
+          FS_SITE: ${{ vars.FS_SITE }}
+        run: |
+          $page=Invoke-WebRequest -UseBasicParsing -Uri "https://$env:FS_SITE/Product" -TimeoutSec 60
+          if ($page.StatusCode -ne 200 -or $page.Content -notmatch 'Product/Details') {throw 'Catalogue unavailable'}

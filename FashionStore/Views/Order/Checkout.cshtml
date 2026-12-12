@@ -864,18 +864,21 @@
                                     </div>
                                 </label>
                             </div>
-                            <div class="payment-option">
-                                @Html.RadioButtonFor(m => m.PaymentMethod, "SePay", new { id = "payment-sepay" })
-                                <label for="payment-sepay" class="payment-label">
-                                    <div class="payment-icon">
-                                        <i class="fas fa-qrcode"></i>
-                                    </div>
-                                    <div class="payment-info">
-                                        <h5>Chuyển khoản ngân hàng (SePay VietQR)</h5>
-                                        <p>Quét mã QR ngân hàng, tự động xác nhận</p>
-                                    </div>
-                                </label>
-                            </div>
+                            @if (ViewBag.AllowTransfer == true)
+                            {
+                                <div class="payment-option">
+                                    @Html.RadioButtonFor(m => m.PaymentMethod, "SePay", new { id = "payment-sepay" })
+                                    <label for="payment-sepay" class="payment-label">
+                                        <div class="payment-icon">
+                                            <i class="fas fa-qrcode"></i>
+                                        </div>
+                                        <div class="payment-info">
+                                            <h5>Chuyển khoản ngân hàng (SePay VietQR)</h5>
+                                            <p>Quét mã QR ngân hàng, tự động xác nhận</p>
+                                        </div>
+                                    </label>
+                                </div>
+                            }
                         </div>
                         
                         @Html.ValidationMessageFor(m => m.PaymentMethod, "", new { @class = "text-danger" })

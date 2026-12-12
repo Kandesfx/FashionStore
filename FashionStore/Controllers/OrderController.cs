@@ -40,9 +40,19 @@ namespace FashionStore.Controllers
             _refundService = refundService;
         }
 
+        private static bool TransferAvailable()
+        {
+            var settings = System.Configuration.ConfigurationManager.AppSettings;
+            return settings["FashionStore:Production"] != "true" ||
+                (!string.IsNullOrWhiteSpace(settings["SePay:BankCode"]) &&
+                 !string.IsNullOrWhiteSpace(settings["SePay:AccountNumber"]) &&
+                 !string.IsNullOrWhiteSpace(settings["SePay:WebhookApiKey"]));
+        }
+
         // GET: Order/Checkout
         public ActionResult Checkout()
         {
+            ViewBag.AllowTransfer = TransferAvailable();
             var userId = GetCurrentUserId();
             var cart = _cartService.GetCartViewModel(userId);
             ApplyCouponToCart(userId, cart);
@@ -78,6 +88,10 @@ namespace FashionStore.Controllers
         [ValidateAntiForgeryToken]
         public ActionResult Checkout(CheckoutViewModel model)
         {
+            var allowTransfer = TransferAvailable();
+            ViewBag.AllowTransfer = allowTransfer;
+            if (model != null && model.PaymentMethod != "COD" && !(allowTransfer && model.PaymentMethod == "SePay"))
+                ModelState.AddModelError("PaymentMethod", "Vui lòng chọn phương thức thanh toán đang được hỗ trợ.");
             if (!ModelState.IsValid)
             {
                 var userId = GetCurrentUserId();
