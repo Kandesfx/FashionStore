@@ -464,7 +464,8 @@
                     </div>
                 }
 
-                @if (!ViewData.ModelState.IsValid && ViewData.ModelState.Count > 0)
+                @if (!String.IsNullOrWhiteSpace(System.Configuration.ConfigurationManager.AppSettings["SmtpUsername"]) &&
+                     !String.IsNullOrWhiteSpace(System.Configuration.ConfigurationManager.AppSettings["SmtpPassword"]))
                 {
                     <div class="forgot-password" style="text-align: right; margin-top: 12px;">
                         <a href="@Url.Action("ForgotPassword", "Account")"><i class="fas fa-key"></i> Quên mật khẩu?</a>

@@ -23,10 +23,10 @@ jobs:
       run:
         shell: powershell
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: microsoft/setup-msbuild@6fb02220983dee41ce7ae257b6f4d8f9bf5ed4ce
+      - uses: microsoft/setup-msbuild@30375c66a4eea26614e0d39710365f22f8b0af57 # v3
       - name: Restore .NET dependencies
         run: |
           nuget restore FashionStore.sln -NonInteractive -Verbosity quiet -PackagesDirectory packages
@@ -34,7 +34,7 @@ jobs:
       - name: Build the MVC site
         run: ./deploy/aws/Build.ps1 -Destination "$env:RUNNER_TEMP\fashionstore"
       - name: Obtain short-lived AWS permissions
-        uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
           role-to-assume: ${{ vars.FS_ROLE }}
           role-session-name: fashionstore-${{ github.run_id }}

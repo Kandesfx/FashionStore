@@ -119,6 +119,12 @@ namespace FashionStore.Services.Implementations
                 return new SePayWebhookResult { Success = true, Message = "Bỏ qua giao dịch không phải tiền vào" };
             }
 
+            if (!string.Equals(payload.AccountNumber?.Trim(), _accountNumber, StringComparison.Ordinal) ||
+                (string.IsNullOrWhiteSpace(_accountNumber) && ConfigurationManager.AppSettings["FashionStore:Production"] == "true"))
+            {
+                return new SePayWebhookResult { Success = true, Message = "Bỏ qua giao dịch của tài khoản khác" };
+            }
+
             var transactionId = payload.Id.ToString(CultureInfo.InvariantCulture);
 
             // Idempotency: chống xử lý trùng cùng một giao dịch SePay
@@ -151,6 +157,11 @@ namespace FashionStore.Services.Implementations
                     OrderId = orderId,
                     Message = "Không tìm thấy đơn hàng tương ứng"
                 };
+            }
+
+            if (!string.Equals(order.PaymentMethod, "SePay", StringComparison.OrdinalIgnoreCase))
+            {
+                return new SePayWebhookResult { Success = true, Message = "Đơn hàng dùng phương thức thanh toán khác" };
             }
 
             if (!string.Equals(order.Status, "Pending", StringComparison.OrdinalIgnoreCase))
