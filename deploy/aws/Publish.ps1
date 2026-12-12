@@ -1,12 +1,11 @@
 param(
-    [Parameter(Mandatory)][string]$Bucket,
     [Parameter(Mandatory)][ValidatePattern('^[a-f0-9]{40}-[0-9]+-[0-9]+$')][string]$Release,
     [Parameter(Mandatory)][ValidatePattern('^[a-f0-9]{64}$')][string]$Digest
 )
 $ErrorActionPreference='Stop'
 $ProgressPreference='SilentlyContinue'
 $homeDir='C:\FashionStore'
-$pack="$homeDir\$Release.zip"
+$pack="$homeDir\incoming"
 $stage="$homeDir\releases\$Release"
 $status='Failed'
 $old=$null
@@ -24,7 +23,6 @@ try{
     if (Test-Path $stage){throw 'This release already exists'}
     $sql=(Get-Content "$homeDir\sql-instance.txt" -Raw).Trim()
     $siteHost=(Get-Content "$homeDir\hostname.txt" -Raw).Trim()
-    Read-S3Object -BucketName $Bucket -Key "releases/$Release.zip" -File $pack -Region ap-southeast-1 | Out-Null
     if ((Get-FileHash $pack -Algorithm SHA256).Hash -ne $Digest){throw 'Checksum mismatch'}
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     [IO.Compression.ZipFile]::ExtractToDirectory($pack,$stage)
@@ -51,6 +49,7 @@ try{
     if((Get-Website -Name $siteName).State -ne 'Started'){Start-Website $siteName}
     Confirm-Application 'http://127.0.0.1:8124'
     Set-Content "$homeDir\current-release.txt" $Release -Encoding ASCII
+    Set-Content "$stage\release.txt" $Release -Encoding ASCII
     $status='Healthy'
 }catch{
     $_ | Out-String | Add-Content "$homeDir\publish.log"
@@ -58,7 +57,6 @@ try{
     elseif ($changed){Stop-Website $siteName}
     throw
 }finally{
-    if(Test-Path -LiteralPath $pack){Remove-Item -LiteralPath $pack -Force}
-    Write-S3Object -BucketName $Bucket -Key "status/$Release.txt" -Content $status -Region ap-southeast-1 | Out-Null
+    if(Test-Path -LiteralPath $pack -PathType Leaf){Remove-Item -LiteralPath $pack -Force}
 }
 Write-Output $status

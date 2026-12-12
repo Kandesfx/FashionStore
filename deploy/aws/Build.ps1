@@ -39,7 +39,7 @@ foreach($cs in $cfg.configuration.connectionStrings.add){
     }else{throw 'Unexpected connection'}
 }
 foreach($row in $cfg.configuration.appSettings.add){
-    if($row.key -notin 'webpages:Version','webpages:Enabled','ClientValidationEnabled','UnobtrusiveJavaScriptEnabled','SePay:OrderPrefix'){$row.value=''}
+    if($row.key -notin 'webpages:Version','webpages:Enabled','ClientValidationEnabled','UnobtrusiveJavaScriptEnabled','SePay:OrderPrefix','SmtpPort','SmtpEnableSsl'){$row.value=''}
 }
 $cfg.configuration.'system.web'.compilation.SetAttribute('debug','false')
 $cfg.configuration.'system.web'.customErrors.SetAttribute('mode','RemoteOnly')

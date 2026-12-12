@@ -57,9 +57,6 @@ Resources:
               - Effect: Allow
                 Action: s3:GetObject
                 Resource: [!Sub '${Artifacts.Arn}/releases/*', !Sub '${Artifacts.Arn}/setup/*']
-              - Effect: Allow
-                Action: s3:PutObject
-                Resource: !Sub '${Artifacts.Arn}/status/*'
   ServerProfile:
     Type: AWS::IAM::InstanceProfile
     Properties:
@@ -129,14 +126,20 @@ Resources:
             type: String
             allowedPattern: '^[a-f0-9]{64}$'
         mainSteps:
+          - name: RetrieveSite
+            action: aws:downloadContent
+            inputs:
+              sourceType: S3
+              sourceInfo: !Sub '{"path":"https://${Artifacts}.s3.${AWS::Region}.amazonaws.com/releases/{{ Release }}.zip"}'
+              destinationPath: 'C:\FashionStore\incoming'
           - name: UpdateSite
             action: aws:runPowerShellScript
             inputs:
               timeoutSeconds: '900'
               runCommand:
-                - !Sub |
+                - |
                     $ErrorActionPreference='Stop'
-                    & C:\FashionStore\Publish.ps1 -Bucket '${Artifacts}' -Release '{{ Release }}' -Digest '{{ Digest }}'
+                    & C:\FashionStore\Publish.ps1 -Release '{{ Release }}' -Digest '{{ Digest }}'
   GithubRole:
     Type: AWS::IAM::Role
     Properties:
@@ -159,9 +162,6 @@ Resources:
               - Effect: Allow
                 Action: s3:PutObject
                 Resource: !Sub '${Artifacts.Arn}/releases/*'
-              - Effect: Allow
-                Action: s3:GetObject
-                Resource: !Sub '${Artifacts.Arn}/status/*'
               - Effect: Allow
                 Action: ssm:SendCommand
                 Resource:

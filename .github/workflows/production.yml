@@ -45,6 +45,7 @@ jobs:
           FS_BUCKET: ${{ vars.FS_BUCKET }}
           FS_SERVER: ${{ vars.FS_SERVER }}
           FS_DOCUMENT: ${{ vars.FS_DOCUMENT }}
+          FS_SITE: ${{ vars.FS_SITE }}
         run: |
           $ErrorActionPreference='Stop'
           $id="$env:GITHUB_SHA-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
@@ -57,13 +58,13 @@ jobs:
           $until=(Get-Date).AddMinutes(12)
           do {
             Start-Sleep -Seconds 10
-            $check="$env:RUNNER_TEMP\release-status.txt"
-            aws s3 cp "s3://$env:FS_BUCKET/status/$id.txt" $check --quiet
-            if (!$LASTEXITCODE) {
-              if ((Get-Content $check -Raw).Trim() -ne 'Healthy') {throw 'Deployment failed. See the instance deployment log.'}
-              Write-Host 'IIS is serving this release.'
-              exit 0
-            }
+            try {
+              $check=Invoke-WebRequest -UseBasicParsing -Uri "https://$env:FS_SITE/release.txt" -TimeoutSec 20
+              if ($check.StatusCode -eq 200 -and ([string]$check.Content).Trim() -eq $id) {
+                Write-Host 'IIS is serving this release.'
+                exit 0
+              }
+            } catch { Write-Host 'Waiting for the new site to start.' }
           } while ((Get-Date) -lt $until)
           throw 'No release confirmation from IIS'
       - name: Verify public HTTPS
