@@ -419,14 +419,26 @@
 
             <div class="card">
                 <div class="section-title">Tóm tắt thanh toán</div>
+                @{
+                    var subtotal = Model.OrderDetails != null && Model.OrderDetails.Any()
+                        ? Model.OrderDetails.Sum(d => d.SubTotal)
+                        : Math.Max(0, Model.TotalAmount - Model.ShippingFee + Model.DiscountAmount);
+                }
                 <div class="summary-list">
                     <div class="summary-row">
                         <span>Tạm tính</span>
-                        <span>@Model.TotalAmount.ToString("N0") đ</span>
+                        <span>@subtotal.ToString("N0") đ</span>
                     </div>
+                    @if (Model.DiscountAmount > 0)
+                    {
+                        <div class="summary-row">
+                            <span>Giảm giá@(!string.IsNullOrWhiteSpace(Model.CouponCode) ? $" ({Model.CouponCode})" : "")</span>
+                            <span style="color: #2ecc71;">-@Model.DiscountAmount.ToString("N0") đ</span>
+                        </div>
+                    }
                     <div class="summary-row">
                         <span>Phí vận chuyển</span>
-                        <span>0 đ</span>
+                        <span>@Model.ShippingFee.ToString("N0") đ</span>
                     </div>
                     <div class="summary-row total">
                         <span>Tổng cộng</span>

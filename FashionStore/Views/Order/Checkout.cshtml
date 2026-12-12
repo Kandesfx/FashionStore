@@ -807,6 +807,10 @@
                                                 class="btn btn-sm btn-outline-secondary text-start saved-address-btn"
                                                 data-name="@addr.RecipientName"
                                                 data-phone="@addr.Phone"
+                                                data-street="@addr.StreetAddress"
+                                                data-province="@addr.Province"
+                                                data-district="@addr.District"
+                                                data-ward="@addr.Ward"
                                                 data-address="@addrLine">
                                             <strong>@addr.RecipientName</strong> - @addr.Phone
                                             @if (addr.IsDefault) { <span class="badge bg-warning text-dark ms-1">Mặc định</span> }
@@ -836,11 +840,112 @@
                             </div>
                         </div>
 
+                        @Html.HiddenFor(m => m.ProvinceId, new { id = "ProvinceId" })
+                        @Html.HiddenFor(m => m.ProvinceName, new { id = "ProvinceName" })
+                        @Html.HiddenFor(m => m.DistrictId, new { id = "DistrictId" })
+                        @Html.HiddenFor(m => m.DistrictName, new { id = "DistrictName" })
+                        @Html.HiddenFor(m => m.WardCode, new { id = "WardCode" })
+                        @Html.HiddenFor(m => m.WardName, new { id = "WardName" })
+                        @Html.HiddenFor(m => m.ShippingAddress, new { id = "ShippingAddress" })
+
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="form-label" for="ProvinceSelect">Tỉnh / Thành phố <span class="required-mark">*</span></label>
+                                    <select id="ProvinceSelect" class="form-control form-select">
+                                        <option value="">-- Chọn Tỉnh/Thành phố --</option>
+                                    </select>
+                                    @Html.ValidationMessageFor(m => m.ProvinceName, "", new { @class = "text-danger" })
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="form-label" for="DistrictSelect">Quận / Huyện <span class="required-mark">*</span></label>
+                                    <select id="DistrictSelect" class="form-control form-select" disabled>
+                                        <option value="">-- Chọn Quận/Huyện --</option>
+                                    </select>
+                                    @Html.ValidationMessageFor(m => m.DistrictName, "", new { @class = "text-danger" })
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="form-label" for="WardSelect">Phường / Xã <span class="required-mark">*</span></label>
+                                    <select id="WardSelect" class="form-control form-select" disabled>
+                                        <option value="">-- Chọn Phường/Xã --</option>
+                                    </select>
+                                    @Html.ValidationMessageFor(m => m.WardName, "", new { @class = "text-danger" })
+                                </div>
+                            </div>
+                        </div>
+
                         <div class="form-group">
-                            @Html.LabelFor(m => m.ShippingAddress, new { @class = "form-label" })
+                            @Html.LabelFor(m => m.StreetAddress, new { @class = "form-label" })
                             <span class="required-mark">*</span>
-                            @Html.TextAreaFor(m => m.ShippingAddress, new { @class = "form-control", rows = 3, placeholder = "Số nhà, tên đường, phường/xã, quận/huyện, tỉnh/thành phố" })
-                            @Html.ValidationMessageFor(m => m.ShippingAddress, "", new { @class = "text-danger" })
+                            @Html.TextBoxFor(m => m.StreetAddress, new { @class = "form-control", id = "StreetAddress", placeholder = "Số nhà, tên đường, tòa nhà..." })
+                            @Html.ValidationMessageFor(m => m.StreetAddress, "", new { @class = "text-danger" })
+                        </div>
+
+                        <!-- Delivery Mode -->
+                        @{
+                            var shippingStatus = ViewBag.ShippingStatus as FashionStore.Models.Shipping.ShippingProviderStatus;
+                            var isGhn = shippingStatus != null && shippingStatus.IsGhnConfigured;
+                        }
+                        <div class="form-section-title" style="margin-top: 35px;">
+                            <div class="form-section-icon">
+                                <i class="fas fa-truck"></i>
+                            </div>
+                            @(isGhn ? "Đơn Vị Vận Chuyển" : "Gói Vận Chuyển")
+                        </div>
+
+                        @if (isGhn)
+                        {
+                            <div class="payment-methods" style="grid-template-columns: 1fr; margin-bottom: 15px;">
+                                <div class="payment-option">
+                                    @Html.RadioButtonFor(m => m.DeliveryMode, "standard", new { id = "delivery-standard", @class = "delivery-mode-radio", @checked = "checked" })
+                                    <label for="delivery-standard" class="payment-label">
+                                        <div class="payment-icon">
+                                            <i class="fas fa-shipping-fast"></i>
+                                        </div>
+                                        <div class="payment-info">
+                                            <h5>Giao Hàng Nhanh (GHN)</h5>
+                                            <p>Cước phí và thời gian giao dự kiến được tính trực tiếp từ GHN theo địa chỉ nhận hàng</p>
+                                        </div>
+                                    </label>
+                                </div>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="payment-methods" style="margin-bottom: 15px;">
+                                <div class="payment-option">
+                                    @Html.RadioButtonFor(m => m.DeliveryMode, "standard", new { id = "delivery-standard", @class = "delivery-mode-radio" })
+                                    <label for="delivery-standard" class="payment-label">
+                                        <div class="payment-icon">
+                                            <i class="fas fa-box"></i>
+                                        </div>
+                                        <div class="payment-info">
+                                            <h5>Giao tiêu chuẩn</h5>
+                                            <p>Tiết kiệm chi phí, giao toàn quốc</p>
+                                        </div>
+                                    </label>
+                                </div>
+                                <div class="payment-option">
+                                    @Html.RadioButtonFor(m => m.DeliveryMode, "express", new { id = "delivery-express", @class = "delivery-mode-radio" })
+                                    <label for="delivery-express" class="payment-label">
+                                        <div class="payment-icon">
+                                            <i class="fas fa-bolt"></i>
+                                        </div>
+                                        <div class="payment-info">
+                                            <h5>Giao nhanh</h5>
+                                            <p>Ưu tiên xử lý &amp; rút ngắn thời gian giao</p>
+                                        </div>
+                                    </label>
+                                </div>
+                            </div>
+                        }
+                        <div class="small text-muted mb-4" id="originShippingHint">
+                            <i class="fas fa-warehouse me-1"></i>
+                            Xuất kho từ <strong>@(shippingStatus?.OriginLabel ?? "Quận Tân Phú, TP. Hồ Chí Minh")</strong> — Phí vận chuyển được tính tự động theo địa chỉ &amp; khối lượng đơn hàng.
                         </div>
 
                         <!-- Payment Method -->
@@ -913,7 +1018,8 @@
                     @if (ViewBag.Cart != null)
                     {
                         var cart = (FashionStore.Models.ViewModels.CartViewModel)ViewBag.Cart;
-                        var shipping = cart.TotalAmount >= 500000 ? 0 : 30000;
+                        var initialShipping = ViewBag.InitialShipping as FashionStore.Models.Shipping.ShippingFeeResult;
+                        var shipping = initialShipping != null ? initialShipping.Fee : 30000m;
                         var payable = Math.Max(0, cart.TotalAmount - cart.DiscountAmount + shipping);
 
                         <!-- Order Items -->
@@ -938,7 +1044,7 @@
                         <!-- Price Summary -->
                         <div class="summary-row">
                             <span class="summary-label">Tạm tính</span>
-                            <span class="summary-value">@cart.TotalAmount.ToString("N0")đ</span>
+                            <span class="summary-value" id="subtotalDisplay">@cart.TotalAmount.ToString("N0")đ</span>
                         </div>
                         if (cart.DiscountAmount > 0)
                         {
@@ -947,21 +1053,26 @@
                                 <span class="summary-value">-@cart.DiscountAmount.ToString("N0")đ</span>
                             </div>
                         }
-                        <div class="summary-row">
-                            <span class="summary-label">Phí vận chuyển</span>
-                            @if (shipping == 0)
-                            {
-                                <span class="summary-value" style="color: #2ecc71;">Miễn phí</span>
-                            }
-                            else
-                            {
-                                <span class="summary-value">@shipping.ToString("N0")đ</span>
-                            }
+                        <div class="summary-row" style="align-items: flex-start;">
+                            <div>
+                                <span class="summary-label">Phí vận chuyển</span>
+                                <div class="small text-muted" id="shippingMetaText" style="font-size: 12px; margin-top: 3px;">
+                                    @if (initialShipping != null)
+                                    {
+                                        @($"{initialShipping.ServiceName} • {initialShipping.EstimatedDeliveryText} ({initialShipping.WeightGrams}g)")
+                                    }
+                                    else
+                                    {
+                                        @:Chọn địa chỉ để tính phí chính xác
+                                    }
+                                </div>
+                            </div>
+                            <span class="summary-value" id="shippingFeeDisplay">@shipping.ToString("N0")đ</span>
                         </div>
 
                         <div class="summary-total">
                             <span class="total-label">Tổng cộng</span>
-                            <span class="total-value">@payable.ToString("N0")đ</span>
+                            <span class="total-value" id="grandTotalDisplay">@payable.ToString("N0")đ</span>
                         </div>
 
                         <!-- Security Notice -->
@@ -997,9 +1108,243 @@
                     if (!$('input[name="PaymentMethod"]:checked').length) {
                         $('#payment-cod').prop('checked', true);
                     }
+                    if (!$('input[name="DeliveryMode"]:checked').length) {
+                        $('#delivery-standard').prop('checked', true);
+                    }
+
+                    var initialProvinceName = @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(Model.ProvinceName ?? ""));
+                    var initialDistrictName = @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(Model.DistrictName ?? ""));
+                    var initialWardName = @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(Model.WardName ?? ""));
+
+                    var $province = $('#ProvinceSelect');
+                    var $district = $('#DistrictSelect');
+                    var $ward = $('#WardSelect');
+                    var pendingDistrictName = initialDistrictName;
+                    var pendingWardName = initialWardName;
+                    var feeRequest = null;
+                    var feeTimer = null;
+
+                    function normalizeVn(str) {
+                        if (!str) return '';
+                        return str.toString().trim().toLowerCase()
+                            .replace(/đ/g, 'd')
+                            .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+                            .replace(/[^a-z0-9\s]/g, ' ')
+                            .replace(/\s+/g, ' ')
+                            .trim();
+                    }
+
+                    function stripAdminPrefix(norm) {
+                        return norm
+                            .replace(/^(thanh pho|tinh|quan|huyen|thi xa|thi tran|phuong|xa|tp)\s+/g, '')
+                            .trim();
+                    }
+
+                    function findMatchingOptionValue($select, targetName) {
+                        var normTarget = normalizeVn(targetName);
+                        if (!normTarget) return '';
+                        var strippedTarget = stripAdminPrefix(normTarget);
+
+                        var exactMatch = '';
+                        var strippedMatch = '';
+                        var partialMatch = '';
+
+                        $select.find('option').each(function() {
+                            var val = $(this).val();
+                            if (!val) return;
+                            var text = $(this).text();
+                            var normOpt = normalizeVn(text);
+                            var strippedOpt = stripAdminPrefix(normOpt);
+
+                            if (!exactMatch && normOpt === normTarget) {
+                                exactMatch = val;
+                            }
+                            if (!strippedMatch && strippedOpt === strippedTarget) {
+                                strippedMatch = val;
+                            }
+                            if (!partialMatch && (normOpt.indexOf(strippedTarget) !== -1 || strippedTarget.indexOf(strippedOpt) !== -1)) {
+                                partialMatch = val;
+                            }
+                        });
+
+                        return exactMatch || strippedMatch || partialMatch || '';
+                    }
+
+                    function formatMoney(amount) {
+                        return Math.round(amount || 0).toLocaleString('vi-VN') + 'đ';
+                    }
+
+                    function syncHiddenAddressFields() {
+                        var pId = $province.val() || '';
+                        var pName = pId ? $province.find('option:selected').text().trim() : '';
+                        var dId = $district.val() || '';
+                        var dName = dId ? $district.find('option:selected').text().trim() : '';
+                        var wCode = $ward.val() || '';
+                        var wName = wCode ? $ward.find('option:selected').text().trim() : '';
+                        var street = ($('#StreetAddress').val() || '').trim();
+
+                        $('#ProvinceId').val(pId);
+                        $('#ProvinceName').val(pName);
+                        $('#DistrictId').val(dId);
+                        $('#DistrictName').val(dName);
+                        $('#WardCode').val(wCode);
+                        $('#WardName').val(wName);
+
+                        var parts = [street, wName, dName, pName].filter(function(x) { return !!x; });
+                        $('#ShippingAddress').val(parts.join(', '));
+                    }
+
+                    function scheduleCalculateShippingFee() {
+                        syncHiddenAddressFields();
+                        if (feeTimer) clearTimeout(feeTimer);
+                        feeTimer = setTimeout(calculateShippingFee, 120);
+                    }
+
+                    function calculateShippingFee() {
+                        syncHiddenAddressFields();
+                        var token = $('input[name="__RequestVerificationToken"]').first().val();
+                        var mode = $('input[name="DeliveryMode"]:checked').val() || 'standard';
+
+                        if (feeRequest && feeRequest.readyState !== 4) {
+                            feeRequest.abort();
+                        }
+
+                        $('#shippingFeeDisplay').text('Đang tính...');
+
+                        feeRequest = $.ajax({
+                            url: '@Url.Action("CalculateFee", "Shipping")',
+                            type: 'POST',
+                            data: {
+                                __RequestVerificationToken: token,
+                                toProvinceId: $('#ProvinceId').val() || null,
+                                toProvinceName: $('#ProvinceName').val() || '',
+                                toDistrictId: $('#DistrictId').val() || null,
+                                toDistrictName: $('#DistrictName').val() || '',
+                                toWardCode: $('#WardCode').val() || '',
+                                toWardName: $('#WardName').val() || '',
+                                deliveryMode: mode
+                            },
+                            success: function(res) {
+                                if (res && res.success) {
+                                    $('#shippingFeeDisplay').text(formatMoney(res.shippingFee));
+                                    $('#grandTotalDisplay').text(formatMoney(res.grandTotal));
+                                    var metaParts = [];
+                                    if (res.serviceName) metaParts.push(res.serviceName);
+                                    if (res.estimatedDelivery) metaParts.push(res.estimatedDelivery);
+                                    if (res.weightGrams) metaParts.push(res.weightGrams + 'g');
+                                    $('#shippingMetaText').text(metaParts.join(' • '));
+                                }
+                            },
+                            error: function(xhr, status) {
+                                if (status !== 'abort') {
+                                    $('#shippingMetaText').text('Không thể cập nhật phí ship tự động, sẽ áp dụng khi đặt hàng.');
+                                }
+                            }
+                        });
+                    }
+
+                    function loadWards(districtId, targetWardName) {
+                        $ward.prop('disabled', true).html('<option value="">Đang tải Phường/Xã...</option>');
+                        if (!districtId) {
+                            $ward.html('<option value="">-- Chọn Phường/Xã --</option>');
+                            scheduleCalculateShippingFee();
+                            return;
+                        }
+
+                        $.getJSON('@Url.Action("Wards", "Shipping")', { districtId: districtId }, function(res) {
+                            var html = '<option value="">-- Chọn Phường/Xã --</option>';
+                            if (res && res.success && res.data) {
+                                $.each(res.data, function(_, item) {
+                                    var val = item.Code || item.Id;
+                                    html += '<option value="' + $('<div/>').text(val).html() + '">' + $('<div/>').text(item.Name).html() + '</option>';
+                                });
+                            }
+                            $ward.html(html).prop('disabled', false);
+
+                            if (targetWardName) {
+                                var matched = findMatchingOptionValue($ward, targetWardName);
+                                if (matched) {
+                                    $ward.val(matched);
+                                }
+                            }
+                            scheduleCalculateShippingFee();
+                        });
+                    }
+
+                    function loadDistricts(provinceId, targetDistrictName, targetWardName) {
+                        $district.prop('disabled', true).html('<option value="">Đang tải Quận/Huyện...</option>');
+                        $ward.prop('disabled', true).html('<option value="">-- Chọn Phường/Xã --</option>');
+
+                        if (!provinceId) {
+                            $district.html('<option value="">-- Chọn Quận/Huyện --</option>');
+                            scheduleCalculateShippingFee();
+                            return;
+                        }
+
+                        $.getJSON('@Url.Action("Districts", "Shipping")', { provinceId: provinceId }, function(res) {
+                            var html = '<option value="">-- Chọn Quận/Huyện --</option>';
+                            if (res && res.success && res.data) {
+                                $.each(res.data, function(_, item) {
+                                    html += '<option value="' + item.Id + '">' + $('<div/>').text(item.Name).html() + '</option>';
+                                });
+                            }
+                            $district.html(html).prop('disabled', false);
+
+                            if (targetDistrictName) {
+                                var matched = findMatchingOptionValue($district, targetDistrictName);
+                                if (matched) {
+                                    $district.val(matched);
+                                    loadWards(matched, targetWardName);
+                                    return;
+                                }
+                            }
+                            scheduleCalculateShippingFee();
+                        });
+                    }
+
+                    function loadProvinces(targetProvinceName, targetDistrictName, targetWardName) {
+                        $.getJSON('@Url.Action("Provinces", "Shipping")', function(res) {
+                            var html = '<option value="">-- Chọn Tỉnh/Thành phố --</option>';
+                            if (res && res.success && res.data) {
+                                $.each(res.data, function(_, item) {
+                                    html += '<option value="' + item.Id + '">' + $('<div/>').text(item.Name).html() + '</option>';
+                                });
+                            }
+                            $province.html(html);
+
+                            if (targetProvinceName) {
+                                var matched = findMatchingOptionValue($province, targetProvinceName);
+                                if (matched) {
+                                    $province.val(matched);
+                                    loadDistricts(matched, targetDistrictName, targetWardName);
+                                    return;
+                                }
+                            }
+                            syncHiddenAddressFields();
+                        });
+                    }
+
+                    $province.on('change', function() {
+                        pendingDistrictName = '';
+                        pendingWardName = '';
+                        loadDistricts($(this).val(), '', '');
+                    });
+
+                    $district.on('change', function() {
+                        pendingWardName = '';
+                        loadWards($(this).val(), '');
+                    });
+
+                    $ward.on('change', function() {
+                        scheduleCalculateShippingFee();
+                    });
+
+                    $('#StreetAddress').on('input', syncHiddenAddressFields);
+                    $('.delivery-mode-radio').on('change', scheduleCalculateShippingFee);
 
                     // Form validation
                     $('form').submit(function(e) {
+                        syncHiddenAddressFields();
                         var isValid = true;
                         var errors = [];
 
@@ -1013,8 +1358,23 @@
                             isValid = false;
                         }
 
-                        if (!$('#ShippingAddress').val().trim()) {
-                            errors.push('Vui lòng nhập địa chỉ giao hàng');
+                        if (!$('#ProvinceName').val().trim()) {
+                            errors.push('Vui lòng chọn Tỉnh/Thành phố');
+                            isValid = false;
+                        }
+
+                        if (!$('#DistrictName').val().trim()) {
+                            errors.push('Vui lòng chọn Quận/Huyện');
+                            isValid = false;
+                        }
+
+                        if (!$('#WardName').val().trim()) {
+                            errors.push('Vui lòng chọn Phường/Xã');
+                            isValid = false;
+                        }
+
+                        if (!$('#StreetAddress').val().trim()) {
+                            errors.push('Vui lòng nhập số nhà, tên đường');
                             isValid = false;
                         }
 
@@ -1039,12 +1399,28 @@
 
                     // Chọn nhanh từ sổ địa chỉ
                     $('.saved-address-btn').on('click', function() {
-                        $('#FullName').val($(this).data('name') || '');
-                        $('#Phone').val($(this).data('phone') || '');
-                        $('#ShippingAddress').val($(this).data('address') || '');
+                        var $btn = $(this);
+                        $('#FullName').val($btn.data('name') || '');
+                        $('#Phone').val($btn.data('phone') || '');
+                        $('#StreetAddress').val($btn.data('street') || '');
+
+                        var prov = $btn.data('province') || '';
+                        var dist = $btn.data('district') || '';
+                        var ward = $btn.data('ward') || '';
+
                         $('.saved-address-btn').removeClass('btn-dark text-white').addClass('btn-outline-secondary');
-                        $(this).removeClass('btn-outline-secondary').addClass('btn-dark text-white');
+                        $btn.removeClass('btn-outline-secondary').addClass('btn-dark text-white');
+
+                        var matchedProv = findMatchingOptionValue($province, prov);
+                        if (matchedProv) {
+                            $province.val(matchedProv);
+                            loadDistricts(matchedProv, dist, ward);
+                        } else {
+                            loadProvinces(prov, dist, ward);
+                        }
                     });
+
+                    loadProvinces(initialProvinceName, pendingDistrictName, pendingWardName);
                 });
             }
 

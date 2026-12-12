@@ -224,7 +224,7 @@ namespace FashionStore.Services.Implementations
                 }).ToList();
 
             var totalAmount = items.Sum(i => i.SubTotal);
-            var shippingFee = totalAmount >= 500000 ? 0 : (items.Any() ? 30000 : 0);
+            var shippingFee = 0m;
 
             return new CartViewModel
             {

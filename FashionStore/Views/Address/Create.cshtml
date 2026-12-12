@@ -30,16 +30,25 @@
                         @Html.ValidationMessageFor(m => m.StreetAddress, "", new { @class = "text-danger" })
                     </div>
                     <div class="col-md-4">
-                        @Html.LabelFor(m => m.Ward, new { @class = "form-label" })
-                        @Html.TextBoxFor(m => m.Ward, new { @class = "form-control", placeholder = "Phường/Xã" })
+                        @Html.LabelFor(m => m.Province, new { @class = "form-label" })
+                        @Html.HiddenFor(m => m.Province, new { id = "Province" })
+                        <select id="ProvinceSelect" class="form-select">
+                            <option value="">-- Chọn Tỉnh/TP --</option>
+                        </select>
                     </div>
                     <div class="col-md-4">
                         @Html.LabelFor(m => m.District, new { @class = "form-label" })
-                        @Html.TextBoxFor(m => m.District, new { @class = "form-control", placeholder = "Quận/Huyện" })
+                        @Html.HiddenFor(m => m.District, new { id = "District" })
+                        <select id="DistrictSelect" class="form-select" disabled>
+                            <option value="">-- Chọn Quận/Huyện --</option>
+                        </select>
                     </div>
                     <div class="col-md-4">
-                        @Html.LabelFor(m => m.Province, new { @class = "form-label" })
-                        @Html.TextBoxFor(m => m.Province, new { @class = "form-control", placeholder = "Tỉnh/TP" })
+                        @Html.LabelFor(m => m.Ward, new { @class = "form-label" })
+                        @Html.HiddenFor(m => m.Ward, new { id = "Ward" })
+                        <select id="WardSelect" class="form-select" disabled>
+                            <option value="">-- Chọn Phường/Xã --</option>
+                        </select>
                     </div>
                     <div class="col-md-6">
                         @Html.LabelFor(m => m.AddressType, new { @class = "form-label" })
@@ -61,3 +70,128 @@
         </div>
     </div>
 </section>
+
+@section scripts {
+<script>
+    (function () {
+        var provinceSelect = document.getElementById('ProvinceSelect');
+        var districtSelect = document.getElementById('DistrictSelect');
+        var wardSelect = document.getElementById('WardSelect');
+        var provinceInput = document.getElementById('Province');
+        var districtInput = document.getElementById('District');
+        var wardInput = document.getElementById('Ward');
+
+        function norm(s) {
+            return (s || '').toString().trim().toLowerCase()
+                .replace(/đ/g, 'd').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+                .replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+        }
+        function stripPrefix(n) {
+            return n.replace(/^(thanh pho|tinh|quan|huyen|thi xa|thi tran|phuong|xa|tp)\s+/g, '').trim();
+        }
+        function findMatch(selectEl, target) {
+            var nt = norm(target);
+            if (!nt) return '';
+            var st = stripPrefix(nt);
+            for (var i = 0; i < selectEl.options.length; i++) {
+                var o = selectEl.options[i];
+                if (!o.value) continue;
+                var no = norm(o.text);
+                if (no === nt || stripPrefix(no) === st) return o.value;
+            }
+            return '';
+        }
+        function syncInputs() {
+            provinceInput.value = provinceSelect.value ? provinceSelect.options[provinceSelect.selectedIndex].text : '';
+            districtInput.value = districtSelect.value ? districtSelect.options[districtSelect.selectedIndex].text : '';
+            wardInput.value = wardSelect.value ? wardSelect.options[wardSelect.selectedIndex].text : '';
+        }
+        function loadWards(districtId, initialWard) {
+            wardSelect.disabled = true;
+            wardSelect.innerHTML = '<option value="">Đang tải...</option>';
+            if (!districtId) {
+                wardSelect.innerHTML = '<option value="">-- Chọn Phường/Xã --</option>';
+                syncInputs();
+                return;
+            }
+            fetch('@Url.Action("Wards", "Shipping")?districtId=' + encodeURIComponent(districtId))
+                .then(function (r) { return r.json(); })
+                .then(function (res) {
+                    wardSelect.innerHTML = '<option value="">-- Chọn Phường/Xã --</option>';
+                    if (res && res.success && res.data) {
+                        res.data.forEach(function (w) {
+                            var opt = document.createElement('option');
+                            opt.value = w.Code || w.Id;
+                            opt.textContent = w.Name;
+                            wardSelect.appendChild(opt);
+                        });
+                    }
+                    wardSelect.disabled = false;
+                    if (initialWard) {
+                        var m = findMatch(wardSelect, initialWard);
+                        if (m) wardSelect.value = m;
+                    }
+                    syncInputs();
+                });
+        }
+        function loadDistricts(provinceId, initialDistrict, initialWard) {
+            districtSelect.disabled = true;
+            districtSelect.innerHTML = '<option value="">Đang tải...</option>';
+            wardSelect.disabled = true;
+            wardSelect.innerHTML = '<option value="">-- Chọn Phường/Xã --</option>';
+            if (!provinceId) {
+                districtSelect.innerHTML = '<option value="">-- Chọn Quận/Huyện --</option>';
+                syncInputs();
+                return;
+            }
+            fetch('@Url.Action("Districts", "Shipping")?provinceId=' + encodeURIComponent(provinceId))
+                .then(function (r) { return r.json(); })
+                .then(function (res) {
+                    districtSelect.innerHTML = '<option value="">-- Chọn Quận/Huyện --</option>';
+                    if (res && res.success && res.data) {
+                        res.data.forEach(function (d) {
+                            var opt = document.createElement('option');
+                            opt.value = d.Id;
+                            opt.textContent = d.Name;
+                            districtSelect.appendChild(opt);
+                        });
+                    }
+                    districtSelect.disabled = false;
+                    if (initialDistrict) {
+                        var m = findMatch(districtSelect, initialDistrict);
+                        if (m) {
+                            districtSelect.value = m;
+                            loadWards(m, initialWard);
+                            return;
+                        }
+                    }
+                    syncInputs();
+                });
+        }
+
+        provinceSelect.addEventListener('change', function () { loadDistricts(this.value, '', ''); });
+        districtSelect.addEventListener('change', function () { loadWards(this.value, ''); });
+        wardSelect.addEventListener('change', syncInputs);
+
+        fetch('@Url.Action("Provinces", "Shipping")')
+            .then(function (r) { return r.json(); })
+            .then(function (res) {
+                if (res && res.success && res.data) {
+                    res.data.forEach(function (p) {
+                        var opt = document.createElement('option');
+                        opt.value = p.Id;
+                        opt.textContent = p.Name;
+                        provinceSelect.appendChild(opt);
+                    });
+                }
+                if (provinceInput.value) {
+                    var mp = findMatch(provinceSelect, provinceInput.value);
+                    if (mp) {
+                        provinceSelect.value = mp;
+                        loadDistricts(mp, districtInput.value, wardInput.value);
+                    }
+                }
+            });
+    })();
+</script>
+}

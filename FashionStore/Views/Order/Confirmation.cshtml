@@ -624,12 +624,20 @@
                     <div class="order-summary-box">
                         @{
                             var subtotal = Model.OrderDetails.Sum(d => d.SubTotal);
-                            var shipping = Model.TotalAmount - subtotal;
+                            var shipping = Model.ShippingFee;
+                            var discount = Model.DiscountAmount;
                         }
                         <div class="summary-row">
                             <span class="summary-label">Tạm tính</span>
                             <span class="summary-value">@subtotal.ToString("N0")đ</span>
                         </div>
+                        @if (discount > 0)
+                        {
+                            <div class="summary-row">
+                                <span class="summary-label">Giảm giá@(!string.IsNullOrWhiteSpace(Model.CouponCode) ? $" ({Model.CouponCode})" : "")</span>
+                                <span class="summary-value text-success">-@discount.ToString("N0")đ</span>
+                            </div>
+                        }
                         <div class="summary-row">
                             <span class="summary-label">Phí vận chuyển</span>
                             @if (shipping == 0)

@@ -10,8 +10,6 @@ namespace FashionStore.Controllers
     public class CartController : Controller
     {
         public const string GuestCartSessionKey = "GuestCart";
-        private const decimal FreeShippingThreshold = 500000m;
-        private const decimal StandardShippingFee = 30000m;
 
         private readonly ICartService _cartService;
         private readonly IProductService _productService;
@@ -223,7 +221,7 @@ namespace FashionStore.Controllers
 
             var totalAmount = items.Sum(i => i.SubTotal);
             var totalItems = items.Sum(i => i.Quantity);
-            var shippingFee = totalAmount <= 0 ? 0m : (totalAmount >= FreeShippingThreshold ? 0m : StandardShippingFee);
+            var shippingFee = 0m;
 
             return new CartViewModel
             {

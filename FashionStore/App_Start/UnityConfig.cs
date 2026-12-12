@@ -109,6 +109,7 @@ namespace FashionStore
             container.RegisterType<IRefundService, RefundService>();
             container.RegisterType<IAuditLogService, AuditLogService>();
             container.RegisterType<IPermissionService, PermissionService>();
+            container.RegisterType<IShippingService, ShippingService>();
         }
     }
 }

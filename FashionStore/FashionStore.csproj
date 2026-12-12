@@ -298,6 +298,7 @@
     <Compile Include="Controllers\CollectionController.cs" />
     <Compile Include="Controllers\HomeController.cs" />
     <Compile Include="Controllers\OrderController.cs" />
+    <Compile Include="Controllers\ShippingController.cs" />
     <Compile Include="Controllers\PaymentController.cs" />
     <Compile Include="Controllers\ProductController.cs" />
     <Compile Include="Controllers\ReturnController.cs" />
@@ -442,6 +443,7 @@
     </Compile>
     <Compile Include="Models\SePay\SePayWebhookPayload.cs" />
     <Compile Include="Models\SePay\SePayWebhookResult.cs" />
+    <Compile Include="Models\Shipping\ShippingModels.cs" />
     <Compile Include="Models\ViewModels\AdminEditUserViewModel.cs" />
     <Compile Include="Models\ViewModels\ApiDtos.cs" />
     <Compile Include="Models\ViewModels\CartViewModel.cs" />
@@ -554,6 +556,7 @@
     <Compile Include="Services\Implementations\RefundService.cs" />
     <Compile Include="Services\Implementations\ReturnService.cs" />
     <Compile Include="Services\Implementations\SePayService.cs" />
+    <Compile Include="Services\Implementations\ShippingService.cs" />
     <Compile Include="Services\Implementations\OrderService.cs" />
     <Compile Include="Services\Implementations\ProductService.cs" />
     <Compile Include="Services\Implementations\CouponService.cs" />
@@ -580,6 +583,7 @@
     <Compile Include="Services\Interfaces\IRefundService.cs" />
     <Compile Include="Services\Interfaces\IReturnService.cs" />
     <Compile Include="Services\Interfaces\ISePayService.cs" />
+    <Compile Include="Services\Interfaces\IShippingService.cs" />
     <Compile Include="Services\Interfaces\IOrderService.cs" />
     <Compile Include="Services\Interfaces\ICouponService.cs" />
     <Compile Include="Services\Interfaces\IInventoryService.cs" />

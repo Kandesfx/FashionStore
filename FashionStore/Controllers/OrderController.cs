@@ -3,6 +3,7 @@ using System.Linq;
 using System.Web.Mvc;
 using FashionStore.Filters;
 using FashionStore.Models.Entities;
+using FashionStore.Models.Shipping;
 using FashionStore.Models.ViewModels;
 using FashionStore.Services.Interfaces;
 
@@ -19,6 +20,7 @@ namespace FashionStore.Controllers
         private readonly IShipmentService _shipmentService;
         private readonly IReturnService _returnService;
         private readonly IRefundService _refundService;
+        private readonly IShippingService _shippingService;
 
         public OrderController(
             IOrderService orderService,
@@ -28,7 +30,8 @@ namespace FashionStore.Controllers
             IAddressService addressService,
             IShipmentService shipmentService,
             IReturnService returnService,
-            IRefundService refundService)
+            IRefundService refundService,
+            IShippingService shippingService)
         {
             _orderService = orderService;
             _cartService = cartService;
@@ -38,6 +41,7 @@ namespace FashionStore.Controllers
             _shipmentService = shipmentService;
             _returnService = returnService;
             _refundService = refundService;
+            _shippingService = shippingService;
         }
 
         private static bool TransferAvailable()
@@ -49,14 +53,40 @@ namespace FashionStore.Controllers
                  !string.IsNullOrWhiteSpace(settings["SePay:WebhookApiKey"]));
         }
 
+        private void PopulateCheckoutViewBags(int userId, CartViewModel cart, CheckoutViewModel model)
+        {
+            ViewBag.AllowTransfer = TransferAvailable();
+            ViewBag.Addresses = _addressService.GetByUserId(userId).ToList();
+            ViewBag.Cart = cart;
+            ViewBag.ShippingStatus = _shippingService.GetProviderStatus();
+
+            var deliveryMode = string.Equals(model?.DeliveryMode, "express", StringComparison.OrdinalIgnoreCase)
+                ? "express"
+                : "standard";
+            var totalQty = cart != null ? cart.TotalItems : 0;
+            var subtotal = cart != null ? cart.TotalAmount : 0m;
+
+            ViewBag.InitialShipping = _shippingService.CalculateShippingFee(new ShippingFeeRequest
+            {
+                ToProvinceId = model?.ProvinceId,
+                ToProvinceName = model?.ProvinceName,
+                ToDistrictId = model?.DistrictId,
+                ToDistrictName = model?.DistrictName,
+                ToWardCode = model?.WardCode,
+                ToWardName = model?.WardName,
+                DeliveryMode = deliveryMode,
+                TotalQuantity = totalQty,
+                OrderSubtotal = subtotal
+            });
+        }
+
         // GET: Order/Checkout
         public ActionResult Checkout()
         {
-            ViewBag.AllowTransfer = TransferAvailable();
             var userId = GetCurrentUserId();
             var cart = _cartService.GetCartViewModel(userId);
             ApplyCouponToCart(userId, cart);
-            
+
             if (cart == null || !cart.Items.Any())
             {
                 return RedirectToAction("Index", "Cart");
@@ -73,13 +103,17 @@ namespace FashionStore.Controllers
             {
                 FullName = defaultAddr != null ? defaultAddr.RecipientName : (Session["FullName"]?.ToString() ?? ""),
                 Phone = defaultAddr != null ? defaultAddr.Phone : "",
+                StreetAddress = defaultAddr != null ? defaultAddr.StreetAddress : "",
+                WardName = defaultAddr != null ? defaultAddr.Ward : "",
+                DistrictName = defaultAddr != null ? defaultAddr.District : "",
+                ProvinceName = defaultAddr != null ? defaultAddr.Province : "",
                 ShippingAddress = fullAddressText,
+                DeliveryMode = "standard",
                 PaymentMethod = "COD",
                 Notes = ""
             };
 
-            ViewBag.Addresses = addresses;
-            ViewBag.Cart = cart;
+            PopulateCheckoutViewBags(userId, cart, model);
             return View(model);
         }
 
@@ -89,53 +123,71 @@ namespace FashionStore.Controllers
         public ActionResult Checkout(CheckoutViewModel model)
         {
             var allowTransfer = TransferAvailable();
-            ViewBag.AllowTransfer = allowTransfer;
-            if (model != null && model.PaymentMethod != "COD" && !(allowTransfer && model.PaymentMethod == "SePay"))
-                ModelState.AddModelError("PaymentMethod", "Vui lòng chọn phương thức thanh toán đang được hỗ trợ.");
+            var userId = GetCurrentUserId();
+
+            if (model != null)
+            {
+                model.DeliveryMode = string.Equals(model.DeliveryMode, "express", StringComparison.OrdinalIgnoreCase)
+                    ? "express"
+                    : "standard";
+
+                if (model.PaymentMethod != "COD" && !(allowTransfer && model.PaymentMethod == "SePay"))
+                {
+                    ModelState.AddModelError("PaymentMethod", "Vui lòng chọn phương thức thanh toán đang được hỗ trợ.");
+                }
+            }
+
             if (!ModelState.IsValid)
             {
-                var userId = GetCurrentUserId();
                 var cart = _cartService.GetCartViewModel(userId);
                 ApplyCouponToCart(userId, cart);
-                ViewBag.Addresses = _addressService.GetByUserId(userId).ToList();
-                ViewBag.Cart = cart;
+                PopulateCheckoutViewBags(userId, cart, model);
                 return View(model);
             }
-            
-            var userId2 = GetCurrentUserId();
-            var cart2 = _cartService.GetCartViewModel(userId2);
-            ApplyCouponToCart(userId2, cart2);
-            
+
+            var cart2 = _cartService.GetCartViewModel(userId);
+            ApplyCouponToCart(userId, cart2);
+
             if (cart2 == null || !cart2.Items.Any())
             {
                 ModelState.AddModelError("", "Giỏ hàng trống. Vui lòng thêm sản phẩm vào giỏ hàng trước khi đặt hàng.");
-                ViewBag.Addresses = _addressService.GetByUserId(userId2).ToList();
-                ViewBag.Cart = cart2;
+                PopulateCheckoutViewBags(userId, cart2, model);
                 return View(model);
             }
 
             // Validate cart before creating order
-            if (!_cartService.ValidateCart(userId2))
+            if (!_cartService.ValidateCart(userId))
             {
                 ModelState.AddModelError("", "Giỏ hàng có sản phẩm không hợp lệ hoặc đã hết hàng. Vui lòng kiểm tra lại giỏ hàng.");
-                ViewBag.Addresses = _addressService.GetByUserId(userId2).ToList();
-                ViewBag.Cart = cart2;
+                PopulateCheckoutViewBags(userId, cart2, model);
                 return View(model);
             }
-            
+
+            var composedAddress = string.Join(", ", new[]
+            {
+                model.StreetAddress?.Trim(),
+                model.WardName?.Trim(),
+                model.DistrictName?.Trim(),
+                model.ProvinceName?.Trim()
+            }.Where(s => !string.IsNullOrWhiteSpace(s)));
+
+            var finalShippingAddress = !string.IsNullOrWhiteSpace(composedAddress)
+                ? composedAddress
+                : model.ShippingAddress;
+
             // Create order
             var order = new Order
             {
-                UserId = userId2,
+                UserId = userId,
                 OrderDate = System.DateTime.Now,
                 RecipientName = model.FullName,
                 RecipientPhone = model.Phone,
-                ShippingAddress = model.ShippingAddress,
+                ShippingAddress = finalShippingAddress,
                 PaymentMethod = model.PaymentMethod,
                 Notes = model.Notes,
                 Status = "Pending"
             };
-            
+
             var orderDetails = cart2.Items.Select(ci => new OrderDetail
             {
                 ProductId = ci.ProductId,
@@ -146,10 +198,23 @@ namespace FashionStore.Controllers
                 UnitPrice = ci.Quantity > 0 ? ci.SubTotal / ci.Quantity : ci.FinalPrice,
                 SubTotal = ci.SubTotal
             }).ToList();
-            
-            // Calculate shipping fee (free if total >= 500,000, otherwise 30,000)
+
+            // Server-side dynamic shipping fee calculation (never trust client fee)
             var subtotal = orderDetails.Sum(od => od.SubTotal);
-            var shippingFee = subtotal >= 500000 ? 0 : 30000;
+            var totalQuantity = orderDetails.Sum(od => od.Quantity);
+            var shippingResult = _shippingService.CalculateShippingFee(new ShippingFeeRequest
+            {
+                ToProvinceId = model.ProvinceId,
+                ToProvinceName = model.ProvinceName,
+                ToDistrictId = model.DistrictId,
+                ToDistrictName = model.DistrictName,
+                ToWardCode = model.WardCode,
+                ToWardName = model.WardName,
+                DeliveryMode = model.DeliveryMode,
+                TotalQuantity = totalQuantity,
+                OrderSubtotal = subtotal
+            });
+            var shippingFee = shippingResult.Fee;
             order.ShippingFee = shippingFee;
 
             // Apply coupon/discount
@@ -157,7 +222,7 @@ namespace FashionStore.Controllers
             decimal discount = 0;
             if (!string.IsNullOrWhiteSpace(couponCode) && _couponService != null)
             {
-                if (_couponService.IsCouponApplicable(couponCode, subtotal, userId2))
+                if (_couponService.IsCouponApplicable(couponCode, subtotal, userId))
                 {
                     discount = _couponService.CalculateDiscount(couponCode, subtotal);
                     order.CouponCode = couponCode;
@@ -171,7 +236,7 @@ namespace FashionStore.Controllers
             }
 
             order.TotalAmount = Math.Max(0, subtotal - discount + shippingFee);
-            
+
             try
             {
                 _orderService.CreateOrder(order, orderDetails);
@@ -182,7 +247,7 @@ namespace FashionStore.Controllers
                     var coupon = _couponService.GetByCode(order.CouponCode);
                     if (coupon != null)
                     {
-                        _couponService.RecordUsage(coupon.Id, order.Id, userId2, discount);
+                        _couponService.RecordUsage(coupon.Id, order.Id, userId, discount);
                     }
                 }
 
@@ -193,16 +258,16 @@ namespace FashionStore.Controllers
             catch (InvalidOperationException ex)
             {
                 ModelState.AddModelError("", ex.Message);
-                ViewBag.Cart = cart2;
+                PopulateCheckoutViewBags(userId, cart2, model);
                 return View(model);
             }
             catch (Exception ex)
             {
                 ModelState.AddModelError("", "Có lỗi xảy ra khi tạo đơn hàng: " + ex.Message);
-                ViewBag.Cart = cart2;
+                PopulateCheckoutViewBags(userId, cart2, model);
                 return View(model);
             }
-            
+
             if (string.Equals(model.PaymentMethod, "SePay", StringComparison.OrdinalIgnoreCase))
             {
                 // Không xóa giỏ ngay; SePayWebhook sẽ tự xóa giỏ khi chuyển khoản thành công
@@ -210,7 +275,7 @@ namespace FashionStore.Controllers
             }
 
             // Clear cart for COD
-            _cartService.ClearCart(userId2);
+            _cartService.ClearCart(userId);
             return RedirectToAction("Confirmation", new { orderId = order.Id });
         }
 

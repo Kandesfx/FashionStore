@@ -53,9 +53,9 @@ namespace FashionStore.Services.Implementations
             ValidateOrder(orderDetails);
 
             var subtotal = CalculateOrderTotal(orderDetails);
-            if (order.ShippingFee == 0 && subtotal < 500000)
+            if (order.ShippingFee < 0)
             {
-                order.ShippingFee = 30000;
+                order.ShippingFee = 0;
             }
             var expectedTotal = subtotal - order.DiscountAmount + order.ShippingFee;
             if (expectedTotal < 0) expectedTotal = 0;
