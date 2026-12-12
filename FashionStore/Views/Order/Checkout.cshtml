@@ -886,10 +886,8 @@
                         </div>
 
                         <!-- Delivery Mode -->
-                        @{
-                            var shippingStatus = ViewBag.ShippingStatus as FashionStore.Models.Shipping.ShippingProviderStatus;
-                            var isGhn = shippingStatus != null && shippingStatus.IsGhnConfigured;
-                        }
+                        var shippingStatus = ViewBag.ShippingStatus as FashionStore.Models.Shipping.ShippingProviderStatus;
+                        var isGhn = shippingStatus != null && shippingStatus.IsGhnConfigured;
                         <div class="form-section-title" style="margin-top: 35px;">
                             <div class="form-section-icon">
                                 <i class="fas fa-truck"></i>
@@ -897,7 +895,7 @@
                             @(isGhn ? "Đơn Vị Vận Chuyển" : "Gói Vận Chuyển")
                         </div>
 
-                        @if (isGhn)
+                        if (isGhn)
                         {
                             <div class="payment-methods" style="grid-template-columns: 1fr; margin-bottom: 15px;">
                                 <div class="payment-option">
