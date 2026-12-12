@@ -2,6 +2,25 @@ AWSTemplateFormatVersion: '2010-09-09'
 Description: HTTPS address for the FashionStore site, no hosted zone changes
 Parameters:
   OriginHost: {Type: String}
+  SiteAlias:
+    Type: String
+    Default: ''
+    Description: Optional public DNS name also bound to the FashionStore site in IIS
+    AllowedPattern: '^$|^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$'
+  CertificateArn:
+    Type: String
+    Default: ''
+    Description: Issued ACM certificate for SiteAlias in us-east-1
+    AllowedPattern: '^$|^arn:aws:acm:us-east-1:[0-9]{12}:certificate/[0-9a-f-]{36}$'
+Rules:
+  AliasAndCertificate:
+    Assertions:
+      - Assert: !Or
+          - !And [!Equals [!Ref SiteAlias, ''], !Equals [!Ref CertificateArn, '']]
+          - !And [!Not [!Equals [!Ref SiteAlias, '']], !Not [!Equals [!Ref CertificateArn, '']]]
+        AssertDescription: Provide both SiteAlias and CertificateArn or leave both empty.
+Conditions:
+  HasAlias: !Not [!Equals [!Ref SiteAlias, '']]
 Resources:
   Storefront:
     Type: AWS::CloudFront::Distribution
@@ -12,6 +31,7 @@ Resources:
         PriceClass: PriceClass_200
         HttpVersion: http2
         IPV6Enabled: true
+        Aliases: !If [HasAlias, [!Ref SiteAlias], !Ref 'AWS::NoValue']
         Origins:
           - Id: iis
             DomainName: !Ref OriginHost
@@ -27,12 +47,17 @@ Resources:
           OriginRequestPolicyId: 216adef6-5c7f-47e4-b989-5492eafa07d3
           ViewerProtocolPolicy: redirect-to-https
           Compress: true
-        ViewerCertificate:
-          CloudFrontDefaultCertificate: true
+        ViewerCertificate: !If
+          - HasAlias
+          - AcmCertificateArn: !Ref CertificateArn
+            SslSupportMethod: sni-only
+            MinimumProtocolVersion: TLSv1.2_2021
+          - CloudFrontDefaultCertificate: true
         CustomErrorResponses:
           - {ErrorCode: 500, ErrorCachingMinTTL: 0}
           - {ErrorCode: 502, ErrorCachingMinTTL: 0}
           - {ErrorCode: 503, ErrorCachingMinTTL: 0}
 Outputs:
   SiteHost: {Value: !GetAtt Storefront.DomainName}
+  PublicHost: {Value: !If [HasAlias, !Ref SiteAlias, !GetAtt Storefront.DomainName]}
   Distribution: {Value: !Ref Storefront}
