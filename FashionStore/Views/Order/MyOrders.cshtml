@@ -405,6 +405,43 @@
             }
         </div>
 
+        @{
+            var currentStatus = ViewBag.CurrentStatus as string;
+            var isAllActive = string.IsNullOrWhiteSpace(currentStatus);
+        }
+
+        <!-- Filter Tabs (luôn hiển thị kể cả khi tab đang chọn không có đơn) -->
+        <div class="filter-tabs">
+            <a href="@Url.Action("MyOrders", "Order")" class="filter-tab @(isAllActive ? "active" : "")">
+                <i class="fas fa-list me-2"></i>
+                Tất cả
+            </a>
+            <a href="@Url.Action("MyOrders", "Order", new { status = "Pending" })" class="filter-tab @(string.Equals(currentStatus, "Pending", StringComparison.OrdinalIgnoreCase) ? "active" : "")">
+                <i class="fas fa-clock me-2"></i>
+                Chờ xử lý
+            </a>
+            <a href="@Url.Action("MyOrders", "Order", new { status = "Paid" })" class="filter-tab @(string.Equals(currentStatus, "Paid", StringComparison.OrdinalIgnoreCase) ? "active" : "")">
+                <i class="fas fa-check-double me-2"></i>
+                Đã thanh toán
+            </a>
+            <a href="@Url.Action("MyOrders", "Order", new { status = "Processing" })" class="filter-tab @(string.Equals(currentStatus, "Processing", StringComparison.OrdinalIgnoreCase) ? "active" : "")">
+                <i class="fas fa-cog me-2"></i>
+                Đang xử lý
+            </a>
+            <a href="@Url.Action("MyOrders", "Order", new { status = "Shipped" })" class="filter-tab @(string.Equals(currentStatus, "Shipped", StringComparison.OrdinalIgnoreCase) ? "active" : "")">
+                <i class="fas fa-shipping-fast me-2"></i>
+                Đã giao hàng
+            </a>
+            <a href="@Url.Action("MyOrders", "Order", new { status = "Delivered" })" class="filter-tab @(string.Equals(currentStatus, "Delivered", StringComparison.OrdinalIgnoreCase) ? "active" : "")">
+                <i class="fas fa-check-circle me-2"></i>
+                Đã nhận hàng
+            </a>
+            <a href="@Url.Action("MyOrders", "Order", new { status = "Cancelled" })" class="filter-tab @(string.Equals(currentStatus, "Cancelled", StringComparison.OrdinalIgnoreCase) ? "active" : "")">
+                <i class="fas fa-times-circle me-2"></i>
+                Đã hủy
+            </a>
+        </div>
+
         @if (Model == null || !Model.Any())
         {
             <!-- Empty State -->
@@ -412,50 +449,32 @@
                 <div class="empty-icon">
                     <i class="fas fa-shopping-bag"></i>
                 </div>
-                <h2 class="empty-title">Chưa Có Đơn Hàng</h2>
-                <p class="empty-text">
-                    Bạn chưa có đơn hàng nào. Hãy khám phá các sản phẩm tuyệt vời của chúng tôi và bắt đầu mua sắm ngay!
-                </p>
-                <a href="@Url.Action("Index", "Product")" class="btn-shop-now">
-                    <i class="fas fa-shopping-bag me-2"></i>
-                    Mua Sắm Ngay
-                </a>
+                @if (!isAllActive)
+                {
+                    <h2 class="empty-title">Không Có Đơn Hàng Ở Trạng Thái Này</h2>
+                    <p class="empty-text">
+                        Hiện tại bạn không có đơn hàng nào khớp với bộ lọc đang chọn.
+                    </p>
+                    <a href="@Url.Action("MyOrders", "Order")" class="btn-shop-now">
+                        <i class="fas fa-list me-2"></i>
+                        Xem Tất Cả Đơn Hàng
+                    </a>
+                }
+                else
+                {
+                    <h2 class="empty-title">Chưa Có Đơn Hàng</h2>
+                    <p class="empty-text">
+                        Bạn chưa có đơn hàng nào. Hãy khám phá các sản phẩm tuyệt vời của chúng tôi và bắt đầu mua sắm ngay!
+                    </p>
+                    <a href="@Url.Action("Index", "Product")" class="btn-shop-now">
+                        <i class="fas fa-shopping-bag me-2"></i>
+                        Mua Sắm Ngay
+                    </a>
+                }
             </div>
         }
         else
         {
-            <!-- Filter Tabs -->
-            <div class="filter-tabs">
-                @{
-                    var currentStatus = ViewBag.CurrentStatus as string;
-                    var isAllActive = string.IsNullOrEmpty(currentStatus);
-                }
-                <a href="@Url.Action("MyOrders", "Order")" class="filter-tab @(isAllActive ? "active" : "")">
-                    <i class="fas fa-list me-2"></i>
-                    Tất cả
-                </a>
-                <a href="@Url.Action("MyOrders", "Order", new { status = "Pending" })" class="filter-tab @(currentStatus == "Pending" ? "active" : "")">
-                    <i class="fas fa-clock me-2"></i>
-                    Chờ xử lý
-                </a>
-                <a href="@Url.Action("MyOrders", "Order", new { status = "Processing" })" class="filter-tab @(currentStatus == "Processing" ? "active" : "")">
-                    <i class="fas fa-cog me-2"></i>
-                    Đang xử lý
-                </a>
-                <a href="@Url.Action("MyOrders", "Order", new { status = "Shipped" })" class="filter-tab @(currentStatus == "Shipped" ? "active" : "")">
-                    <i class="fas fa-shipping-fast me-2"></i>
-                    Đã giao hàng
-                </a>
-                <a href="@Url.Action("MyOrders", "Order", new { status = "Delivered" })" class="filter-tab @(currentStatus == "Delivered" ? "active" : "")">
-                    <i class="fas fa-check-circle me-2"></i>
-                    Đã nhận hàng
-                </a>
-                <a href="@Url.Action("MyOrders", "Order", new { status = "Cancelled" })" class="filter-tab @(currentStatus == "Cancelled" ? "active" : "")">
-                    <i class="fas fa-times-circle me-2"></i>
-                    Đã hủy
-                </a>
-            </div>
-
             <!-- Orders List -->
             <div class="orders-container">
                 @foreach (var order in Model.OrderByDescending(o => o.OrderDate))

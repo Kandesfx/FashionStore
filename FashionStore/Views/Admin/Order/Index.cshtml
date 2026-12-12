@@ -1,6 +1,10 @@
 @{
     ViewBag.Title = "Quản lý đơn hàng";
     Layout = "~/Views/Shared/_AdminLayout.cshtml";
+    var currentStatus = ViewBag.CurrentStatus as string;
+    var currentSearch = ViewBag.Search as string;
+    var orders = (ViewBag.Orders as System.Collections.Generic.IEnumerable<FashionStore.Models.Entities.Order>)?.ToList();
+    bool hasFilter = !string.IsNullOrEmpty(currentStatus) || !string.IsNullOrWhiteSpace(currentSearch);
 }
 
 <div class="admin-card">
@@ -8,36 +12,56 @@
     <div class="card-header">
         <h5 class="card-title">
             <i class="fas fa-shopping-cart me-2"></i>Danh sách đơn hàng
+            @if (ViewBag.TotalCount != null)
+            {
+                <span class="badge bg-secondary ms-2">@ViewBag.TotalCount</span>
+            }
         </h5>
     </div>
 
     <div class="mb-3 p-3" style="background: #f8f9fa; border-radius: 6px;">
-        <div class="d-flex flex-wrap gap-2">
-            <a href="@Url.Action("Index", "AdminOrder", new { status = (string)null })" class="btn btn-sm @(ViewBag.CurrentStatus == null ? "btn-primary" : "btn-outline-primary")">
-                <i class="fas fa-list me-1"></i>Tất cả
-            </a>
-            <a href="@Url.Action("Index", "AdminOrder", new { status = "Pending" })" class="btn btn-sm @(ViewBag.CurrentStatus == "Pending" ? "btn-primary" : "btn-outline-primary")">
-                <i class="fas fa-clock me-1"></i>Chờ xử lý
-            </a>
-            <a href="@Url.Action("Index", "AdminOrder", new { status = "Paid" })" class="btn btn-sm @(ViewBag.CurrentStatus == "Paid" ? "btn-primary" : "btn-outline-primary")">
-                <i class="fas fa-check-double me-1"></i>Đã thanh toán
-            </a>
-            <a href="@Url.Action("Index", "AdminOrder", new { status = "Processing" })" class="btn btn-sm @(ViewBag.CurrentStatus == "Processing" ? "btn-primary" : "btn-outline-primary")">
-                <i class="fas fa-cog me-1"></i>Đang xử lý
-            </a>
-            <a href="@Url.Action("Index", "AdminOrder", new { status = "Shipped" })" class="btn btn-sm @(ViewBag.CurrentStatus == "Shipped" ? "btn-primary" : "btn-outline-primary")">
-                <i class="fas fa-truck me-1"></i>Đã giao hàng
-            </a>
-            <a href="@Url.Action("Index", "AdminOrder", new { status = "Delivered" })" class="btn btn-sm @(ViewBag.CurrentStatus == "Delivered" ? "btn-primary" : "btn-outline-primary")">
-                <i class="fas fa-check-circle me-1"></i>Đã nhận hàng
-            </a>
-            <a href="@Url.Action("Index", "AdminOrder", new { status = "Cancelled" })" class="btn btn-sm @(ViewBag.CurrentStatus == "Cancelled" ? "btn-primary" : "btn-outline-primary")">
-                <i class="fas fa-times-circle me-1"></i>Đã hủy
-            </a>
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div class="d-flex flex-wrap gap-2">
+                <a href="@Url.Action("Index", "AdminOrder", new { status = (string)null, search = currentSearch })" class="btn btn-sm @(string.IsNullOrEmpty(currentStatus) ? "btn-primary" : "btn-outline-primary")">
+                    <i class="fas fa-list me-1"></i>Tất cả
+                </a>
+                <a href="@Url.Action("Index", "AdminOrder", new { status = "Pending", search = currentSearch })" class="btn btn-sm @(string.Equals(currentStatus, "Pending", StringComparison.OrdinalIgnoreCase) ? "btn-primary" : "btn-outline-primary")">
+                    <i class="fas fa-clock me-1"></i>Chờ xử lý
+                </a>
+                <a href="@Url.Action("Index", "AdminOrder", new { status = "Paid", search = currentSearch })" class="btn btn-sm @(string.Equals(currentStatus, "Paid", StringComparison.OrdinalIgnoreCase) ? "btn-primary" : "btn-outline-primary")">
+                    <i class="fas fa-check-double me-1"></i>Đã thanh toán
+                </a>
+                <a href="@Url.Action("Index", "AdminOrder", new { status = "Processing", search = currentSearch })" class="btn btn-sm @(string.Equals(currentStatus, "Processing", StringComparison.OrdinalIgnoreCase) ? "btn-primary" : "btn-outline-primary")">
+                    <i class="fas fa-cog me-1"></i>Đang xử lý
+                </a>
+                <a href="@Url.Action("Index", "AdminOrder", new { status = "Shipped", search = currentSearch })" class="btn btn-sm @(string.Equals(currentStatus, "Shipped", StringComparison.OrdinalIgnoreCase) ? "btn-primary" : "btn-outline-primary")">
+                    <i class="fas fa-truck me-1"></i>Đã giao hàng
+                </a>
+                <a href="@Url.Action("Index", "AdminOrder", new { status = "Delivered", search = currentSearch })" class="btn btn-sm @(string.Equals(currentStatus, "Delivered", StringComparison.OrdinalIgnoreCase) ? "btn-primary" : "btn-outline-primary")">
+                    <i class="fas fa-check-circle me-1"></i>Đã nhận hàng
+                </a>
+                <a href="@Url.Action("Index", "AdminOrder", new { status = "Cancelled", search = currentSearch })" class="btn btn-sm @(string.Equals(currentStatus, "Cancelled", StringComparison.OrdinalIgnoreCase) ? "btn-primary" : "btn-outline-primary")">
+                    <i class="fas fa-times-circle me-1"></i>Đã hủy
+                </a>
+            </div>
+            <form method="get" action="@Url.Action("Index", "AdminOrder")" class="d-flex gap-2" style="min-width: 280px;">
+                @if (!string.IsNullOrEmpty(currentStatus))
+                {
+                    <input type="hidden" name="status" value="@currentStatus" />
+                }
+                <input type="text" name="search" value="@currentSearch" class="form-control form-control-sm" placeholder="Tìm mã đơn FS..., tên, SĐT..." />
+                <button type="submit" class="btn btn-sm btn-dark text-nowrap">
+                    <i class="fas fa-search me-1"></i>Tìm
+                </button>
+                @if (hasFilter)
+                {
+                    <a href="@Url.Action("Index", "AdminOrder")" class="btn btn-sm btn-outline-secondary text-nowrap">Xóa lọc</a>
+                }
+            </form>
         </div>
     </div>
 
-    @if (ViewBag.Orders != null)
+    @if (orders != null && orders.Any())
     {
         <div class="table-wrapper">
             <table class="table">
@@ -52,7 +76,7 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var order in ViewBag.Orders)
+                    @foreach (var order in orders)
                     {
                         <tr>
                             <td><strong>#@order.OrderCode</strong></td>
@@ -66,7 +90,7 @@
                             <td>@order.OrderDate.ToString("dd/MM/yyyy HH:mm")</td>
                             <td><strong>@order.TotalAmount.ToString("N0") đ</strong></td>
                             <td>
-                                <select class="form-select form-select-sm status-select" data-order-id="@order.Id" style="min-width: 150px;">
+                                <select class="form-select form-select-sm status-select" data-order-id="@order.Id" data-order-code="@order.OrderCode" style="min-width: 150px;">
                                     <option value="Pending" @(order.Status == "Pending" ? "selected" : "")>Chờ xử lý</option>
                                     <option value="Paid" @(order.Status == "Paid" ? "selected" : "")>Đã thanh toán</option>
                                     <option value="Processing" @(order.Status == "Processing" ? "selected" : "")>Đang xử lý</option>
@@ -90,8 +114,14 @@
     {
         <div class="empty-state">
             <i class="fas fa-shopping-cart"></i>
-            <h4>Chưa có đơn hàng nào</h4>
-            <p>Hiện tại chưa có đơn hàng nào trong hệ thống.</p>
+            <h4>@(hasFilter ? "Không có đơn hàng phù hợp" : "Chưa có đơn hàng nào")</h4>
+            <p>@(hasFilter ? "Không tìm thấy đơn hàng nào khớp với bộ lọc hoặc từ khóa đang chọn." : "Hiện tại chưa có đơn hàng nào trong hệ thống.")</p>
+            @if (hasFilter)
+            {
+                <a href="@Url.Action("Index", "AdminOrder")" class="btn btn-sm btn-primary mt-2">
+                    <i class="fas fa-list me-1"></i>Xem tất cả đơn hàng
+                </a>
+            }
         </div>
     }
 
@@ -102,7 +132,7 @@
                 @for (int i = 1; i <= ViewBag.TotalPages; i++)
                 {
                     <li class="page-item @(i == ViewBag.CurrentPage ? "active" : "")">
-                        <a class="page-link" href="@Url.Action("Index", "AdminOrder", new { status = ViewBag.CurrentStatus, page = i })">@i</a>
+                        <a class="page-link" href="@Url.Action("Index", "AdminOrder", new { status = currentStatus, search = currentSearch, page = i })">@i</a>
                     </li>
                 }
             </ul>
@@ -115,10 +145,11 @@
 $(document).ready(function() {
     $('.status-select').on('change', function() {
         var orderId = $(this).data('order-id');
+        var orderCode = $(this).data('order-code') || orderId;
         var status = $(this).val();
         var selectElement = $(this);
         
-        if (confirm('Bạn có chắc muốn cập nhật trạng thái đơn hàng #' + orderId + '?')) {
+        if (confirm('Bạn có chắc muốn cập nhật trạng thái đơn hàng #' + orderCode + '?')) {
             selectElement.prop('disabled', true);
             
             $.ajax({

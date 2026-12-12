@@ -267,10 +267,13 @@
 
 <script>
     // Select all checkbox
-    document.getElementById('selectAll').addEventListener('change', function() {
-        const checkboxes = document.querySelectorAll('.review-checkbox');
-        checkboxes.forEach(cb => cb.checked = this.checked);
-    });
+    const selectAllCheckbox = document.getElementById('selectAll');
+    if (selectAllCheckbox) {
+        selectAllCheckbox.addEventListener('change', function() {
+            const checkboxes = document.querySelectorAll('.review-checkbox');
+            checkboxes.forEach(cb => cb.checked = this.checked);
+        });
+    }
 
     // Bulk actions
     function bulkAction(action) {

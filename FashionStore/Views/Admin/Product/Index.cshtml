@@ -13,7 +13,7 @@
         </a>
     </div>
 
-    @if (ViewBag.Products != null)
+    @if (ViewBag.Products != null && ((System.Collections.Generic.IEnumerable<dynamic>)ViewBag.Products).Any())
     {
         <div class="table-wrapper">
             <table class="table">

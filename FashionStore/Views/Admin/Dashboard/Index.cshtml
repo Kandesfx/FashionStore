@@ -259,7 +259,7 @@
         </a>
     </div>
 
-    @if (ViewBag.RecentOrders != null)
+    @if (ViewBag.RecentOrders != null && ((System.Collections.Generic.IEnumerable<dynamic>)ViewBag.RecentOrders).Any())
     {
         <div class="table-wrapper">
             <table class="table">

@@ -85,23 +85,38 @@
 @section scripts {
     <script>
         function removeFromWishlist(productId) {
-            var token = $('#wishlistAntiForgery input[name="__RequestVerificationToken"]').val();
-            $.ajax({
-                url: '@Url.Action("Toggle", "Wishlist")',
-                type: 'POST',
-                data: { __RequestVerificationToken: token, productId: productId },
-                success: function (res) {
-                    if (res && res.success) {
-                        $('#wishlist-card-' + productId).fadeOut(250, function () {
-                            $(this).remove();
-                            if ($('[id^="wishlist-card-"]').length === 0) {
+            var tokenEl = document.querySelector('#wishlistAntiForgery input[name="__RequestVerificationToken"]');
+            var token = tokenEl ? tokenEl.value : '';
+            var body = new URLSearchParams();
+            body.append('__RequestVerificationToken', token);
+            body.append('productId', productId);
+
+            fetch('@Url.Action("Toggle", "Wishlist")', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+                body: body.toString(),
+                credentials: 'same-origin'
+            })
+            .then(function (r) { return r.json(); })
+            .then(function (res) {
+                if (res && res.success) {
+                    var card = document.getElementById('wishlist-card-' + productId);
+                    if (card) {
+                        card.style.transition = 'opacity 0.25s ease';
+                        card.style.opacity = '0';
+                        setTimeout(function () {
+                            card.remove();
+                            if (document.querySelectorAll('[id^="wishlist-card-"]').length === 0) {
                                 location.reload();
                             }
-                        });
-                    } else if (res && res.message) {
-                        alert(res.message);
+                        }, 250);
                     }
+                } else if (res && res.message) {
+                    alert(res.message);
                 }
+            })
+            .catch(function () {
+                alert('Có lỗi xảy ra. Vui lòng thử lại.');
             });
         }
     </script>

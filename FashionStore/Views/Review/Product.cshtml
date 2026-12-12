@@ -216,7 +216,7 @@
                     }
                 </div>
 
-                @if (User.Identity.IsAuthenticated)
+                @if (Session["UserId"] != null)
                 {
                     <div class="stats-card">
                         <a href="@Url.Action("Create", "Review", new { productId = ViewBag.Product.Id })" 
@@ -324,7 +324,7 @@
                                 <button class="helpful-btn" onclick="voteHelpful(@review.Id, false)">
                                     <i class="fas fa-thumbs-down"></i> Không hữu ích (@review.NotHelpfulCount)
                                 </button>
-                                @if (User.Identity.IsAuthenticated && Session["UserId"] != null && (int)Session["UserId"] == review.UserId)
+                                @if (Session["UserId"] != null && (int)Session["UserId"] == review.UserId)
                                 {
                                     <a href="@Url.Action("Edit", "Review", new { id = review.Id })" class="text-muted">
                                         <i class="fas fa-edit"></i> Chỉnh sửa
@@ -357,7 +357,7 @@
                         <i class="fas fa-star fa-3x text-muted mb-3"></i>
                         <h5>Chưa có đánh giá nào</h5>
                         <p class="text-muted">Hãy là người đầu tiên đánh giá sản phẩm này!</p>
-                        @if (User.Identity.IsAuthenticated)
+                        @if (Session["UserId"] != null)
                         {
                             <a href="@Url.Action("Create", "Review", new { productId = ViewBag.Product.Id })" class="btn btn-primary">
                                 <i class="fas fa-star me-2"></i>Viết đánh giá
@@ -372,23 +372,26 @@
 
 <script>
     function voteHelpful(reviewId, isHelpful) {
-        $.ajax({
-            url: '@Url.Action("VoteHelpful", "Review")',
-            type: 'POST',
-            data: {
-                id: reviewId,
-                isHelpful: isHelpful
-            },
-            success: function(response) {
-                if (response.success) {
-                    location.reload();
-                } else {
-                    alert(response.message || 'Có lỗi xảy ra');
-                }
-            },
-            error: function() {
-                alert('Có lỗi xảy ra khi vote');
+        var body = new URLSearchParams();
+        body.append('id', reviewId);
+        body.append('isHelpful', isHelpful);
+
+        fetch('@Url.Action("VoteHelpful", "Review")', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+            body: body.toString(),
+            credentials: 'same-origin'
+        })
+        .then(function (r) { return r.json(); })
+        .then(function (response) {
+            if (response && response.success) {
+                location.reload();
+            } else {
+                alert((response && response.message) || 'Có lỗi xảy ra');
             }
+        })
+        .catch(function () {
+            alert('Có lỗi xảy ra khi vote');
         });
     }
 </script>

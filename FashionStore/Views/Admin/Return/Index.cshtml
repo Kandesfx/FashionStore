@@ -15,9 +15,19 @@
 
     <div class="p-3 border-bottom d-flex flex-wrap gap-2">
         <a href="@Url.Action("Index", "AdminReturn")" class="btn btn-sm @(string.IsNullOrEmpty(curStatus) ? "btn-dark" : "btn-outline-secondary")">Tất cả</a>
-        @foreach (var st in new[] { "Requested", "Approved", "Received", "Completed", "Rejected" })
+        @{
+            var returnStatusMap = new[]
+            {
+                new { Key = "Requested", Label = "Yêu cầu mới" },
+                new { Key = "Approved", Label = "Đã duyệt" },
+                new { Key = "Received", Label = "Đã nhận hàng hoàn" },
+                new { Key = "Completed", Label = "Hoàn tất" },
+                new { Key = "Rejected", Label = "Từ chối" }
+            };
+        }
+        @foreach (var st in returnStatusMap)
         {
-            <a href="@Url.Action("Index", "AdminReturn", new { status = st })" class="btn btn-sm @(curStatus == st ? "btn-dark" : "btn-outline-secondary")">@st</a>
+            <a href="@Url.Action("Index", "AdminReturn", new { status = st.Key })" class="btn btn-sm @(string.Equals(curStatus, st.Key, StringComparison.OrdinalIgnoreCase) ? "btn-dark" : "btn-outline-secondary")">@st.Label</a>
         }
     </div>
 

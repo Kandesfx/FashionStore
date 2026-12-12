@@ -144,7 +144,7 @@
                                 {
                                     <br />
                                     <a href="@Url.Action("Details", "AdminOrder", new { id = transaction.OrderId })" target="_blank">
-                                        <small>Đơn hàng #@transaction.OrderId</small>
+                                        <small>Đơn hàng #@FashionStore.Utilities.OrderCodeHelper.FormatOrderCode((int)transaction.OrderId)</small>
                                     </a>
                                 }
                             </td>

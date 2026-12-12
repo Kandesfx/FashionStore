@@ -10,7 +10,7 @@
         </h5>
     </div>
 
-    @if (ViewBag.Users != null)
+    @if (ViewBag.Users != null && ((System.Collections.Generic.IEnumerable<dynamic>)ViewBag.Users).Any())
     {
         <div class="table-wrapper">
             <table class="table">

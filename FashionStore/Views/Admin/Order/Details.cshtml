@@ -32,8 +32,21 @@
                     </div>
                     <div class="mb-2">
                         <strong>Trạng thái:</strong>
+                        @{
+                            var stRaw = Model.Status ?? "Pending";
+                            var stLabel = stRaw;
+                            switch (stRaw.ToLower())
+                            {
+                                case "pending": stLabel = "Chờ xử lý"; break;
+                                case "paid": stLabel = "Đã thanh toán"; break;
+                                case "processing": stLabel = "Đang xử lý"; break;
+                                case "shipped": stLabel = "Đã giao hàng"; break;
+                                case "delivered": stLabel = "Đã nhận hàng"; break;
+                                case "cancelled": stLabel = "Đã hủy"; break;
+                            }
+                        }
                         <p class="mb-0">
-                            <span class="status-badge status-@Model.Status.ToLower()">@Model.Status</span>
+                            <span class="status-badge status-@stRaw.ToLower()">@stLabel</span>
                         </p>
                     </div>
                     <div class="mb-2">
@@ -113,6 +126,26 @@
                         }
                     </tbody>
                     <tfoot>
+                        @{
+                            var adminSubtotal = Model.OrderDetails != null && Model.OrderDetails.Any()
+                                ? Model.OrderDetails.Sum(d => d.SubTotal)
+                                : Math.Max(0, Model.TotalAmount - Model.ShippingFee + Model.DiscountAmount);
+                        }
+                        <tr>
+                            <th colspan="3" class="text-end">Tạm tính:</th>
+                            <th>@adminSubtotal.ToString("N0") đ</th>
+                        </tr>
+                        @if (Model.DiscountAmount > 0)
+                        {
+                            <tr>
+                                <th colspan="3" class="text-end">Giảm giá@(!string.IsNullOrWhiteSpace(Model.CouponCode) ? $" ({Model.CouponCode})" : ""):</th>
+                                <th class="text-success">-@Model.DiscountAmount.ToString("N0") đ</th>
+                            </tr>
+                        }
+                        <tr>
+                            <th colspan="3" class="text-end">Phí vận chuyển:</th>
+                            <th>@Model.ShippingFee.ToString("N0") đ</th>
+                        </tr>
                         <tr>
                             <th colspan="3" class="text-end">Tổng cộng:</th>
                             <th>

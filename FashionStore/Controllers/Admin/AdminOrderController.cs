@@ -3,6 +3,7 @@ using System.Linq;
 using System.Web.Mvc;
 using FashionStore.Filters;
 using FashionStore.Services.Interfaces;
+using FashionStore.Utilities;
 
 namespace FashionStore.Controllers.Admin
 {
@@ -30,18 +31,38 @@ namespace FashionStore.Controllers.Admin
         }
 
         // GET: Admin/Order
-        public ActionResult Index(string status = null, int page = 1)
+        public ActionResult Index(string status = null, string search = null, int page = 1)
         {
-            var orders = status != null
-                ? _orderService.GetOrdersByStatus(status).ToList()
-                : _orderService.GetAll().OrderByDescending(o => o.OrderDate).ToList();
+            var ordersQuery = !string.IsNullOrWhiteSpace(status)
+                ? _orderService.GetOrdersByStatus(status).OrderByDescending(o => o.OrderDate).AsEnumerable()
+                : _orderService.GetAll().OrderByDescending(o => o.OrderDate).AsEnumerable();
+
+            if (!string.IsNullOrWhiteSpace(search))
+            {
+                var q = search.Trim();
+                bool hasDecodedId = OrderCodeHelper.TryDecodeOrderId(q, out int decodedOrderId);
+                ordersQuery = ordersQuery.Where(o =>
+                    (hasDecodedId && o.Id == decodedOrderId)
+                    || (!string.IsNullOrEmpty(o.OrderCode) && o.OrderCode.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0)
+                    || o.Id.ToString().Equals(q.TrimStart('#'), StringComparison.OrdinalIgnoreCase)
+                    || (o.User != null && (
+                        (!string.IsNullOrEmpty(o.User.FullName) && o.User.FullName.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0)
+                        || (!string.IsNullOrEmpty(o.User.Username) && o.User.Username.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0)))
+                    || (!string.IsNullOrEmpty(o.RecipientName) && o.RecipientName.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0)
+                    || (!string.IsNullOrEmpty(o.RecipientPhone) && o.RecipientPhone.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0));
+            }
+
+            var orders = ordersQuery.ToList();
+            if (page < 1) page = 1;
 
             int pageSize = 10;
             int totalCount = orders.Count;
             var pagedOrders = orders.Skip((page - 1) * pageSize).Take(pageSize).ToList();
 
             ViewBag.Orders = pagedOrders;
-            ViewBag.CurrentStatus = status;
+            ViewBag.CurrentStatus = string.IsNullOrWhiteSpace(status) ? null : status.Trim();
+            ViewBag.Search = search;
+            ViewBag.TotalCount = totalCount;
             ViewBag.CurrentPage = page;
             ViewBag.TotalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
 
@@ -70,8 +91,9 @@ namespace FashionStore.Controllers.Admin
         {
             try
             {
+                var orderCode = OrderCodeHelper.FormatOrderCode(orderId);
                 _shipmentService.SaveShipment(orderId, shippingCompany, trackingNumber, status, shippingFee, notes);
-                _auditLogService.Log("Shipment", orderId, "Update", Session["UserId"] as int?, "Status", null, $"{shippingCompany} / {trackingNumber} ({status})", Request?.UserHostAddress, $"Cập nhật vận đơn đơn hàng #{orderId}");
+                _auditLogService.Log("Shipment", orderId, "Update", Session["UserId"] as int?, "Status", null, $"{shippingCompany} / {trackingNumber} ({status})", Request?.UserHostAddress, $"Cập nhật vận đơn đơn hàng #{orderCode}");
                 TempData["SuccessMessage"] = "Đã cập nhật thông tin vận đơn thành công.";
             }
             catch (Exception ex)
@@ -88,10 +110,11 @@ namespace FashionStore.Controllers.Admin
         {
             try
             {
+                var orderCode = OrderCodeHelper.FormatOrderCode(orderId);
                 var current = _orderService.GetById(orderId);
                 var oldStatus = current?.Status;
                 _orderService.UpdateOrderStatus(orderId, status);
-                _auditLogService.Log("Order", orderId, "Update", Session["UserId"] as int?, "Status", oldStatus, status, Request?.UserHostAddress, $"Đổi trạng thái đơn hàng #{orderId}");
+                _auditLogService.Log("Order", orderId, "Update", Session["UserId"] as int?, "Status", oldStatus, status, Request?.UserHostAddress, $"Đổi trạng thái đơn hàng #{orderCode}");
                 return Json(new { success = true, message = "Cập nhật trạng thái thành công" });
             }
             catch (Exception ex)
