@@ -97,7 +97,7 @@ namespace FashionStore.Services.Implementations
                 else
                     _unitOfWork.Shipments.Update(shipment);
 
-                // Đồng bộ trạng thái đơn hàng khi vận đơn đóng gói / đang giao / đã giao
+                // Đồng bộ trạng thái đơn hàng khi vận đơn đóng gói / đang giao / đã giao tới khách
                 if (normalizedStatus == "Packed" && (order.Status == "Pending" || order.Status == "Paid"))
                 {
                     order.Status = "Processing";
@@ -105,22 +105,13 @@ namespace FashionStore.Services.Implementations
                     order.UpdatedDate = now;
                     _unitOfWork.Orders.Update(order);
                 }
-                else if ((normalizedStatus == "Shipped" || normalizedStatus == "InTransit") &&
+                else if ((normalizedStatus == "Shipped" || normalizedStatus == "InTransit" || normalizedStatus == "Delivered") &&
                     order.Status != "Shipped" && order.Status != "Delivered" && order.Status != "Cancelled")
                 {
+                    // Khi vận đơn giao thành công cho khách, đơn ở trạng thái Shipped để chờ khách tự bấm xác nhận Đã nhận hàng
                     order.Status = "Shipped";
                     order.ApprovedDate = order.ApprovedDate ?? now;
                     order.ShippedDate = order.ShippedDate ?? now;
-                    order.UpdatedDate = now;
-                    _unitOfWork.Orders.Update(order);
-                }
-                else if (normalizedStatus == "Delivered" &&
-                         order.Status != "Delivered" && order.Status != "Cancelled")
-                {
-                    order.Status = "Delivered";
-                    order.ApprovedDate = order.ApprovedDate ?? now;
-                    order.ShippedDate = order.ShippedDate ?? now;
-                    order.CompletedDate = order.CompletedDate ?? now;
                     order.UpdatedDate = now;
                     _unitOfWork.Orders.Update(order);
                 }

@@ -110,6 +110,11 @@ namespace FashionStore.Controllers.Admin
         {
             try
             {
+                if (string.Equals(status, "Delivered", StringComparison.OrdinalIgnoreCase))
+                {
+                    return Json(new { success = false, message = "Trạng thái 'Đã nhận hàng' chỉ do khách hàng xác nhận sau khi nhận được hàng." });
+                }
+
                 var orderCode = OrderCodeHelper.FormatOrderCode(orderId);
                 var current = _orderService.GetById(orderId);
                 var oldStatus = current?.Status;

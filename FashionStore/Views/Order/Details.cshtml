@@ -290,6 +290,61 @@
         background: #cf3f30;
     }
 
+    .btn-success-confirm {
+        background: #16a34a;
+        color: #fff;
+        border: none;
+        box-shadow: 0 10px 24px rgba(22, 163, 74, 0.25);
+        cursor: pointer;
+    }
+
+    .btn-success-confirm:hover {
+        background: #15803d;
+        color: #fff;
+    }
+
+    .tracking-steps {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 12px;
+        margin-bottom: 16px;
+    }
+
+    .tracking-step {
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 12px 14px;
+        background: #fafafa;
+        font-size: 13px;
+    }
+
+    .tracking-step.done {
+        border-color: #c3e6cb;
+        background: #f3fbf1;
+    }
+
+    .tracking-step.current {
+        border-color: var(--primary);
+        background: #fdf9f2;
+    }
+
+    .tracking-step-title {
+        font-weight: 700;
+        color: #1a1a1a;
+        margin-bottom: 4px;
+    }
+
+    .tracking-step-time {
+        color: var(--muted);
+        font-size: 12px;
+    }
+
+    @@media (max-width: 767px) {
+        .tracking-steps {
+            grid-template-columns: repeat(2, 1fr);
+        }
+    }
+
     .address-section-header {
         display: flex;
         justify-content: space-between;
@@ -490,10 +545,22 @@
                     }
                     else if (!status.Equals("Cancelled", StringComparison.OrdinalIgnoreCase) && !status.Equals("Failed", StringComparison.OrdinalIgnoreCase))
                     {
-                        <a class="btn-outline" href="#shipmentSection">
-                            <i class="fas fa-truck"></i>
-                            Theo dõi vận đơn
+                        <a class="btn-outline" href="#orderTrackingSection">
+                            <i class="fas fa-route"></i>
+                            Theo dõi đơn hàng
                         </a>
+                    }
+
+                    @if (status.Equals("Shipped", StringComparison.OrdinalIgnoreCase) && Session["UserId"] != null && (int)Session["UserId"] == Model.UserId)
+                    {
+                        using (Html.BeginForm("ConfirmReceived", "Order", new { id = Model.Id }, FormMethod.Post, new { @class = "d-inline" }))
+                        {
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="btn-success-confirm" onclick="return confirm('Xác nhận bạn đã nhận được đầy đủ sản phẩm của đơn hàng này?');">
+                                <i class="fas fa-check-circle"></i>
+                                Đã nhận hàng
+                            </button>
+                        }
                     }
 
                     @{
@@ -591,35 +658,99 @@
             var orderShipments = ViewBag.Shipments as System.Collections.Generic.List<FashionStore.Models.Entities.Shipment> ?? new System.Collections.Generic.List<FashionStore.Models.Entities.Shipment>();
             var orderReturnsBottom = ViewBag.Returns as System.Collections.Generic.List<FashionStore.Models.Entities.Return> ?? new System.Collections.Generic.List<FashionStore.Models.Entities.Return>();
             var orderRefundsBottom = ViewBag.Refunds as System.Collections.Generic.List<FashionStore.Models.Entities.Refund> ?? new System.Collections.Generic.List<FashionStore.Models.Entities.Refund>();
+
+            var stLower = status.ToLower();
+            bool step1Done = true;
+            bool step2Done = stLower == "paid" || stLower == "processing" || stLower == "shipped" || stLower == "delivered" || stLower == "completed";
+            bool step3Done = stLower == "shipped" || stLower == "delivered" || stLower == "completed";
+            bool step4Done = stLower == "delivered" || stLower == "completed";
         }
-        @if (orderShipments.Any() || orderReturnsBottom.Any() || orderRefundsBottom.Any())
-        {
-            <div class="card" id="shipmentSection" style="margin-top:20px;">
-                <div class="section-title">Vận chuyển &amp; Đổi trả / Hoàn tiền</div>
-                @foreach (var s in orderShipments)
-                {
-                    <div class="note-box" style="margin-bottom:10px;">
-                        <strong>Vận đơn:</strong> @(s.ShippingCompany ?? "Đơn vị vận chuyển") — Mã: <code>@(s.TrackingNumber ?? "Đang cập nhật")</code> — Trạng thái: <strong>@s.Status</strong>
-                        @if (s.DeliveredDate.HasValue)
-                        {
-                            <span>(Giao lúc @s.DeliveredDate.Value.ToString("dd/MM/yyyy HH:mm"))</span>
-                        }
+        <div class="card" id="orderTrackingSection" style="margin-top:20px;">
+            <div class="section-title">Theo dõi đơn hàng &amp; Vận chuyển</div>
+
+            @if (stLower == "cancelled" || stLower == "failed")
+            {
+                <div class="note-box" style="margin-bottom:12px; color:#c0392b;">
+                    <strong>Trạng thái:</strong> @(stLower == "cancelled" ? "Đơn hàng đã bị hủy" : "Thanh toán / xử lý thất bại")
+                    @if (Model.CancelledDate.HasValue)
+                    {
+                        <span>(@Model.CancelledDate.Value.ToString("dd/MM/yyyy HH:mm"))</span>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="tracking-steps">
+                    <div class="tracking-step @(step1Done ? "done" : "")">
+                        <div class="tracking-step-title"><i class="fas fa-receipt me-1"></i>1. Đặt hàng</div>
+                        <div class="tracking-step-time">@Model.OrderDate.ToString("dd/MM/yyyy HH:mm")</div>
                     </div>
-                }
-                @foreach (var r in orderReturnsBottom)
-                {
-                    <div class="note-box" style="margin-bottom:10px;">
-                        <strong>Yêu cầu #RMA-@r.Id (@r.ReturnType):</strong> @r.Reason — Trạng thái: <strong>@r.Status</strong>
+                    <div class="tracking-step @(step2Done ? (step3Done ? "done" : "current") : "")">
+                        <div class="tracking-step-title"><i class="fas fa-box-open me-1"></i>2. Xác nhận &amp; Chuẩn bị</div>
+                        <div class="tracking-step-time">@(Model.ApprovedDate.HasValue ? Model.ApprovedDate.Value.ToString("dd/MM/yyyy HH:mm") : (step2Done ? "Đang xử lý" : "Chờ xử lý"))</div>
                     </div>
-                }
-                @foreach (var rf in orderRefundsBottom)
-                {
-                    <div class="note-box" style="margin-bottom:10px;">
-                        <strong>Hoàn tiền #@rf.Id:</strong> @rf.Amount.ToString("N0") đ — Trạng thái: <strong>@rf.Status</strong>
+                    <div class="tracking-step @(step3Done ? (step4Done ? "done" : "current") : "")">
+                        <div class="tracking-step-title"><i class="fas fa-shipping-fast me-1"></i>3. Đang giao hàng</div>
+                        <div class="tracking-step-time">@(Model.ShippedDate.HasValue ? Model.ShippedDate.Value.ToString("dd/MM/yyyy HH:mm") : "Chờ bàn giao")</div>
                     </div>
+                    <div class="tracking-step @(step4Done ? "done" : "")">
+                        <div class="tracking-step-title"><i class="fas fa-check-circle me-1"></i>4. Đã nhận hàng</div>
+                        <div class="tracking-step-time">@(Model.CompletedDate.HasValue ? Model.CompletedDate.Value.ToString("dd/MM/yyyy HH:mm") : (step3Done ? "Chờ bạn xác nhận" : "Chưa hoàn tất"))</div>
+                    </div>
+                </div>
+            }
+
+            @foreach (var s in orderShipments)
+            {
+                string shipStatusLabel = s.Status;
+                switch (s.Status)
+                {
+                    case "Pending": shipStatusLabel = "Chờ lấy hàng"; break;
+                    case "Packed": shipStatusLabel = "Đã đóng gói"; break;
+                    case "Shipped": shipStatusLabel = "Đã bàn giao vận chuyển"; break;
+                    case "InTransit": shipStatusLabel = "Đang giao hàng"; break;
+                    case "Delivered": shipStatusLabel = "Đã giao tới địa chỉ nhận"; break;
+                    case "Failed": shipStatusLabel = "Giao thất bại"; break;
                 }
-            </div>
-        }
+                <div class="note-box" style="margin-bottom:10px;">
+                    <strong>Vận đơn:</strong> @(s.ShippingCompany ?? "Đơn vị vận chuyển") — Mã: <code>@(s.TrackingNumber ?? "Đang cập nhật")</code> — Trạng thái: <strong>@shipStatusLabel</strong>
+                    @if (s.DeliveredDate.HasValue)
+                    {
+                        <span>(Cập nhật lúc @s.DeliveredDate.Value.ToString("dd/MM/yyyy HH:mm"))</span>
+                    }
+                </div>
+            }
+            @foreach (var r in orderReturnsBottom)
+            {
+                string rTypeLabel = r.ReturnType == "Return" ? "Trả hàng / Hoàn tiền" : "Đổi hàng";
+                string rStLabel = r.Status;
+                switch (r.Status)
+                {
+                    case "Requested": rStLabel = "Yêu cầu mới"; break;
+                    case "Approved": rStLabel = "Đã duyệt"; break;
+                    case "Received": rStLabel = "Đã nhận hàng hoàn"; break;
+                    case "Completed": rStLabel = "Hoàn tất"; break;
+                    case "Rejected": rStLabel = "Từ chối"; break;
+                }
+                <div class="note-box" style="margin-bottom:10px;">
+                    <strong>Yêu cầu #RMA-@r.Id (@rTypeLabel):</strong> @r.Reason — Trạng thái: <strong>@rStLabel</strong>
+                </div>
+            }
+            @foreach (var rf in orderRefundsBottom)
+            {
+                string rfStLabel = rf.Status;
+                switch (rf.Status)
+                {
+                    case "Pending": rfStLabel = "Chờ xử lý"; break;
+                    case "Approved": rfStLabel = "Đã duyệt"; break;
+                    case "Completed": rfStLabel = "Hoàn tất"; break;
+                    case "Rejected": rfStLabel = "Từ chối"; break;
+                }
+                <div class="note-box" style="margin-bottom:10px;">
+                    <strong>Hoàn tiền #@rf.Id:</strong> @rf.Amount.ToString("N0") đ — Trạng thái: <strong>@rfStLabel</strong>
+                </div>
+            }
+        </div>
     </div>
 </section>
 

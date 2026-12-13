@@ -259,6 +259,28 @@
         color: #c9a063;
     }
 
+    .btn-confirm-received {
+        background: #16a34a;
+        color: white;
+        padding: 12px 25px;
+        border-radius: 25px;
+        border: none;
+        font-weight: 600;
+        font-size: 14px;
+        transition: all 0.3s ease;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        cursor: pointer;
+    }
+
+    .btn-confirm-received:hover {
+        background: #15803d;
+        transform: translateY(-2px);
+        box-shadow: 0 5px 18px rgba(22, 163, 74, 0.3);
+        color: white;
+    }
+
     /* Empty State */
     .empty-orders {
         background: white;
@@ -371,7 +393,8 @@
         }
 
         .btn-view-detail,
-        .btn-track {
+        .btn-track,
+        .btn-confirm-received {
             width: 100%;
             justify-content: center;
         }
@@ -404,6 +427,15 @@
                 <span class="orders-count">@Model.Count() đơn hàng</span>
             }
         </div>
+
+        @if (TempData["SuccessMessage"] != null)
+        {
+            <div class="alert alert-success rounded-3 mb-3">@TempData["SuccessMessage"]</div>
+        }
+        @if (TempData["ErrorMessage"] != null)
+        {
+            <div class="alert alert-danger rounded-3 mb-3">@TempData["ErrorMessage"]</div>
+        }
 
         @{
             var currentStatus = ViewBag.CurrentStatus as string;
@@ -557,12 +589,23 @@
                                 <i class="fas fa-eye"></i>
                                 Xem Chi Tiết
                             </a>
-                            @if (order.Status == "Shipped" || order.Status == "Delivered")
+                            @if (order.Status == "Paid" || order.Status == "Processing" || order.Status == "Shipped" || order.Status == "Delivered")
                             {
-                                <a href="@Url.Action("Details", "Order", new { id = order.Id })" class="btn-track">
-                                    <i class="fas fa-truck"></i>
-                                    Theo Dõi Vận Đơn
+                                <a href="@Url.Action("Details", "Order", new { id = order.Id })#orderTrackingSection" class="btn-track">
+                                    <i class="fas fa-route"></i>
+                                    Theo Dõi Đơn Hàng
                                 </a>
+                            }
+                            @if (order.Status == "Shipped")
+                            {
+                                using (Html.BeginForm("ConfirmReceived", "Order", new { id = order.Id, returnUrl = "MyOrders" }, FormMethod.Post, new { @class = "d-inline" }))
+                                {
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="btn-confirm-received" onclick="return confirm('Xác nhận bạn đã nhận được đầy đủ sản phẩm của đơn hàng #@order.OrderCode?');">
+                                        <i class="fas fa-check-circle"></i>
+                                        Đã Nhận Hàng
+                                    </button>
+                                }
                             }
                         </div>
                     </div>

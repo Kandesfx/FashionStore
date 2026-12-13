@@ -510,6 +510,29 @@ namespace FashionStore.Controllers
             }
         }
 
+        // POST: Order/ConfirmReceived/5
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public ActionResult ConfirmReceived(int id, string returnUrl = null)
+        {
+            var userId = GetCurrentUserId();
+            try
+            {
+                _orderService.ConfirmOrderReceived(id, userId);
+                TempData["SuccessMessage"] = "Đã xác nhận nhận hàng thành công! Cảm ơn bạn đã mua sắm tại FashionStore.";
+            }
+            catch (Exception ex)
+            {
+                TempData["ErrorMessage"] = ex.Message;
+            }
+
+            if (string.Equals(returnUrl, "MyOrders", StringComparison.OrdinalIgnoreCase))
+            {
+                return RedirectToAction("MyOrders");
+            }
+            return RedirectToAction("Details", new { id = id });
+        }
+
         private int GetCurrentUserId()
         {
             return Session["UserId"] != null ? (int)Session["UserId"] : 0;

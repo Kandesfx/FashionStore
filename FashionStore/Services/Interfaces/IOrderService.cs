@@ -12,6 +12,7 @@ namespace FashionStore.Services.Interfaces
         IEnumerable<Order> GetOrdersByUser(int userId);
         void CreateOrder(Order order, List<OrderDetail> orderDetails);
         void UpdateOrderStatus(int orderId, string status);
+        void ConfirmOrderReceived(int orderId, int userId);
         void UpdateShippingAddress(int orderId, string shippingAddress);
         void CancelOrder(int orderId);
         

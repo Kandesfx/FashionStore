@@ -228,7 +228,7 @@
                                             new { Key = "Packed", Label = "Đã đóng gói" },
                                             new { Key = "Shipped", Label = "Đã bàn giao vận chuyển" },
                                             new { Key = "InTransit", Label = "Đang giao hàng" },
-                                            new { Key = "Delivered", Label = "Giao thành công" },
+                                            new { Key = "Delivered", Label = "Đã giao cho khách (chờ khách xác nhận)" },
                                             new { Key = "Failed", Label = "Giao thất bại" }
                                         };
                                     }
@@ -238,6 +238,9 @@
                                     }
                                 </select>
                             </div>
+                        </div>
+                        <div class="small text-muted mb-2">
+                            <i class="fas fa-info-circle me-1"></i>Trạng thái <strong>Đã nhận hàng</strong> của đơn hàng sẽ được cập nhật khi khách hàng bấm xác nhận trên tài khoản của họ.
                         </div>
                         <div class="row g-2 mb-2">
                             <div class="col-md-6">

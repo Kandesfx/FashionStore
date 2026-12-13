@@ -136,11 +136,11 @@ namespace FashionStore.Services.Implementations
                 case "Pending":
                 case "Paid":
                 case "Failed":
-                    return nextStatus == "Paid" || nextStatus == "Failed" || nextStatus == "Processing" || nextStatus == "Shipped" || nextStatus == "Delivered" || nextStatus == "Cancelled";
+                    return nextStatus == "Paid" || nextStatus == "Failed" || nextStatus == "Processing" || nextStatus == "Shipped" || nextStatus == "Cancelled";
                 case "Processing":
-                    return nextStatus == "Shipped" || nextStatus == "Delivered" || nextStatus == "Cancelled";
+                    return nextStatus == "Shipped" || nextStatus == "Cancelled";
                 case "Shipped":
-                    return nextStatus == "Delivered" || nextStatus == "Cancelled";
+                    return nextStatus == "Cancelled";
                 case "Delivered":
                 case "Cancelled":
                     return false;
@@ -231,6 +231,9 @@ namespace FashionStore.Services.Implementations
             if (order == null)
                 throw new InvalidOperationException("Đơn hàng không tồn tại");
 
+            if (string.Equals(status, "Delivered", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Trạng thái 'Đã nhận hàng' chỉ do khách hàng xác nhận sau khi nhận được hàng.");
+
             var validStatuses = new[] { "Pending", "Paid", "Failed", "Processing", "Shipped", "Delivered", "Cancelled" };
             if (!validStatuses.Contains(status))
                 throw new ArgumentException("Trạng thái không hợp lệ");
@@ -260,14 +263,48 @@ namespace FashionStore.Services.Implementations
                         if (!order.ApprovedDate.HasValue) order.ApprovedDate = DateTime.Now;
                         if (!order.ShippedDate.HasValue) order.ShippedDate = DateTime.Now;
                         break;
-                    case "Delivered":
-                        if (!order.ApprovedDate.HasValue) order.ApprovedDate = DateTime.Now;
-                        if (!order.ShippedDate.HasValue) order.ShippedDate = DateTime.Now;
-                        if (!order.CompletedDate.HasValue) order.CompletedDate = DateTime.Now;
-                        break;
                     case "Cancelled":
                         if (!order.CancelledDate.HasValue) order.CancelledDate = DateTime.Now;
                         break;
+                }
+
+                _orderRepository.Update(order);
+                _unitOfWork.Complete();
+                tx.Commit();
+            }
+        }
+
+        public void ConfirmOrderReceived(int orderId, int userId)
+        {
+            var order = GetById(orderId);
+            if (order == null || order.UserId != userId)
+                throw new InvalidOperationException("Không tìm thấy đơn hàng hoặc bạn không có quyền xác nhận đơn hàng này.");
+
+            if (string.Equals(order.Status, "Delivered", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Đơn hàng này đã được xác nhận nhận hàng trước đó.");
+
+            if (!string.Equals(order.Status, "Shipped", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Chỉ có thể xác nhận đã nhận hàng khi đơn hàng đã được giao đi.");
+
+            var now = DateTime.Now;
+            using (var tx = _unitOfWork.BeginTransaction())
+            {
+                order.Status = "Delivered";
+                if (!order.ApprovedDate.HasValue) order.ApprovedDate = now;
+                if (!order.ShippedDate.HasValue) order.ShippedDate = now;
+                if (!order.CompletedDate.HasValue) order.CompletedDate = now;
+                order.UpdatedDate = now;
+
+                var shipments = _unitOfWork.Shipments.GetByOrderId(order.Id).ToList();
+                foreach (var shp in shipments)
+                {
+                    if (!string.Equals(shp.Status, "Failed", StringComparison.OrdinalIgnoreCase))
+                    {
+                        shp.Status = "Delivered";
+                        if (!shp.DeliveredDate.HasValue) shp.DeliveredDate = now;
+                        shp.UpdatedDate = now;
+                        _unitOfWork.Shipments.Update(shp);
+                    }
                 }
 
                 _orderRepository.Update(order);
