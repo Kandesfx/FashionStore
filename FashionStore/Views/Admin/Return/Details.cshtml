@@ -46,28 +46,63 @@
                             <span class="text-muted small">(Tiền hàng: @orderSubtotal.ToString("N0") đ | Phí ship gốc: @originalShipping.ToString("N0") đ)</span>
                         </p>
                         <p><strong>Khách hàng:</strong> @(Model.Order?.User?.FullName ?? Model.Order?.User?.Username ?? "N/A")</p>
-                        <p><strong>Loại yêu cầu:</strong> @(Model.ReturnType == "Return" ? "Trả hàng / Hoàn tiền" : "Đổi hàng")</p>
+                        <p>
+                            <strong>Loại yêu cầu:</strong>
+                            <span class="badge @(isExchange ? "bg-info text-dark" : "bg-warning text-dark")">
+                                @(isExchange ? "Đổi sản phẩm" : "Trả hàng / Hoàn tiền")
+                            </span>
+                        </p>
                         @{
                             string curStLabel = Model.Status;
                             string curStBadge = "bg-info";
                             switch (Model.Status)
                             {
-                                case "Requested": curStLabel = "Yêu cầu mới"; curStBadge = "bg-warning"; break;
-                                case "Approved": curStLabel = "Đã duyệt"; curStBadge = "bg-info"; break;
-                                case "Received": curStLabel = "Đã nhận hàng hoàn"; curStBadge = "bg-primary"; break;
+                                case "Requested": curStLabel = "Yêu cầu mới"; curStBadge = "bg-warning text-dark"; break;
+                                case "Approved": curStLabel = "Đã duyệt (Chờ khách gửi hàng)"; curStBadge = "bg-info text-dark"; break;
+                                case "Received": curStLabel = isExchange ? "Đã nhận hàng cũ (đang gửi hàng đổi)" : "Đã nhận hàng hoàn (chờ hoàn tiền)"; curStBadge = "bg-primary"; break;
                                 case "Completed": curStLabel = "Hoàn tất"; curStBadge = "bg-success"; break;
                                 case "Rejected": curStLabel = "Từ chối"; curStBadge = "bg-danger"; break;
                             }
                         }
                         <p><strong>Trạng thái hiện tại:</strong> <span class="badge @curStBadge">@curStLabel</span></p>
                         <p><strong>Lý do:</strong> @Model.Reason</p>
-                        @if (!string.IsNullOrEmpty(Model.Description))
+                        @if (isExchange && !string.IsNullOrWhiteSpace(Model.ExchangeRequestDetail))
                         {
-                            <p><strong>Mô tả chi tiết:</strong> @Model.Description</p>
+                            <div class="alert alert-info py-2 px-3 small mb-2">
+                                <strong>Sản phẩm / Size / Màu khách muốn đổi sang:</strong> @Model.ExchangeRequestDetail
+                            </div>
+                        }
+                        @if (!string.IsNullOrEmpty(Model.CleanDescription))
+                        {
+                            <p><strong>Mô tả chi tiết:</strong> @Model.CleanDescription</p>
                         }
                         @if (!string.IsNullOrEmpty(Model.ReturnTrackingNumber))
                         {
-                            <p><strong>Mã vận đơn hoàn:</strong> <code>@Model.ReturnTrackingNumber</code></p>
+                            <p>
+                                <strong>Mã vận đơn hàng hoàn (khách gửi):</strong> <code>@Model.ReturnTrackingNumber</code>
+                                @if (!string.IsNullOrWhiteSpace(Model.CustomerReturnCarrier))
+                                {
+                                    <span class="text-muted">(@Model.CustomerReturnCarrier)</span>
+                                }
+                            </p>
+                        }
+                        @if (isExchange && !string.IsNullOrWhiteSpace(Model.ExchangeTrackingNumber))
+                        {
+                            <p><strong>Mã vận đơn gửi hàng đổi mới:</strong> <code>@Model.ExchangeTrackingNumber</code></p>
+                        }
+                        @if (!isExchange)
+                        {
+                            <div class="alert @(Model.HasRefundBankInfo ? "alert-success" : "alert-warning") py-2 px-3 small mb-2">
+                                <div class="fw-semibold mb-1"><i class="fas fa-university me-1"></i>Tài khoản nhận hoàn tiền khách cung cấp</div>
+                                @if (Model.HasRefundBankInfo)
+                                {
+                                    <div>Ngân hàng: <strong>@Model.CustomerBankName</strong> — STK: <code>@Model.CustomerBankAccount</code> — Chủ TK: <strong>@Model.CustomerBankOwner</strong></div>
+                                }
+                                else
+                                {
+                                    <div>Khách hàng chưa nhập thông tin tài khoản nhận hoàn tiền.</div>
+                                }
+                            </div>
                         }
                         @if (!string.IsNullOrWhiteSpace(Model.Notes) && Model.Notes.Contains("[RMA_FEE|"))
                         {
@@ -223,12 +258,20 @@
                                 }
 
                                 <div class="mb-3">
-                                    <label class="form-label">Mã vận đơn hàng hoàn</label>
+                                    <label class="form-label">Mã vận đơn hàng hoàn (chiều khách gửi về)</label>
                                     <input type="text" name="returnTrackingNumber" value="@Model.ReturnTrackingNumber" class="form-control" placeholder="VD: GHN-RET-123" />
                                 </div>
 
+                                if (isExchange)
+                                {
+                                    <div class="mb-3">
+                                        <label class="form-label">Mã vận đơn gửi hàng đổi mới (shop gửi cho khách)</label>
+                                        <input type="text" name="exchangeTrackingNumber" value="@Model.ExchangeTrackingNumber" class="form-control" placeholder="Nhập mã vận đơn gửi hàng mới..." />
+                                    </div>
+                                }
+
                                 <div class="mb-3">
-                                    <label class="form-label">Ghi chú xử lý</label>
+                                    <label class="form-label">Ghi chú xử lý / Phản hồi tới khách hàng</label>
                                     <textarea name="notes" class="form-control" rows="2">@Model.CleanNotes</textarea>
                                 </div>
 

@@ -27,10 +27,11 @@ namespace FashionStore.Controllers.Admin
         }
 
         // GET: AdminReturn
-        public ActionResult Index(string status = null)
+        public ActionResult Index(string status = null, string returnType = null)
         {
-            var returns = _returnService.GetAll(status).ToList();
+            var returns = _returnService.GetAll(status, returnType).ToList();
             ViewBag.CurrentStatus = status;
+            ViewBag.CurrentReturnType = returnType;
             return View("~/Views/Admin/Return/Index.cshtml", returns);
         }
 
@@ -86,7 +87,8 @@ namespace FashionStore.Controllers.Admin
             decimal? returnShippingFee = null,
             decimal? exchangeShippingFee = null,
             bool refundOriginalShipping = false,
-            decimal? customRefundAmount = null)
+            decimal? customRefundAmount = null,
+            string exchangeTrackingNumber = null)
         {
             try
             {
@@ -103,11 +105,12 @@ namespace FashionStore.Controllers.Admin
                     returnShippingFee,
                     exchangeShippingFee,
                     refundOriginalShipping,
-                    customRefundAmount);
+                    customRefundAmount,
+                    exchangeTrackingNumber);
 
                 _auditLogService.Log("Return", id, "Update", adminId, "Status", null, status, Request?.UserHostAddress,
                     $"Xử lý RMA #{id} -> {status} (Lỗi: {faultParty ?? "N/A"}, Ship hoàn: {returnShippingFee ?? 0:N0} đ)");
-                TempData["SuccessMessage"] = "Đã cập nhật trạng thái đổi/trả hàng và tính toán phí vận chuyển.";
+                TempData["SuccessMessage"] = "Đã cập nhật trạng thái đổi/trả hàng và thông báo cho khách hàng.";
             }
             catch (Exception ex)
             {
@@ -120,7 +123,21 @@ namespace FashionStore.Controllers.Admin
         public ActionResult Refunds(string status = null)
         {
             var refunds = _refundService.GetAll(status).ToList();
+            var returnByOrder = new System.Collections.Generic.Dictionary<int, FashionStore.Models.Entities.Return>();
+            foreach (var rf in refunds)
+            {
+                if (!returnByOrder.ContainsKey(rf.OrderId))
+                {
+                    var rma = _returnService.GetByOrderId(rf.OrderId)
+                        .FirstOrDefault(r => string.Equals(r.ReturnType, "Return", StringComparison.OrdinalIgnoreCase) &&
+                                             !string.Equals(r.Status, "Rejected", StringComparison.OrdinalIgnoreCase));
+                    if (rma != null)
+                        returnByOrder[rf.OrderId] = rma;
+                }
+            }
+
             ViewBag.CurrentStatus = status;
+            ViewBag.ReturnByOrder = returnByOrder;
             return View("~/Views/Admin/Return/Refunds.cshtml", refunds);
         }
 

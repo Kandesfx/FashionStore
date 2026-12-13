@@ -6,57 +6,197 @@
     var selectedType = ViewBag.SelectedReturnType as string ?? "Return";
     var enteredReason = ViewBag.EnteredReason as string ?? "";
     var enteredDesc = ViewBag.EnteredDescription as string ?? "";
+    var enteredBankName = ViewBag.EnteredBankName as string ?? "";
+    var enteredBankAccount = ViewBag.EnteredBankAccount as string ?? "";
+    var enteredBankOwner = ViewBag.EnteredBankOwner as string ?? "";
+    var enteredExchangeRequest = ViewBag.EnteredExchangeRequest as string ?? "";
+    decimal productPaid = order != null ? Math.Max(0m, order.TotalAmount - order.ShippingFee) : 0m;
 }
 
-<section class="py-5 bg-light" style="min-height: 70vh;">
-    <div class="container" style="max-width: 720px;">
-        <div class="card border-0 shadow-sm p-4">
-            <h3 class="mb-3" style="font-family: var(--font-display);">
-                Yêu Cầu Đổi / Trả Đơn Hàng #@(order != null ? order.OrderCode : "")
-            </h3>
+<section class="py-5 bg-light" style="min-height: 75vh;">
+    <div class="container" style="max-width: 820px;">
+        <div class="card border-0 shadow-sm p-4 p-md-5">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div>
+                    <h3 class="mb-1" style="font-family: var(--font-display);">
+                        Yêu Cầu Đổi / Trả Đơn Hàng #@(order != null ? order.OrderCode : "")
+                    </h3>
+                    @if (order != null)
+                    {
+                        <div class="text-muted small">
+                            Tiền hàng đã thanh toán: <strong>@productPaid.ToString("N0") đ</strong>
+                            @if (order.ShippingFee > 0)
+                            {
+                                <span> • Phí ship ban đầu: @order.ShippingFee.ToString("N0") đ</span>
+                            }
+                        </div>
+                    }
+                </div>
+                <a href="@Url.Action("Details", "Order", new { id = order?.Id ?? 0 })" class="btn btn-sm btn-outline-secondary">
+                    <i class="fas fa-arrow-left me-1"></i>Về đơn hàng
+                </a>
+            </div>
 
             @if (TempData["ErrorMessage"] != null)
             {
                 <div class="alert alert-danger">@TempData["ErrorMessage"]</div>
             }
 
-            <div class="alert alert-light border small mb-4">
-                <div class="fw-semibold mb-1"><i class="fas fa-truck me-1"></i>Chính sách phí vận chuyển đổi / trả hàng</div>
-                <ul class="mb-0 ps-3">
-                    <li><strong>Lỗi của cửa hàng / vận chuyển</strong> (giao sai mẫu, thiếu hàng, lỗi sản xuất): Miễn phí 100% phí vận chuyển trả/đổi hàng và hoàn lại phí giao hàng ban đầu (nếu trả toàn bộ đơn).</li>
-                    <li><strong>Đổi ý / đặt nhầm size, màu</strong>: Phí vận chuyển chiều trả hàng ước tính khoảng <strong>@estShip.ToString("N0") đ</strong> (sẽ được đối soát và cấn trừ trực tiếp vào số tiền hoàn lại, không hoàn phí giao hàng lần đầu).</li>
-                    <li>Phiếu hoàn tiền sẽ được tạo sau khi cửa hàng nhận lại và kiểm tra sản phẩm hoàn.</li>
-                </ul>
-            </div>
-
             @using (Html.BeginForm("Create", "Return", FormMethod.Post))
             {
                 @Html.AntiForgeryToken()
                 <input type="hidden" name="orderId" value="@(order?.Id ?? 0)" />
 
-                <div class="mb-3">
-                    <label class="form-label fw-semibold">Hình thức yêu cầu</label>
-                    <select name="returnType" class="form-select" required>
-                        <option value="Return" @(selectedType != "Exchange" ? "selected" : "")>Trả hàng và hoàn tiền</option>
-                        <option value="Exchange" @(selectedType == "Exchange" ? "selected" : "")>Đổi sang size / màu khác</option>
-                    </select>
+                <div class="mb-4">
+                    <label class="form-label fw-semibold mb-2">1. Chọn hình thức yêu cầu <span class="text-danger">*</span></label>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="d-block border rounded-3 p-3 h-100 bg-white rma-type-card" id="cardReturnType" style="cursor:pointer;">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="returnType" id="typeReturn" value="Return" @(selectedType != "Exchange" ? "checked" : "") />
+                                    <span class="fw-bold d-block text-dark">Trả hàng &amp; Hoàn tiền</span>
+                                    <small class="text-muted">Gửi trả sản phẩm về kho, nhận lại tiền qua chuyển khoản ngân hàng sau khi cửa hàng kiểm tra.</small>
+                                </div>
+                            </label>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="d-block border rounded-3 p-3 h-100 bg-white rma-type-card" id="cardExchangeType" style="cursor:pointer;">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="returnType" id="typeExchange" value="Exchange" @(selectedType == "Exchange" ? "checked" : "") />
+                                    <span class="fw-bold d-block text-dark">Đổi sản phẩm khác</span>
+                                    <small class="text-muted">Đổi sang size, màu sắc hoặc mẫu khác (không phát sinh hoàn tiền, cửa hàng gửi hàng mới cho bạn).</small>
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Chính sách & quy trình theo loại -->
+                <div class="alert alert-light border small mb-4" id="policyBoxReturn">
+                    <div class="fw-semibold mb-1 text-dark"><i class="fas fa-undo-alt me-1 text-warning"></i>Quy trình &amp; Phí vận chuyển Trả hàng - Hoàn tiền:</div>
+                    <ol class="mb-2 ps-3">
+                        <li>Gửi yêu cầu và cung cấp tài khoản ngân hàng nhận tiền hoàn.</li>
+                        <li>Chờ cửa hàng duyệt yêu cầu và gửi địa chỉ kho + thông báo phí vận chuyển hoàn.</li>
+                        <li>Đóng gói gửi hàng hoàn và nhập <strong>mã vận đơn hoàn</strong> trên trang chi tiết yêu cầu.</li>
+                        <li>Cửa hàng nhận hàng, kiểm tra và chuyển khoản hoàn tiền cho bạn.</li>
+                    </ol>
+                    <div class="border-top pt-2">
+                        <strong>Chi phí vận chuyển chiều trả hàng:</strong>
+                        <ul class="mb-0 ps-3">
+                            <li><strong>Lỗi của cửa hàng / vận chuyển</strong> (giao sai mẫu, rách, lỗi chỉ...): Shop chịu <strong>0 đ</strong> phí trả hàng và hoàn cả phí ship giao ban đầu.</li>
+                            <li><strong>Khách hàng thay đổi ý / chọn nhầm:</strong> Phí vận chuyển chiều trả hàng ước tính <strong>@estShip.ToString("N0") đ</strong> do <strong>khách hàng chịu</strong> (cấn trừ vào tiền hoàn, không hoàn phí ship ban đầu).</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="alert alert-light border small mb-4" id="policyBoxExchange" style="display:none;">
+                    <div class="fw-semibold mb-1 text-dark"><i class="fas fa-exchange-alt me-1 text-primary"></i>Quy trình &amp; Phí vận chuyển Đổi sản phẩm:</div>
+                    <ol class="mb-2 ps-3">
+                        <li>Gửi yêu cầu và ghi rõ size / màu sắc muốn đổi sang.</li>
+                        <li>Cửa hàng kiểm tra tồn kho, duyệt yêu cầu và thông báo phí ship 2 chiều (nếu có).</li>
+                        <li>Bạn gửi hàng cũ về kho kèm nhập <strong>mã vận đơn chiều hoàn</strong>.</li>
+                        <li>Cửa hàng nhận hàng cũ, gửi hàng đổi mới kèm mã vận đơn để bạn bấm xác nhận đã nhận.</li>
+                    </ol>
+                    <div class="border-top pt-2">
+                        <strong>Chi phí vận chuyển 2 chiều:</strong>
+                        <ul class="mb-0 ps-3">
+                            <li><strong>Lỗi của cửa hàng / vận chuyển:</strong> Miễn phí 100% phí gửi trả và phí giao hàng đổi mới.</li>
+                            <li><strong>Đổi size/màu theo nhu cầu khách:</strong> Khách chịu phí ship chiều gửi hoàn (~<strong>@estShip.ToString("N0") đ</strong>) và phí gửi hàng đổi mới (theo xác nhận của cửa hàng).</li>
+                        </ul>
+                    </div>
                 </div>
 
                 <div class="mb-3">
-                    <label class="form-label fw-semibold">Lý do đổi / trả</label>
-                    <input type="text" name="reason" class="form-control" value="@enteredReason" placeholder="VD: Mặc không vừa size, sản phẩm có lỗi chỉ..." required />
+                    <label class="form-label fw-semibold">2. Lý do yêu cầu <span class="text-danger">*</span></label>
+                    <div class="d-flex flex-wrap gap-2 mb-2">
+                        <button type="button" class="btn btn-sm btn-outline-secondary reason-chip" data-reason="Mặc không vừa size / muốn đổi size khác">Không vừa size</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary reason-chip" data-reason="Đổi ý, không còn nhu cầu sử dụng">Đổi ý</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary reason-chip" data-reason="Sản phẩm bị lỗi sản xuất (rách, bung chỉ, phai màu)">Lỗi sản xuất (Shop chịu phí)</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary reason-chip" data-reason="Cửa hàng giao sai mẫu / sai size so với đơn đặt">Giao sai mẫu/size (Shop chịu phí)</button>
+                    </div>
+                    <input type="text" name="reason" id="reasonInput" class="form-control" value="@enteredReason" placeholder="VD: Mặc không vừa size, sản phẩm bị lỗi chỉ..." required />
+                </div>
+
+                <!-- Chỉ hiện khi Đổi sản phẩm -->
+                <div class="mb-3" id="exchangeFieldGroup" style="display:none;">
+                    <label class="form-label fw-semibold">3. Sản phẩm / Size / Màu muốn đổi sang <span class="text-danger">*</span></label>
+                    <input type="text" name="exchangeRequest" id="exchangeRequestInput" class="form-control" value="@enteredExchangeRequest" placeholder="VD: Đổi Áo Sơ Mi Oxford từ size M sang size L (màu Trắng)" />
+                    <small class="text-muted">Vui lòng ghi rõ tên sản phẩm và size/màu mong muốn để cửa hàng kiểm tra giữ hàng cho bạn.</small>
                 </div>
 
                 <div class="mb-3">
-                    <label class="form-label fw-semibold">Mô tả chi tiết</label>
-                    <textarea name="description" class="form-control" rows="4" placeholder="Mô tả tình trạng sản phẩm hoặc size/màu muốn đổi...">@enteredDesc</textarea>
+                    <label class="form-label fw-semibold">Mô tả chi tiết tình trạng sản phẩm</label>
+                    <textarea name="description" class="form-control" rows="3" placeholder="Mô tả tình trạng sản phẩm, tem mác còn nguyên hay có lỗi cụ thể nào...">@enteredDesc</textarea>
                 </div>
 
-                <div class="d-flex gap-2">
-                    <button type="submit" class="btn btn-dark"><i class="fas fa-paper-plane me-1"></i>Gửi yêu cầu</button>
-                    <a href="@Url.Action("Details", "Order", new { id = order?.Id ?? 0 })" class="btn btn-outline-secondary">Quay lại đơn hàng</a>
+                <!-- Chỉ hiện khi Trả hàng & Hoàn tiền -->
+                <div class="p-3 border rounded-3 bg-white mb-4" id="bankFieldGroup">
+                    <div class="fw-semibold mb-2"><i class="fas fa-university me-1 text-success"></i>3. Thông tin tài khoản nhận tiền hoàn</div>
+                    <p class="small text-muted mb-3">
+                        Cửa hàng sẽ chuyển khoản tiền hoàn (sau khi trừ phí ship hoàn nếu có) vào tài khoản này sau khi kiểm tra hàng hoàn đạt yêu cầu. Bạn cũng có thể bổ sung hoặc chỉnh sửa sau ở trang chi tiết yêu cầu.
+                    </p>
+                    <div class="row g-2">
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Tên ngân hàng</label>
+                            <input type="text" name="bankName" id="bankNameInput" class="form-control form-control-sm" value="@enteredBankName" placeholder="VD: Vietcombank, MB..." />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Số tài khoản</label>
+                            <input type="text" name="bankAccount" id="bankAccountInput" class="form-control form-control-sm" value="@enteredBankAccount" placeholder="VD: 0123456789" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Tên chủ tài khoản (Không dấu)</label>
+                            <input type="text" name="bankOwner" id="bankOwnerInput" class="form-control form-control-sm" value="@enteredBankOwner" placeholder="VD: NGUYEN VAN A" />
+                        </div>
+                    </div>
+                </div>
+
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="submit" class="btn btn-dark px-4"><i class="fas fa-paper-plane me-1"></i>Gửi yêu cầu</button>
+                    <a href="@Url.Action("Details", "Order", new { id = order?.Id ?? 0 })" class="btn btn-outline-secondary">Hủy</a>
                 </div>
             }
         </div>
     </div>
 </section>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const typeReturn = document.getElementById('typeReturn');
+        const typeExchange = document.getElementById('typeExchange');
+        const cardReturn = document.getElementById('cardReturnType');
+        const cardExchange = document.getElementById('cardExchangeType');
+        const policyReturn = document.getElementById('policyBoxReturn');
+        const policyExchange = document.getElementById('policyBoxExchange');
+        const bankGroup = document.getElementById('bankFieldGroup');
+        const exchangeGroup = document.getElementById('exchangeFieldGroup');
+        const exchangeInput = document.getElementById('exchangeRequestInput');
+        const reasonInput = document.getElementById('reasonInput');
+
+        function syncReturnTypeUI() {
+            const isExchange = typeExchange && typeExchange.checked;
+            if (policyReturn) policyReturn.style.display = isExchange ? 'none' : '';
+            if (policyExchange) policyExchange.style.display = isExchange ? '' : 'none';
+            if (bankGroup) bankGroup.style.display = isExchange ? 'none' : '';
+            if (exchangeGroup) exchangeGroup.style.display = isExchange ? '' : 'none';
+            if (exchangeInput) exchangeInput.required = !!isExchange;
+
+            if (cardReturn) cardReturn.style.borderColor = isExchange ? '#dee2e6' : '#c9a063';
+            if (cardExchange) cardExchange.style.borderColor = isExchange ? '#c9a063' : '#dee2e6';
+        }
+
+        if (typeReturn) typeReturn.addEventListener('change', syncReturnTypeUI);
+        if (typeExchange) typeExchange.addEventListener('change', syncReturnTypeUI);
+
+        document.querySelectorAll('.reason-chip').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                if (reasonInput) {
+                    reasonInput.value = this.getAttribute('data-reason') || '';
+                    reasonInput.focus();
+                }
+            });
+        });
+
+        syncReturnTypeUI();
+    });
+</script>

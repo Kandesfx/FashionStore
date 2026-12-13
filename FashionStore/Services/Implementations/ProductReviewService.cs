@@ -81,7 +81,7 @@ namespace FashionStore.Services.Implementations
                 Rating = model.Rating,
                 Title = model.Title,
                 ReviewText = model.ReviewText,
-                Status = "Pending", // Requires admin approval
+                Status = "Approved",
                 IsVerifiedPurchase = purchaseId.HasValue,
                 CreatedDate = DateTime.Now
             };
@@ -114,7 +114,7 @@ namespace FashionStore.Services.Implementations
             review.Title = model.Title;
             review.ReviewText = model.ReviewText;
             review.UpdatedDate = DateTime.Now;
-            review.Status = "Pending"; // Reset to pending after update
+            review.Status = "Approved";
 
             _unitOfWork.ProductReviews.Update(review);
             _unitOfWork.Complete();
@@ -301,7 +301,7 @@ namespace FashionStore.Services.Implementations
                 UserId = userId,
                 CommentText = commentText,
                 ParentCommentId = parentCommentId,
-                Status = isAdmin ? "Approved" : "Pending",
+                Status = "Approved",
                 IsAdminReply = isAdmin,
                 CreatedDate = DateTime.Now
             };

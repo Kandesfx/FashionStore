@@ -120,12 +120,16 @@ namespace FashionStore.Models.Entities
     public partial class Return
     {
         private static readonly Regex RmaFeeTagRegex = new Regex(@"\[RMA_FEE\|([^\]]+)\]", RegexOptions.Compiled);
+        private static readonly Regex RmaCustTagRegex = new Regex(@"\[RMA_CUST\|([^\]]+)\]", RegexOptions.Compiled);
 
         [NotMapped]
         public string CleanNotes => StripRmaFeeMeta(Notes);
 
         [NotMapped]
-        public string FaultParty => GetRmaMeta("fault", "CustomerFault");
+        public string CleanDescription => StripRmaCustMeta(Description);
+
+        [NotMapped]
+        public string FaultParty => GetRmaMeta(Notes, RmaFeeTagRegex, "fault", "CustomerFault");
 
         [NotMapped]
         public decimal ReturnShippingFee => GetRmaDecimal("retShip", 0m);
@@ -138,6 +142,30 @@ namespace FashionStore.Models.Entities
 
         [NotMapped]
         public decimal CalculatedRefundAmount => GetRmaDecimal("refund", 0m);
+
+        [NotMapped]
+        public string ExchangeTrackingNumber => GetRmaMeta(Notes, RmaFeeTagRegex, "exTrack", string.Empty);
+
+        [NotMapped]
+        public string CustomerBankName => GetRmaMeta(Description, RmaCustTagRegex, "bank", string.Empty);
+
+        [NotMapped]
+        public string CustomerBankAccount => GetRmaMeta(Description, RmaCustTagRegex, "acc", string.Empty);
+
+        [NotMapped]
+        public string CustomerBankOwner => GetRmaMeta(Description, RmaCustTagRegex, "owner", string.Empty);
+
+        [NotMapped]
+        public string CustomerReturnCarrier => GetRmaMeta(Description, RmaCustTagRegex, "carrier", string.Empty);
+
+        [NotMapped]
+        public string ExchangeRequestDetail => GetRmaMeta(Description, RmaCustTagRegex, "exReq", string.Empty);
+
+        [NotMapped]
+        public bool HasRefundBankInfo => !string.IsNullOrWhiteSpace(CustomerBankName) && !string.IsNullOrWhiteSpace(CustomerBankAccount);
+
+        [NotMapped]
+        public bool HasFeeCalculated => !string.IsNullOrWhiteSpace(Notes) && RmaFeeTagRegex.IsMatch(Notes);
 
         [NotMapped]
         public string FaultPartyDisplay
@@ -156,10 +184,24 @@ namespace FashionStore.Models.Entities
             }
         }
 
+        private static string SanitizeMetaValue(string val, int maxLen = 120)
+        {
+            if (string.IsNullOrWhiteSpace(val)) return string.Empty;
+            var s = val.Replace("|", "/").Replace("[", "(").Replace("]", ")").Replace("\r", " ").Replace("\n", " ").Trim();
+            return s.Length > maxLen ? s.Substring(0, maxLen) : s;
+        }
+
         public static string StripRmaFeeMeta(string notes)
         {
             if (string.IsNullOrWhiteSpace(notes)) return string.Empty;
             var cleaned = RmaFeeTagRegex.Replace(notes, string.Empty);
+            return Regex.Replace(cleaned, @"(\r?\n){3,}", Environment.NewLine + Environment.NewLine).Trim();
+        }
+
+        public static string StripRmaCustMeta(string description)
+        {
+            if (string.IsNullOrWhiteSpace(description)) return string.Empty;
+            var cleaned = RmaCustTagRegex.Replace(description, string.Empty);
             return Regex.Replace(cleaned, @"(\r?\n){3,}", Environment.NewLine + Environment.NewLine).Trim();
         }
 
@@ -169,26 +211,74 @@ namespace FashionStore.Models.Entities
             decimal returnShippingFee,
             decimal exchangeShippingFee,
             bool refundOriginalShipping,
-            decimal calculatedRefundAmount)
+            decimal calculatedRefundAmount,
+            string exchangeTrackingNumber = null)
         {
             var clean = StripRmaFeeMeta(plainNotes);
             var safeFault = string.IsNullOrWhiteSpace(faultParty) ? "CustomerFault" : faultParty.Trim();
+            var safeExTrack = SanitizeMetaValue(exchangeTrackingNumber, 80);
+
             var tag = string.Format(
                 CultureInfo.InvariantCulture,
-                "[RMA_FEE|fault={0}|retShip={1:0.##}|exShip={2:0.##}|origShip={3}|refund={4:0.##}]",
+                "[RMA_FEE|fault={0}|retShip={1:0.##}|exShip={2:0.##}|origShip={3}|refund={4:0.##}{5}]",
                 safeFault,
                 Math.Max(0m, returnShippingFee),
                 Math.Max(0m, exchangeShippingFee),
                 refundOriginalShipping ? "true" : "false",
-                Math.Max(0m, calculatedRefundAmount));
+                Math.Max(0m, calculatedRefundAmount),
+                string.IsNullOrEmpty(safeExTrack) ? string.Empty : "|exTrack=" + safeExTrack);
+
+            if (string.IsNullOrWhiteSpace(clean))
+                return tag.Length > 500 ? tag.Substring(0, 500) : tag;
+
+            int maxCleanLen = Math.Max(0, 495 - tag.Length);
+            if (clean.Length > maxCleanLen)
+                clean = clean.Substring(0, maxCleanLen).TrimEnd();
 
             return string.IsNullOrWhiteSpace(clean) ? tag : clean + Environment.NewLine + tag;
         }
 
-        private string GetRmaMeta(string key, string defaultValue)
+        public static string BuildDescriptionWithCustomerMeta(
+            string plainDescription,
+            string bankName,
+            string bankAccount,
+            string bankOwner,
+            string returnCarrier,
+            string exchangeRequest)
         {
-            if (string.IsNullOrWhiteSpace(Notes)) return defaultValue;
-            var matches = RmaFeeTagRegex.Matches(Notes);
+            var clean = StripRmaCustMeta(plainDescription);
+            var parts = new System.Collections.Generic.List<string>();
+
+            var sBank = SanitizeMetaValue(bankName, 80);
+            var sAcc = SanitizeMetaValue(bankAccount, 50);
+            var sOwner = SanitizeMetaValue(bankOwner, 80);
+            var sCarrier = SanitizeMetaValue(returnCarrier, 60);
+            var sExReq = SanitizeMetaValue(exchangeRequest, 200);
+
+            if (!string.IsNullOrEmpty(sBank)) parts.Add("bank=" + sBank);
+            if (!string.IsNullOrEmpty(sAcc)) parts.Add("acc=" + sAcc);
+            if (!string.IsNullOrEmpty(sOwner)) parts.Add("owner=" + sOwner);
+            if (!string.IsNullOrEmpty(sCarrier)) parts.Add("carrier=" + sCarrier);
+            if (!string.IsNullOrEmpty(sExReq)) parts.Add("exReq=" + sExReq);
+
+            if (parts.Count == 0)
+                return clean.Length > 1000 ? clean.Substring(0, 1000) : clean;
+
+            var tag = "[RMA_CUST|" + string.Join("|", parts) + "]";
+            if (string.IsNullOrWhiteSpace(clean))
+                return tag.Length > 1000 ? tag.Substring(0, 1000) : tag;
+
+            int maxCleanLen = Math.Max(0, 990 - tag.Length);
+            if (clean.Length > maxCleanLen)
+                clean = clean.Substring(0, maxCleanLen).TrimEnd();
+
+            return string.IsNullOrWhiteSpace(clean) ? tag : clean + Environment.NewLine + tag;
+        }
+
+        private static string GetRmaMeta(string source, Regex regex, string key, string defaultValue)
+        {
+            if (string.IsNullOrWhiteSpace(source)) return defaultValue;
+            var matches = regex.Matches(source);
             if (matches.Count == 0) return defaultValue;
             var payload = matches[matches.Count - 1].Groups[1].Value;
             foreach (var part in payload.Split('|'))
@@ -204,7 +294,7 @@ namespace FashionStore.Models.Entities
 
         private decimal GetRmaDecimal(string key, decimal defaultValue)
         {
-            var raw = GetRmaMeta(key, null);
+            var raw = GetRmaMeta(Notes, RmaFeeTagRegex, key, null);
             return decimal.TryParse(raw, NumberStyles.Any, CultureInfo.InvariantCulture, out var val)
                 ? val
                 : defaultValue;
@@ -212,7 +302,7 @@ namespace FashionStore.Models.Entities
 
         private bool GetRmaBool(string key, bool defaultValue)
         {
-            var raw = GetRmaMeta(key, null);
+            var raw = GetRmaMeta(Notes, RmaFeeTagRegex, key, null);
             return bool.TryParse(raw, out var val) ? val : defaultValue;
         }
     }

@@ -45,53 +45,74 @@
                                 <th>Mã yêu cầu</th>
                                 <th>Đơn hàng</th>
                                 <th>Loại</th>
-                                <th>Lý do</th>
-                                <th>Trạng thái RMA</th>
-                                <th>Hoàn tiền</th>
+                                <th>Chi tiết &amp; Phí vận chuyển</th>
+                                <th>Trạng thái</th>
+                                <th>Hoàn tiền / Vận đơn đổi</th>
                                 <th>Ngày gửi</th>
+                                <th class="text-end">Thao tác</th>
                             </tr>
                         </thead>
                         <tbody>
                             @foreach (var r in Model)
                             {
-                                var refund = r.Status != "Rejected" && refundByOrder.ContainsKey(r.OrderId) ? refundByOrder[r.OrderId] : null;
+                                bool isExchange = string.Equals(r.ReturnType, "Exchange", StringComparison.OrdinalIgnoreCase);
+                                var refund = !isExchange && r.Status != "Rejected" && refundByOrder.ContainsKey(r.OrderId) ? refundByOrder[r.OrderId] : null;
                                 string rmaStLabel = r.Status;
                                 string rmaStBadge = "bg-info";
                                 switch (r.Status)
                                 {
-                                    case "Requested": rmaStLabel = "Yêu cầu mới"; rmaStBadge = "bg-warning text-dark"; break;
-                                    case "Approved": rmaStLabel = "Đã duyệt"; rmaStBadge = "bg-info"; break;
-                                    case "Received": rmaStLabel = "Đã nhận hàng hoàn"; rmaStBadge = "bg-primary"; break;
-                                    case "Completed": rmaStLabel = "Hoàn tất"; rmaStBadge = "bg-success"; break;
-                                    case "Rejected": rmaStLabel = "Từ chối"; rmaStBadge = "bg-danger"; break;
+                                    case "Requested": rmaStLabel = "Chờ duyệt"; rmaStBadge = "bg-warning text-dark"; break;
+                                    case "Approved": rmaStLabel = string.IsNullOrWhiteSpace(r.ReturnTrackingNumber) ? "Đã duyệt — Cần gửi mã vận đơn" : "Đã duyệt — Đang chuyển hoàn"; rmaStBadge = "bg-info text-dark"; break;
+                                    case "Received": rmaStLabel = isExchange ? "Đang gửi hàng đổi mới" : "Đã nhận hàng — Chờ hoàn tiền"; rmaStBadge = "bg-primary"; break;
+                                    case "Completed": rmaStLabel = isExchange ? "Hoàn tất đổi hàng" : "Đã hoàn tiền"; rmaStBadge = "bg-success"; break;
+                                    case "Rejected": rmaStLabel = "Từ chối / Đã hủy"; rmaStBadge = "bg-danger"; break;
                                 }
                                 <tr>
                                     <td><strong>#RMA-@r.Id</strong></td>
                                     <td><a href="@Url.Action("Details", "Order", new { id = r.OrderId })">Đơn #@FashionStore.Utilities.OrderCodeHelper.FormatOrderCode(r.OrderId)</a></td>
-                                    <td>@(r.ReturnType == "Return" ? "Trả hàng / Hoàn tiền" : "Đổi hàng")</td>
+                                    <td>
+                                        <span class="badge @(isExchange ? "bg-info text-dark" : "bg-warning text-dark")">
+                                            @(isExchange ? "Đổi sản phẩm" : "Trả hàng / Hoàn tiền")
+                                        </span>
+                                    </td>
                                     <td>
                                         <div>@r.Reason</div>
-                                        @if (!string.IsNullOrWhiteSpace(r.Notes) && r.Notes.Contains("[RMA_FEE|"))
+                                        @if (isExchange && !string.IsNullOrWhiteSpace(r.ExchangeRequestDetail))
                                         {
-                                            <small class="text-muted">Phí ship hoàn: @r.ReturnShippingFee.ToString("N0") đ (@r.FaultPartyDisplay)</small>
+                                            <small class="d-block text-primary">Đổi sang: @r.ExchangeRequestDetail</small>
+                                        }
+                                        @if (r.HasFeeCalculated)
+                                        {
+                                            <small class="text-muted">Phí ship hoàn bạn chịu: <strong>@r.ReturnShippingFee.ToString("N0") đ</strong> (@r.FaultPartyDisplay)</small>
                                         }
                                     </td>
                                     <td><span class="badge @rmaStBadge">@rmaStLabel</span></td>
                                     <td>
-                                        @if (refund != null)
+                                        @if (isExchange)
+                                        {
+                                            if (!string.IsNullOrWhiteSpace(r.ExchangeTrackingNumber))
+                                            {
+                                                <small>Vận đơn đổi: <code>@r.ExchangeTrackingNumber</code></small>
+                                            }
+                                            else
+                                            {
+                                                <span class="text-muted small">Đổi hàng 2 chiều</span>
+                                            }
+                                        }
+                                        else if (refund != null)
                                         {
                                             string rfStLabel = refund.Status;
                                             switch (refund.Status)
                                             {
-                                                case "Pending": rfStLabel = "Chờ xử lý"; break;
-                                                case "Approved": rfStLabel = "Đã duyệt"; break;
-                                                case "Completed": rfStLabel = "Đã hoàn tất"; break;
+                                                case "Pending": rfStLabel = "Chờ duyệt"; break;
+                                                case "Approved": rfStLabel = "Chờ chuyển khoản"; break;
+                                                case "Completed": rfStLabel = "Đã hoàn tiền"; break;
                                                 case "Rejected": rfStLabel = "Từ chối"; break;
                                             }
                                             <span class="fw-semibold text-danger">@refund.Amount.ToString("N0") đ</span>
-                                            <small class="text-muted">(@rfStLabel)</small>
+                                            <small class="d-block text-muted">@rfStLabel</small>
                                         }
-                                        else if (r.ReturnType == "Return" && r.Status != "Rejected" && r.CalculatedRefundAmount > 0)
+                                        else if (r.Status != "Rejected" && r.CalculatedRefundAmount > 0)
                                         {
                                             <small class="text-muted">Dự kiến: @r.CalculatedRefundAmount.ToString("N0") đ</small>
                                         }
@@ -101,6 +122,11 @@
                                         }
                                     </td>
                                     <td>@r.RequestedDate.ToString("dd/MM/yyyy HH:mm")</td>
+                                    <td class="text-end text-nowrap">
+                                        <a href="@Url.Action("Details", "Return", new { id = r.Id })" class="btn btn-sm btn-dark">
+                                            <i class="fas fa-info-circle me-1"></i>Hướng dẫn &amp; Chi tiết
+                                        </a>
+                                    </td>
                                 </tr>
                             }
                         </tbody>

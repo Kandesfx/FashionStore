@@ -722,18 +722,28 @@
             }
             @foreach (var r in orderReturnsBottom)
             {
-                string rTypeLabel = r.ReturnType == "Return" ? "Trả hàng / Hoàn tiền" : "Đổi hàng";
+                bool rIsEx = string.Equals(r.ReturnType, "Exchange", StringComparison.OrdinalIgnoreCase);
+                string rTypeLabel = rIsEx ? "Đổi sản phẩm" : "Trả hàng / Hoàn tiền";
                 string rStLabel = r.Status;
                 switch (r.Status)
                 {
-                    case "Requested": rStLabel = "Yêu cầu mới"; break;
-                    case "Approved": rStLabel = "Đã duyệt"; break;
-                    case "Received": rStLabel = "Đã nhận hàng hoàn"; break;
-                    case "Completed": rStLabel = "Hoàn tất"; break;
-                    case "Rejected": rStLabel = "Từ chối"; break;
+                    case "Requested": rStLabel = "Chờ cửa hàng duyệt"; break;
+                    case "Approved": rStLabel = string.IsNullOrWhiteSpace(r.ReturnTrackingNumber) ? "Đã duyệt — Cần gửi mã vận đơn hoàn" : "Đã duyệt — Đang chuyển hoàn"; break;
+                    case "Received": rStLabel = rIsEx ? "Kho đã nhận hàng cũ & đang gửi hàng đổi" : "Kho đã nhận hàng hoàn — Chờ hoàn tiền"; break;
+                    case "Completed": rStLabel = rIsEx ? "Hoàn tất đổi hàng" : "Đã hoàn tiền thành công"; break;
+                    case "Rejected": rStLabel = "Từ chối / Đã hủy"; break;
                 }
-                <div class="note-box" style="margin-bottom:10px;">
-                    <strong>Yêu cầu #RMA-@r.Id (@rTypeLabel):</strong> @r.Reason — Trạng thái: <strong>@rStLabel</strong>
+                <div class="note-box" style="margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+                    <div>
+                        <strong>Yêu cầu #RMA-@r.Id (@rTypeLabel):</strong> @r.Reason — Trạng thái: <strong>@rStLabel</strong>
+                        @if (r.HasFeeCalculated)
+                        {
+                            <span class="text-muted"> (Phí ship hoàn: @r.ReturnShippingFee.ToString("N0") đ)</span>
+                        }
+                    </div>
+                    <a href="@Url.Action("Details", "Return", new { id = r.Id })" class="btn-outline" style="padding:6px 12px; font-size:12.5px;">
+                        <i class="fas fa-info-circle"></i> Hướng dẫn &amp; Chi tiết
+                    </a>
                 </div>
             }
             @foreach (var rf in orderRefundsBottom)

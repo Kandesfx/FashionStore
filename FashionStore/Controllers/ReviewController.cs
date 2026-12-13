@@ -136,7 +136,7 @@ namespace FashionStore.Controllers
             try
             {
                 _reviewService.CreateReview(model, userId);
-                TempData["SuccessMessage"] = "Đánh giá của bạn đã được gửi và đang chờ duyệt.";
+                TempData["SuccessMessage"] = "Cảm ơn bạn! Đánh giá của bạn đã được đăng công khai.";
                 return RedirectToAction("Product", new { productId = model.ProductId });
             }
             catch (Exception ex)
@@ -194,7 +194,7 @@ namespace FashionStore.Controllers
                 int userId = GetCurrentUserId();
                 _reviewService.UpdateReview(id, model, userId);
                 var review = _reviewService.GetReviewById(id);
-                TempData["SuccessMessage"] = "Đánh giá đã được cập nhật và đang chờ duyệt lại.";
+                TempData["SuccessMessage"] = "Đánh giá của bạn đã được cập nhật.";
                 return RedirectToAction("Product", new { productId = review.ProductId });
             }
             catch (Exception ex)

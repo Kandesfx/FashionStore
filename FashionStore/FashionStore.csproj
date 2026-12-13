@@ -648,6 +648,7 @@
     <Content Include="Views\Collection\Details.cshtml" />
     <Content Include="Views\Collection\Index.cshtml" />
     <Content Include="Views\Return\Create.cshtml" />
+    <Content Include="Views\Return\Details.cshtml" />
     <Content Include="Views\Return\MyReturns.cshtml" />
     <Content Include="Views\Admin\Coupon\Create.cshtml" />
     <Content Include="Views\Admin\Coupon\Details.cshtml" />

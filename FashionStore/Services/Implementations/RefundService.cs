@@ -153,6 +153,19 @@ namespace FashionStore.Services.Implementations
                             }
                         }
                     }
+
+                    // Khép kín quy trình RMA: khi đã chuyển khoản hoàn tiền xong thì đánh dấu yêu cầu Trả hàng hoàn tất
+                    var openReturnRmas = _unitOfWork.Returns.GetByOrderId(refund.OrderId)
+                        .Where(r => string.Equals(r.ReturnType, "Return", StringComparison.OrdinalIgnoreCase) &&
+                                    string.Equals(r.Status, "Received", StringComparison.OrdinalIgnoreCase))
+                        .ToList();
+                    foreach (var rma in openReturnRmas)
+                    {
+                        rma.Status = "Completed";
+                        if (!rma.CompletedDate.HasValue)
+                            rma.CompletedDate = DateTime.Now;
+                        _unitOfWork.Returns.Update(rma);
+                    }
                 }
 
                 _unitOfWork.Refunds.Update(refund);

@@ -16,12 +16,16 @@ namespace FashionStore.Services.Implementations
             _unitOfWork = unitOfWork;
         }
 
-        public IEnumerable<Return> GetAll(string status = null)
+        public IEnumerable<Return> GetAll(string status = null, string returnType = null)
         {
             var list = _unitOfWork.Returns.GetAllWithDetails();
             if (!string.IsNullOrWhiteSpace(status))
             {
                 list = list.Where(r => string.Equals(r.Status, status.Trim(), StringComparison.OrdinalIgnoreCase));
+            }
+            if (!string.IsNullOrWhiteSpace(returnType))
+            {
+                list = list.Where(r => string.Equals(r.ReturnType, returnType.Trim(), StringComparison.OrdinalIgnoreCase));
             }
             return list.ToList();
         }
@@ -41,7 +45,16 @@ namespace FashionStore.Services.Implementations
             return _unitOfWork.Returns.GetWithDetails(id);
         }
 
-        public Return CreateReturnRequest(int userId, int orderId, string returnType, string reason, string description)
+        public Return CreateReturnRequest(
+            int userId,
+            int orderId,
+            string returnType,
+            string reason,
+            string description,
+            string bankName = null,
+            string bankAccount = null,
+            string bankOwner = null,
+            string exchangeRequest = null)
         {
             var order = _unitOfWork.Orders.GetById(orderId);
             if (order == null || order.UserId != userId)
@@ -60,10 +73,30 @@ namespace FashionStore.Services.Implementations
                 ? "Exchange"
                 : "Return";
 
+            if (normalizedType == "Exchange" && string.IsNullOrWhiteSpace(exchangeRequest))
+                throw new ArgumentException("Vui lòng ghi rõ size, màu sắc hoặc sản phẩm bạn muốn đổi sang.");
+
+            bool anyBankFilled = !string.IsNullOrWhiteSpace(bankName) ||
+                                 !string.IsNullOrWhiteSpace(bankAccount) ||
+                                 !string.IsNullOrWhiteSpace(bankOwner);
+            if (normalizedType == "Return" && anyBankFilled &&
+                (string.IsNullOrWhiteSpace(bankName) || string.IsNullOrWhiteSpace(bankAccount) || string.IsNullOrWhiteSpace(bankOwner)))
+            {
+                throw new ArgumentException("Vui lòng nhập đầy đủ Tên ngân hàng, Số tài khoản và Tên chủ tài khoản để nhận tiền hoàn.");
+            }
+
             var hasOpenReturn = _unitOfWork.Returns.GetByOrderId(orderId)
                 .Any(r => !string.Equals(r.Status, "Rejected", StringComparison.OrdinalIgnoreCase));
             if (hasOpenReturn)
                 throw new InvalidOperationException("Đơn hàng này đã có yêu cầu đổi/trả đang được xử lý hoặc đã hoàn tất.");
+
+            var storedDescription = Return.BuildDescriptionWithCustomerMeta(
+                description,
+                normalizedType == "Return" ? bankName : null,
+                normalizedType == "Return" ? bankAccount : null,
+                normalizedType == "Return" ? bankOwner : null,
+                null,
+                normalizedType == "Exchange" ? exchangeRequest : null);
 
             var entity = new Return
             {
@@ -71,13 +104,159 @@ namespace FashionStore.Services.Implementations
                 ReturnType = normalizedType,
                 Status = "Requested",
                 Reason = reason.Trim(),
-                Description = string.IsNullOrWhiteSpace(description) ? null : description.Trim(),
+                Description = string.IsNullOrWhiteSpace(storedDescription) ? null : storedDescription,
                 RequestedDate = DateTime.Now
             };
 
             _unitOfWork.Returns.Add(entity);
             _unitOfWork.Complete();
             return entity;
+        }
+
+        public void SubmitCustomerReturnInfo(
+            int returnId,
+            int userId,
+            string returnCarrier,
+            string returnTrackingNumber,
+            string bankName,
+            string bankAccount,
+            string bankOwner)
+        {
+            var returnRequest = _unitOfWork.Returns.GetWithDetails(returnId);
+            if (returnRequest == null || returnRequest.Order == null || returnRequest.Order.UserId != userId)
+                throw new InvalidOperationException("Không tìm thấy yêu cầu đổi/trả hoặc bạn không có quyền cập nhật.");
+
+            if (string.Equals(returnRequest.Status, "Completed", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(returnRequest.Status, "Rejected", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException("Yêu cầu này đã kết thúc, không thể cập nhật thêm thông tin.");
+            }
+
+            bool isExchange = string.Equals(returnRequest.ReturnType, "Exchange", StringComparison.OrdinalIgnoreCase);
+
+            var newTracking = returnTrackingNumber?.Trim();
+            var newCarrier = returnCarrier?.Trim();
+            if (!string.IsNullOrWhiteSpace(newTracking))
+            {
+                if (!string.Equals(returnRequest.Status, "Approved", StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidOperationException("Chỉ có thể gửi mã vận đơn hàng hoàn sau khi cửa hàng đã duyệt yêu cầu.");
+                }
+                returnRequest.ReturnTrackingNumber = newTracking.Length > 100 ? newTracking.Substring(0, 100) : newTracking;
+            }
+            else
+            {
+                newCarrier = returnRequest.CustomerReturnCarrier;
+            }
+
+            var finalBank = returnRequest.CustomerBankName;
+            var finalAcc = returnRequest.CustomerBankAccount;
+            var finalOwner = returnRequest.CustomerBankOwner;
+
+            if (!isExchange)
+            {
+                bool bankSubmitted = !string.IsNullOrWhiteSpace(bankName) ||
+                                     !string.IsNullOrWhiteSpace(bankAccount) ||
+                                     !string.IsNullOrWhiteSpace(bankOwner);
+                if (bankSubmitted)
+                {
+                    if (string.IsNullOrWhiteSpace(bankName) ||
+                        string.IsNullOrWhiteSpace(bankAccount) ||
+                        string.IsNullOrWhiteSpace(bankOwner))
+                    {
+                        throw new ArgumentException("Vui lòng nhập đầy đủ Tên ngân hàng, Số tài khoản và Tên chủ tài khoản.");
+                    }
+                    finalBank = bankName.Trim();
+                    finalAcc = bankAccount.Trim();
+                    finalOwner = bankOwner.Trim();
+                }
+            }
+
+            if (string.IsNullOrWhiteSpace(newTracking) &&
+                (isExchange || (string.IsNullOrWhiteSpace(bankName) && string.IsNullOrWhiteSpace(bankAccount) && string.IsNullOrWhiteSpace(bankOwner))))
+            {
+                throw new ArgumentException("Vui lòng nhập thông tin cần gửi cho cửa hàng.");
+            }
+
+            returnRequest.Description = Return.BuildDescriptionWithCustomerMeta(
+                returnRequest.CleanDescription,
+                isExchange ? null : finalBank,
+                isExchange ? null : finalAcc,
+                isExchange ? null : finalOwner,
+                newCarrier,
+                returnRequest.ExchangeRequestDetail);
+
+            using (var tx = _unitOfWork.BeginTransaction())
+            {
+                _unitOfWork.Returns.Update(returnRequest);
+
+                // Đồng bộ thông tin tài khoản nhận hoàn tiền vào phiếu Refund đang chờ xử lý nếu có
+                if (!isExchange && !string.IsNullOrWhiteSpace(finalBank) && !string.IsNullOrWhiteSpace(finalAcc))
+                {
+                    var pendingRefunds = _unitOfWork.Refunds.GetByOrderId(returnRequest.OrderId)
+                        .Where(rf => string.Equals(rf.Status, "Pending", StringComparison.OrdinalIgnoreCase) ||
+                                     string.Equals(rf.Status, "Approved", StringComparison.OrdinalIgnoreCase))
+                        .ToList();
+
+                    var bankSummary = $"TK nhận hoàn: {finalBank} - {finalAcc} ({finalOwner})";
+                    foreach (var rf in pendingRefunds)
+                    {
+                        var baseNote = string.IsNullOrWhiteSpace(rf.Notes) ? string.Empty : rf.Notes;
+                        var idx = baseNote.IndexOf(" | TK nhận hoàn:", StringComparison.OrdinalIgnoreCase);
+                        if (idx >= 0) baseNote = baseNote.Substring(0, idx);
+                        var combined = string.IsNullOrWhiteSpace(baseNote) ? bankSummary : $"{baseNote} | {bankSummary}";
+                        rf.Notes = combined.Length > 500 ? combined.Substring(0, 500) : combined;
+                        _unitOfWork.Refunds.Update(rf);
+                    }
+                }
+
+                _unitOfWork.Complete();
+                tx.Commit();
+            }
+        }
+
+        public void ConfirmExchangeReceived(int returnId, int userId)
+        {
+            var returnRequest = _unitOfWork.Returns.GetWithDetails(returnId);
+            if (returnRequest == null || returnRequest.Order == null || returnRequest.Order.UserId != userId)
+                throw new InvalidOperationException("Không tìm thấy yêu cầu đổi hàng hoặc bạn không có quyền xác nhận.");
+
+            if (!string.Equals(returnRequest.ReturnType, "Exchange", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Chức năng này chỉ áp dụng cho yêu cầu đổi sản phẩm.");
+
+            if (!string.Equals(returnRequest.Status, "Received", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Chỉ có thể xác nhận đã nhận hàng đổi khi cửa hàng đã tiếp nhận và gửi hàng đổi mới.");
+
+            var now = DateTime.Now;
+            returnRequest.Status = "Completed";
+            if (!returnRequest.CompletedDate.HasValue)
+                returnRequest.CompletedDate = now;
+
+            _unitOfWork.Returns.Update(returnRequest);
+            _unitOfWork.Complete();
+        }
+
+        public void CancelByCustomer(int returnId, int userId)
+        {
+            var returnRequest = _unitOfWork.Returns.GetWithDetails(returnId);
+            if (returnRequest == null || returnRequest.Order == null || returnRequest.Order.UserId != userId)
+                throw new InvalidOperationException("Không tìm thấy yêu cầu đổi/trả hoặc bạn không có quyền hủy.");
+
+            if (!string.Equals(returnRequest.Status, "Requested", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Chỉ có thể hủy yêu cầu khi cửa hàng chưa duyệt xử lý.");
+
+            returnRequest.Status = "Rejected";
+            returnRequest.Notes = Return.BuildNotesWithFeeMeta(
+                "Khách hàng tự hủy yêu cầu.",
+                returnRequest.FaultParty,
+                0m,
+                0m,
+                false,
+                0m,
+                returnRequest.ExchangeTrackingNumber);
+
+            _unitOfWork.Returns.Update(returnRequest);
+            _unitOfWork.Complete();
         }
 
         private static bool IsAllowedReturnTransition(string currentStatus, string nextStatus)
@@ -116,7 +295,8 @@ namespace FashionStore.Services.Implementations
             decimal? returnShippingFee = null,
             decimal? exchangeShippingFee = null,
             bool? refundOriginalShipping = null,
-            decimal? customRefundAmount = null)
+            decimal? customRefundAmount = null,
+            string exchangeTrackingNumber = null)
         {
             var validStatuses = new[] { "Requested", "Approved", "Rejected", "Received", "Completed" };
             var normalizedStatus = string.IsNullOrWhiteSpace(status) ? "" : status.Trim();
@@ -176,6 +356,9 @@ namespace FashionStore.Services.Implementations
             }
 
             var plainNotes = notes != null ? notes.Trim() : returnRequest.CleanNotes;
+            var effectiveExTrack = !isExchange
+                ? null
+                : (exchangeTrackingNumber != null ? exchangeTrackingNumber.Trim() : returnRequest.ExchangeTrackingNumber);
             var now = DateTime.Now;
 
             using (var tx = _unitOfWork.BeginTransaction())
@@ -191,7 +374,8 @@ namespace FashionStore.Services.Implementations
                     effReturnShip,
                     effExchangeShip,
                     effRefundOrigShip,
-                    computedRefund);
+                    computedRefund,
+                    effectiveExTrack);
 
                 if (normalizedStatus == "Approved" && !returnRequest.ApprovedDate.HasValue)
                     returnRequest.ApprovedDate = now;
@@ -270,13 +454,24 @@ namespace FashionStore.Services.Implementations
                         throw new InvalidOperationException("Đơn hàng chưa ghi nhận thanh toán thành công nên không thể tạo phiếu hoàn tiền.");
                     }
 
+                    var bankSummary = returnRequest.HasRefundBankInfo
+                        ? $" | TK nhận hoàn: {returnRequest.CustomerBankName} - {returnRequest.CustomerBankAccount} ({returnRequest.CustomerBankOwner})"
+                        : string.Empty;
+
                     var breakdownNote =
                         $"Tiền hàng: {productPaidSubtotal:N0} đ" +
                         (effRefundOrigShip ? $" + Ship gốc: {originalShipping:N0} đ" : $" (Không hoàn ship gốc {originalShipping:N0} đ)") +
                         (effReturnShip > 0 ? $" - Phí trả hàng ({returnRequest.FaultPartyDisplay}): {effReturnShip:N0} đ" : $" (Shop chịu phí trả hàng - {returnRequest.FaultPartyDisplay})") +
-                        $" => Hoàn: {computedRefund:N0} đ";
+                        $" => Hoàn: {computedRefund:N0} đ" +
+                        bankSummary;
+
+                    if (breakdownNote.Length > 500)
+                        breakdownNote = breakdownNote.Substring(0, 500);
 
                     var refundType = computedRefund >= order.TotalAmount ? "Full" : "Partial";
+                    var refundReason = $"Hoàn tiền theo RMA #{returnRequest.Id}: {returnRequest.Reason}";
+                    if (refundReason.Length > 500)
+                        refundReason = refundReason.Substring(0, 500);
 
                     if (activeRefund == null)
                     {
@@ -287,7 +482,7 @@ namespace FashionStore.Services.Implementations
                             Amount = computedRefund,
                             RefundType = refundType,
                             Status = "Pending",
-                            Reason = $"Hoàn tiền theo RMA #{returnRequest.Id}: {returnRequest.Reason}",
+                            Reason = refundReason,
                             Notes = breakdownNote,
                             ProcessedByUserId = adminUserId,
                             CreatedDate = now

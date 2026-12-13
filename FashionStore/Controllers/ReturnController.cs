@@ -44,6 +44,19 @@ namespace FashionStore.Controllers
             return View(list);
         }
 
+        // GET: Return/Details/5
+        public ActionResult Details(int id)
+        {
+            var rma = _returnService.GetById(id);
+            if (rma == null || rma.Order == null || rma.Order.UserId != CurrentUserId)
+                return HttpNotFound();
+
+            var refunds = _refundService.GetByOrderId(rma.OrderId).ToList();
+            ViewBag.Refunds = refunds;
+            ViewBag.EstimatedReturnShipFee = rma.Order.ShippingFee > 0 ? rma.Order.ShippingFee : 30000m;
+            return View(rma);
+        }
+
         // GET: Return/Create?orderId=5
         public ActionResult Create(int orderId)
         {
@@ -74,13 +87,34 @@ namespace FashionStore.Controllers
         // POST: Return/Create
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public ActionResult Create(int orderId, string returnType, string reason, string description)
+        public ActionResult Create(
+            int orderId,
+            string returnType,
+            string reason,
+            string description,
+            string bankName = null,
+            string bankAccount = null,
+            string bankOwner = null,
+            string exchangeRequest = null)
         {
             try
             {
-                _returnService.CreateReturnRequest(CurrentUserId, orderId, returnType, reason, description);
-                TempData["SuccessMessage"] = "Đã gửi yêu cầu đổi/trả hàng. Cửa hàng sẽ xử lý sớm nhất.";
-                return RedirectToAction("MyReturns");
+                var created = _returnService.CreateReturnRequest(
+                    CurrentUserId,
+                    orderId,
+                    returnType,
+                    reason,
+                    description,
+                    bankName,
+                    bankAccount,
+                    bankOwner,
+                    exchangeRequest);
+
+                TempData["SuccessMessage"] = string.Equals(created.ReturnType, "Exchange", StringComparison.OrdinalIgnoreCase)
+                    ? "Đã gửi yêu cầu đổi sản phẩm. Vui lòng theo dõi hướng dẫn gửi hàng khi cửa hàng duyệt yêu cầu."
+                    : "Đã gửi yêu cầu trả hàng & hoàn tiền. Vui lòng theo dõi hướng dẫn gửi hàng và hoàn tiền bên dưới.";
+
+                return RedirectToAction("Details", new { id = created.Id });
             }
             catch (Exception ex)
             {
@@ -91,7 +125,77 @@ namespace FashionStore.Controllers
                 ViewBag.SelectedReturnType = returnType;
                 ViewBag.EnteredReason = reason;
                 ViewBag.EnteredDescription = description;
+                ViewBag.EnteredBankName = bankName;
+                ViewBag.EnteredBankAccount = bankAccount;
+                ViewBag.EnteredBankOwner = bankOwner;
+                ViewBag.EnteredExchangeRequest = exchangeRequest;
                 return View();
+            }
+        }
+
+        // POST: Return/SubmitCustomerInfo/5
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public ActionResult SubmitCustomerInfo(
+            int id,
+            string returnCarrier = null,
+            string returnTrackingNumber = null,
+            string bankName = null,
+            string bankAccount = null,
+            string bankOwner = null)
+        {
+            try
+            {
+                _returnService.SubmitCustomerReturnInfo(
+                    id,
+                    CurrentUserId,
+                    returnCarrier,
+                    returnTrackingNumber,
+                    bankName,
+                    bankAccount,
+                    bankOwner);
+
+                TempData["SuccessMessage"] = "Đã gửi thông tin cho cửa hàng. Quản trị viên sẽ kiểm tra và cập nhật xử lý cho bạn.";
+            }
+            catch (Exception ex)
+            {
+                TempData["ErrorMessage"] = ex.Message;
+            }
+            return RedirectToAction("Details", new { id });
+        }
+
+        // POST: Return/ConfirmExchangeReceived/5
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public ActionResult ConfirmExchangeReceived(int id)
+        {
+            try
+            {
+                _returnService.ConfirmExchangeReceived(id, CurrentUserId);
+                TempData["SuccessMessage"] = "Đã xác nhận nhận hàng đổi mới thành công. Yêu cầu đổi hàng đã hoàn tất!";
+            }
+            catch (Exception ex)
+            {
+                TempData["ErrorMessage"] = ex.Message;
+            }
+            return RedirectToAction("Details", new { id });
+        }
+
+        // POST: Return/Cancel/5
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public ActionResult Cancel(int id)
+        {
+            try
+            {
+                _returnService.CancelByCustomer(id, CurrentUserId);
+                TempData["SuccessMessage"] = "Đã hủy yêu cầu đổi/trả hàng.";
+                return RedirectToAction("MyReturns");
+            }
+            catch (Exception ex)
+            {
+                TempData["ErrorMessage"] = ex.Message;
+                return RedirectToAction("Details", new { id });
             }
         }
     }

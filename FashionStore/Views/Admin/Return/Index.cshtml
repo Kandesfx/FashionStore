@@ -3,6 +3,7 @@
     ViewBag.Title = "Quản lý đổi / trả hàng";
     Layout = "~/Views/Shared/_AdminLayout.cshtml";
     var curStatus = ViewBag.CurrentStatus as string;
+    var curType = ViewBag.CurrentReturnType as string;
 }
 
 <div class="admin-card">
@@ -13,22 +14,29 @@
         </a>
     </div>
 
-    <div class="p-3 border-bottom d-flex flex-wrap gap-2">
-        <a href="@Url.Action("Index", "AdminReturn")" class="btn btn-sm @(string.IsNullOrEmpty(curStatus) ? "btn-dark" : "btn-outline-secondary")">Tất cả</a>
-        @{
-            var returnStatusMap = new[]
+    <div class="p-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div class="d-flex flex-wrap gap-2">
+            <a href="@Url.Action("Index", "AdminReturn", new { returnType = curType })" class="btn btn-sm @(string.IsNullOrEmpty(curStatus) ? "btn-dark" : "btn-outline-secondary")">Tất cả trạng thái</a>
+            @{
+                var returnStatusMap = new[]
+                {
+                    new { Key = "Requested", Label = "Yêu cầu mới" },
+                    new { Key = "Approved", Label = "Đã duyệt" },
+                    new { Key = "Received", Label = "Đã nhận hàng" },
+                    new { Key = "Completed", Label = "Hoàn tất" },
+                    new { Key = "Rejected", Label = "Từ chối" }
+                };
+            }
+            @foreach (var st in returnStatusMap)
             {
-                new { Key = "Requested", Label = "Yêu cầu mới" },
-                new { Key = "Approved", Label = "Đã duyệt" },
-                new { Key = "Received", Label = "Đã nhận hàng hoàn" },
-                new { Key = "Completed", Label = "Hoàn tất" },
-                new { Key = "Rejected", Label = "Từ chối" }
-            };
-        }
-        @foreach (var st in returnStatusMap)
-        {
-            <a href="@Url.Action("Index", "AdminReturn", new { status = st.Key })" class="btn btn-sm @(string.Equals(curStatus, st.Key, StringComparison.OrdinalIgnoreCase) ? "btn-dark" : "btn-outline-secondary")">@st.Label</a>
-        }
+                <a href="@Url.Action("Index", "AdminReturn", new { status = st.Key, returnType = curType })" class="btn btn-sm @(string.Equals(curStatus, st.Key, StringComparison.OrdinalIgnoreCase) ? "btn-dark" : "btn-outline-secondary")">@st.Label</a>
+            }
+        </div>
+        <div class="btn-group btn-group-sm" role="group" aria-label="Lọc loại yêu cầu">
+            <a href="@Url.Action("Index", "AdminReturn", new { status = curStatus })" class="btn @(string.IsNullOrEmpty(curType) ? "btn-primary" : "btn-outline-primary")">Tất cả loại</a>
+            <a href="@Url.Action("Index", "AdminReturn", new { status = curStatus, returnType = "Return" })" class="btn @(string.Equals(curType, "Return", StringComparison.OrdinalIgnoreCase) ? "btn-warning text-dark fw-semibold" : "btn-outline-secondary")">Trả hàng &amp; Hoàn tiền</a>
+            <a href="@Url.Action("Index", "AdminReturn", new { status = curStatus, returnType = "Exchange" })" class="btn @(string.Equals(curType, "Exchange", StringComparison.OrdinalIgnoreCase) ? "btn-info text-dark fw-semibold" : "btn-outline-secondary")">Đổi sản phẩm</a>
+        </div>
     </div>
 
     <div class="table-responsive">
@@ -39,7 +47,7 @@
                     <th>Đơn hàng</th>
                     <th>Khách hàng</th>
                     <th>Loại</th>
-                    <th>Lý do</th>
+                    <th>Lý do &amp; Thông tin gửi</th>
                     <th>Trạng thái</th>
                     <th>Ngày yêu cầu</th>
                     <th class="text-end">Thao tác</th>
@@ -50,13 +58,14 @@
                 {
                     foreach (var item in Model)
                     {
+                        bool isEx = string.Equals(item.ReturnType, "Exchange", StringComparison.OrdinalIgnoreCase);
                         string stLabel = item.Status;
                         string stBadge = "bg-secondary";
                         switch (item.Status)
                         {
-                            case "Requested": stLabel = "Yêu cầu mới"; stBadge = "bg-warning"; break;
-                            case "Approved": stLabel = "Đã duyệt"; stBadge = "bg-info"; break;
-                            case "Received": stLabel = "Đã nhận hàng hoàn"; stBadge = "bg-primary"; break;
+                            case "Requested": stLabel = "Yêu cầu mới"; stBadge = "bg-warning text-dark"; break;
+                            case "Approved": stLabel = "Đã duyệt"; stBadge = "bg-info text-dark"; break;
+                            case "Received": stLabel = isEx ? "Đã nhận & đổi hàng" : "Đã nhận hàng hoàn"; stBadge = "bg-primary"; break;
                             case "Completed": stLabel = "Hoàn tất"; stBadge = "bg-success"; break;
                             case "Rejected": stLabel = "Từ chối"; stBadge = "bg-danger"; break;
                         }
@@ -67,11 +76,25 @@
                             </td>
                             <td>@(item.Order?.User?.FullName ?? item.Order?.User?.Username ?? "-")</td>
                             <td>
-                                <span class="badge @(item.ReturnType == "Return" ? "bg-warning" : "bg-info")">
-                                    @(item.ReturnType == "Return" ? "Trả hàng / Hoàn tiền" : "Đổi sản phẩm")
+                                <span class="badge @(isEx ? "bg-info text-dark" : "bg-warning text-dark")">
+                                    @(isEx ? "Đổi sản phẩm" : "Trả hàng / Hoàn tiền")
                                 </span>
                             </td>
-                            <td>@item.Reason</td>
+                            <td>
+                                <div>@item.Reason</div>
+                                @if (!string.IsNullOrWhiteSpace(item.ReturnTrackingNumber))
+                                {
+                                    <small class="text-primary d-block">Mã vận đơn hoàn: <code>@item.ReturnTrackingNumber</code></small>
+                                }
+                                @if (!isEx && item.HasRefundBankInfo)
+                                {
+                                    <small class="text-success d-block"><i class="fas fa-university me-1"></i>Đã gửi TK: @item.CustomerBankName (@item.CustomerBankAccount)</small>
+                                }
+                                else if (!isEx && item.Status != "Rejected")
+                                {
+                                    <small class="text-muted d-block">Chưa có TK hoàn tiền</small>
+                                }
+                            </td>
                             <td><span class="badge @stBadge">@stLabel</span></td>
                             <td>@item.RequestedDate.ToString("dd/MM/yyyy HH:mm")</td>
                             <td class="text-end text-nowrap">

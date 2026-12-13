@@ -3,6 +3,8 @@
     ViewBag.Title = "Quản lý hoàn tiền";
     Layout = "~/Views/Shared/_AdminLayout.cshtml";
     var curStatus = ViewBag.CurrentStatus as string;
+    var returnByOrder = ViewBag.ReturnByOrder as System.Collections.Generic.Dictionary<int, FashionStore.Models.Entities.Return>
+        ?? new System.Collections.Generic.Dictionary<int, FashionStore.Models.Entities.Return>();
     var refundStatusMap = new[]
     {
         new { Key = "Pending", Label = "Chờ xử lý" },
@@ -54,6 +56,7 @@
                             case "Completed": rfStLabel = "Hoàn tất"; rfStBadge = "bg-success"; break;
                             case "Rejected": rfStLabel = "Từ chối"; rfStBadge = "bg-danger"; break;
                         }
+                        var rma = returnByOrder.ContainsKey(rf.OrderId) ? returnByOrder[rf.OrderId] : null;
                         <tr>
                             <td>#@rf.Id</td>
                             <td><a href="@Url.Action("Details", "AdminOrder", new { id = rf.OrderId })">#@FashionStore.Utilities.OrderCodeHelper.FormatOrderCode(rf.OrderId)</a></td>
@@ -64,7 +67,13 @@
                                 <div>@rf.Reason</div>
                                 @if (!string.IsNullOrWhiteSpace(rf.Notes))
                                 {
-                                    <small class="text-muted">@rf.Notes</small>
+                                    <small class="text-muted d-block">@rf.Notes</small>
+                                }
+                                @if (rma != null && rma.HasRefundBankInfo)
+                                {
+                                    <small class="text-success d-block mt-1">
+                                        <i class="fas fa-university me-1"></i><strong>TK nhận hoàn:</strong> @rma.CustomerBankName — <code>@rma.CustomerBankAccount</code> (@rma.CustomerBankOwner)
+                                    </small>
                                 }
                             </td>
                             <td><span class="badge @rfStBadge">@rfStLabel</span></td>
