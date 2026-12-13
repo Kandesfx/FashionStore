@@ -4,6 +4,7 @@
     Layout = "~/Views/Shared/_Layout.cshtml";
     var refunds = ViewBag.Refunds as System.Collections.Generic.List<FashionStore.Models.Entities.Refund> ?? new System.Collections.Generic.List<FashionStore.Models.Entities.Refund>();
     var activeRefund = refunds.FirstOrDefault(rf => !string.Equals(rf.Status, "Rejected", StringComparison.OrdinalIgnoreCase)) ?? refunds.FirstOrDefault();
+    var exchangeSummary = ViewBag.ExchangeSummary as FashionStore.Services.Interfaces.ExchangeSummaryInfo;
     bool isExchange = string.Equals(Model.ReturnType, "Exchange", StringComparison.OrdinalIgnoreCase);
     var st = Model.Status ?? "Requested";
 
@@ -407,11 +408,41 @@
                             <i class="fas fa-exchange-alt me-1 text-primary"></i>Chi tiết quy trình Đổi sản phẩm
                         </div>
                         <div class="card-body small">
+                            @if (exchangeSummary != null && exchangeSummary.TargetProductId.HasValue)
+                            {
+                                decimal priceDiff = (exchangeSummary.TargetUnitPrice - exchangeSummary.FromUnitPrice) * Math.Max(1, exchangeSummary.Quantity);
+                                <div class="p-3 rounded bg-light border mb-3">
+                                    <div class="mb-2">
+                                        <span class="text-muted d-block">Sản phẩm trả về (đơn gốc):</span>
+                                        <strong>@exchangeSummary.FromProductName</strong>
+                                        <span>(@exchangeSummary.FromVariantLabel)</span>
+                                        × <strong>@exchangeSummary.Quantity</strong>
+                                    </div>
+                                    <div>
+                                        <span class="text-muted d-block">Sản phẩm đổi sang (mới):</span>
+                                        <strong class="text-primary">@exchangeSummary.TargetProductName</strong>
+                                        <span class="text-primary">(@exchangeSummary.TargetVariantLabel)</span>
+                                        × <strong>@exchangeSummary.Quantity</strong>
+                                        @if (priceDiff == 0)
+                                        {
+                                            <span class="badge bg-success ms-1">Đồng giá</span>
+                                        }
+                                        else if (priceDiff > 0)
+                                        {
+                                            <span class="badge bg-warning text-dark ms-1">Chênh lệch +@priceDiff.ToString("N0") đ</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-info text-dark ms-1">Thấp hơn @Math.Abs(priceDiff).ToString("N0") đ</span>
+                                        }
+                                    </div>
+                                </div>
+                            }
                             <p class="mb-2">Yêu cầu <strong>Đổi sản phẩm</strong> xử lý theo quy trình giao đổi 2 chiều, không phát sinh giao dịch hoàn tiền.</p>
                             <ul class="ps-3 mb-0">
                                 <li>Sản phẩm gửi về cần còn nguyên tem, nhãn mác và phụ kiện đi kèm.</li>
                                 <li>Sau khi cửa hàng duyệt, vui lòng gửi kiện hàng hoàn về kho và cập nhật mã vận đơn hoàn.</li>
-                                <li>Khi cửa hàng nhận được hàng cũ, kiện hàng đổi mới sẽ được đóng gói và gửi lại theo địa chỉ đơn hàng gốc.</li>
+                                <li>Khi cửa hàng nhận được hàng cũ, hệ thống sẽ tự động nhập lại hàng cũ và xuất kho hàng đổi mới gửi lại theo địa chỉ đơn hàng gốc.</li>
                             </ul>
                         </div>
                     </div>

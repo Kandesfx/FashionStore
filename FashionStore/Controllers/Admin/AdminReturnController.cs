@@ -70,6 +70,31 @@ namespace FashionStore.Controllers.Admin
                 .Where(rf => !string.Equals(rf.Status, "Rejected", StringComparison.OrdinalIgnoreCase))
                 .Sum(rf => rf.Amount);
 
+            var exchangeSummary = _returnService.GetExchangeSummary(item);
+            ViewBag.ExchangeSummary = exchangeSummary;
+
+            if (string.Equals(item.ReturnType, "Exchange", StringComparison.OrdinalIgnoreCase))
+            {
+                var details = order?.OrderDetails?.ToList() ?? new System.Collections.Generic.List<FashionStore.Models.Entities.OrderDetail>();
+                var orderItems = details.Select(d => new
+                {
+                    orderDetailId = d.Id,
+                    productId = d.ProductId,
+                    variantId = d.ProductVariantId,
+                    productName = d.Product?.ProductName ?? ("SP #" + d.ProductId),
+                    variantLabel = string.Join(" / ", new[] { d.Size, d.Color }.Where(x => !string.IsNullOrWhiteSpace(x))),
+                    quantity = d.Quantity,
+                    unitPrice = d.UnitPrice
+                }).ToList();
+
+                var keepProductIds = details.Select(d => d.ProductId).Distinct().ToList();
+                if (item.ExchangeTargetProductId.HasValue && !keepProductIds.Contains(item.ExchangeTargetProductId.Value))
+                    keepProductIds.Add(item.ExchangeTargetProductId.Value);
+
+                ViewBag.OrderItemsJson = Newtonsoft.Json.JsonConvert.SerializeObject(orderItems);
+                ViewBag.ExchangeCatalogJson = Newtonsoft.Json.JsonConvert.SerializeObject(_returnService.GetExchangeCatalog(keepProductIds));
+            }
+
             return View("~/Views/Admin/Return/Details.cshtml", item);
         }
 
@@ -88,7 +113,12 @@ namespace FashionStore.Controllers.Admin
             decimal? exchangeShippingFee = null,
             bool refundOriginalShipping = false,
             decimal? customRefundAmount = null,
-            string exchangeTrackingNumber = null)
+            string exchangeTrackingNumber = null,
+            bool deductExchangeInventory = false,
+            int? exchangeFromOrderDetailId = null,
+            int? exchangeQuantity = null,
+            int? exchangeTargetProductId = null,
+            int? exchangeTargetVariantId = null)
         {
             try
             {
@@ -106,7 +136,12 @@ namespace FashionStore.Controllers.Admin
                     exchangeShippingFee,
                     refundOriginalShipping,
                     customRefundAmount,
-                    exchangeTrackingNumber);
+                    exchangeTrackingNumber,
+                    deductExchangeInventory,
+                    exchangeFromOrderDetailId,
+                    exchangeQuantity,
+                    exchangeTargetProductId,
+                    exchangeTargetVariantId);
 
                 _auditLogService.Log("Return", id, "Update", adminId, "Status", null, status, Request?.UserHostAddress,
                     $"Xử lý RMA #{id} -> {status} (Lỗi: {faultParty ?? "N/A"}, Ship hoàn: {returnShippingFee ?? 0:N0} đ)");

@@ -162,6 +162,21 @@ namespace FashionStore.Models.Entities
         public string ExchangeRequestDetail => GetRmaMeta(Description, RmaCustTagRegex, "exReq", string.Empty);
 
         [NotMapped]
+        public int? ExchangeFromOrderDetailId => GetRmaCustInt("exOd");
+
+        [NotMapped]
+        public int ExchangeQuantity => GetRmaCustInt("exQty") ?? 0;
+
+        [NotMapped]
+        public int? ExchangeTargetProductId => GetRmaCustInt("exProd");
+
+        [NotMapped]
+        public int? ExchangeTargetVariantId => GetRmaCustInt("exVar");
+
+        [NotMapped]
+        public bool HasStructuredExchange => ExchangeTargetProductId.HasValue && ExchangeQuantity > 0;
+
+        [NotMapped]
         public bool HasRefundBankInfo => !string.IsNullOrWhiteSpace(CustomerBankName) && !string.IsNullOrWhiteSpace(CustomerBankAccount);
 
         [NotMapped]
@@ -244,7 +259,11 @@ namespace FashionStore.Models.Entities
             string bankAccount,
             string bankOwner,
             string returnCarrier,
-            string exchangeRequest)
+            string exchangeRequest,
+            int? exchangeFromOrderDetailId = null,
+            int? exchangeQuantity = null,
+            int? exchangeTargetProductId = null,
+            int? exchangeTargetVariantId = null)
         {
             var clean = StripRmaCustMeta(plainDescription);
             var parts = new System.Collections.Generic.List<string>();
@@ -253,12 +272,16 @@ namespace FashionStore.Models.Entities
             var sAcc = SanitizeMetaValue(bankAccount, 50);
             var sOwner = SanitizeMetaValue(bankOwner, 80);
             var sCarrier = SanitizeMetaValue(returnCarrier, 60);
-            var sExReq = SanitizeMetaValue(exchangeRequest, 200);
+            var sExReq = SanitizeMetaValue(exchangeRequest, 180);
 
             if (!string.IsNullOrEmpty(sBank)) parts.Add("bank=" + sBank);
             if (!string.IsNullOrEmpty(sAcc)) parts.Add("acc=" + sAcc);
             if (!string.IsNullOrEmpty(sOwner)) parts.Add("owner=" + sOwner);
             if (!string.IsNullOrEmpty(sCarrier)) parts.Add("carrier=" + sCarrier);
+            if (exchangeFromOrderDetailId.HasValue && exchangeFromOrderDetailId.Value > 0) parts.Add("exOd=" + exchangeFromOrderDetailId.Value);
+            if (exchangeQuantity.HasValue && exchangeQuantity.Value > 0) parts.Add("exQty=" + exchangeQuantity.Value);
+            if (exchangeTargetProductId.HasValue && exchangeTargetProductId.Value > 0) parts.Add("exProd=" + exchangeTargetProductId.Value);
+            if (exchangeTargetVariantId.HasValue && exchangeTargetVariantId.Value > 0) parts.Add("exVar=" + exchangeTargetVariantId.Value);
             if (!string.IsNullOrEmpty(sExReq)) parts.Add("exReq=" + sExReq);
 
             if (parts.Count == 0)
@@ -304,6 +327,14 @@ namespace FashionStore.Models.Entities
         {
             var raw = GetRmaMeta(Notes, RmaFeeTagRegex, key, null);
             return bool.TryParse(raw, out var val) ? val : defaultValue;
+        }
+
+        private int? GetRmaCustInt(string key)
+        {
+            var raw = GetRmaMeta(Description, RmaCustTagRegex, key, null);
+            return int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var val) && val > 0
+                ? (int?)val
+                : null;
         }
     }
 

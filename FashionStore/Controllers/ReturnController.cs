@@ -54,7 +54,37 @@ namespace FashionStore.Controllers
             var refunds = _refundService.GetByOrderId(rma.OrderId).ToList();
             ViewBag.Refunds = refunds;
             ViewBag.EstimatedReturnShipFee = rma.Order.ShippingFee > 0 ? rma.Order.ShippingFee : 30000m;
+            if (string.Equals(rma.ReturnType, "Exchange", StringComparison.OrdinalIgnoreCase))
+            {
+                ViewBag.ExchangeSummary = _returnService.GetExchangeSummary(rma);
+            }
             return View(rma);
+        }
+
+        private void PopulateCreateViewBag(FashionStore.Models.Entities.Order order)
+        {
+            ViewBag.Order = order;
+            ViewBag.EstimatedReturnShipFee = order != null && order.ShippingFee > 0 ? order.ShippingFee : 30000m;
+
+            var details = order?.OrderDetails?.ToList() ?? new List<FashionStore.Models.Entities.OrderDetail>();
+            var orderItems = details.Select(d => new
+            {
+                orderDetailId = d.Id,
+                productId = d.ProductId,
+                variantId = d.ProductVariantId,
+                productName = d.Product?.ProductName ?? ("SP #" + d.ProductId),
+                size = d.Size ?? string.Empty,
+                color = d.Color ?? string.Empty,
+                variantLabel = string.Join(" / ", new[] { d.Size, d.Color }.Where(x => !string.IsNullOrWhiteSpace(x))),
+                quantity = d.Quantity,
+                unitPrice = d.UnitPrice
+            }).ToList();
+
+            var productIds = details.Select(d => d.ProductId).Distinct().ToList();
+            var catalog = _returnService.GetExchangeCatalog(productIds);
+
+            ViewBag.OrderItemsJson = Newtonsoft.Json.JsonConvert.SerializeObject(orderItems);
+            ViewBag.ExchangeCatalogJson = Newtonsoft.Json.JsonConvert.SerializeObject(catalog);
         }
 
         // GET: Return/Create?orderId=5
@@ -79,8 +109,7 @@ namespace FashionStore.Controllers
                 return RedirectToAction("MyReturns");
             }
 
-            ViewBag.Order = order;
-            ViewBag.EstimatedReturnShipFee = order.ShippingFee > 0 ? order.ShippingFee : 30000m;
+            PopulateCreateViewBag(order);
             return View();
         }
 
@@ -95,7 +124,11 @@ namespace FashionStore.Controllers
             string bankName = null,
             string bankAccount = null,
             string bankOwner = null,
-            string exchangeRequest = null)
+            string exchangeRequest = null,
+            int? exchangeFromOrderDetailId = null,
+            int? exchangeQuantity = null,
+            int? exchangeTargetProductId = null,
+            int? exchangeTargetVariantId = null)
         {
             try
             {
@@ -108,7 +141,11 @@ namespace FashionStore.Controllers
                     bankName,
                     bankAccount,
                     bankOwner,
-                    exchangeRequest);
+                    exchangeRequest,
+                    exchangeFromOrderDetailId,
+                    exchangeQuantity,
+                    exchangeTargetProductId,
+                    exchangeTargetVariantId);
 
                 TempData["SuccessMessage"] = string.Equals(created.ReturnType, "Exchange", StringComparison.OrdinalIgnoreCase)
                     ? "Đã gửi yêu cầu đổi sản phẩm. Vui lòng theo dõi hướng dẫn gửi hàng khi cửa hàng duyệt yêu cầu."
@@ -120,8 +157,7 @@ namespace FashionStore.Controllers
             {
                 TempData["ErrorMessage"] = ex.Message;
                 var order = _orderService.GetById(orderId);
-                ViewBag.Order = order;
-                ViewBag.EstimatedReturnShipFee = order != null && order.ShippingFee > 0 ? order.ShippingFee : 30000m;
+                PopulateCreateViewBag(order);
                 ViewBag.SelectedReturnType = returnType;
                 ViewBag.EnteredReason = reason;
                 ViewBag.EnteredDescription = description;
@@ -129,6 +165,10 @@ namespace FashionStore.Controllers
                 ViewBag.EnteredBankAccount = bankAccount;
                 ViewBag.EnteredBankOwner = bankOwner;
                 ViewBag.EnteredExchangeRequest = exchangeRequest;
+                ViewBag.EnteredExchangeFromOrderDetailId = exchangeFromOrderDetailId;
+                ViewBag.EnteredExchangeQuantity = exchangeQuantity;
+                ViewBag.EnteredExchangeTargetProductId = exchangeTargetProductId;
+                ViewBag.EnteredExchangeTargetVariantId = exchangeTargetVariantId;
                 return View();
             }
         }

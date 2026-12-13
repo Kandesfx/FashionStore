@@ -10,6 +10,12 @@
     var enteredBankAccount = ViewBag.EnteredBankAccount as string ?? "";
     var enteredBankOwner = ViewBag.EnteredBankOwner as string ?? "";
     var enteredExchangeRequest = ViewBag.EnteredExchangeRequest as string ?? "";
+    int? enteredFromOdId = ViewBag.EnteredExchangeFromOrderDetailId as int?;
+    int? enteredExQty = ViewBag.EnteredExchangeQuantity as int?;
+    int? enteredTargetProdId = ViewBag.EnteredExchangeTargetProductId as int?;
+    int? enteredTargetVarId = ViewBag.EnteredExchangeTargetVariantId as int?;
+    var orderItemsJson = ViewBag.OrderItemsJson as string ?? "[]";
+    var exchangeCatalogJson = ViewBag.ExchangeCatalogJson as string ?? "[]";
     decimal productPaid = order != null ? Math.Max(0m, order.TotalAmount - order.ShippingFee) : 0m;
 }
 
@@ -118,10 +124,54 @@
                 </div>
 
                 <!-- Chỉ hiện khi Đổi sản phẩm -->
-                <div class="mb-3" id="exchangeFieldGroup" style="display:none;">
-                    <label class="form-label fw-semibold">3. Sản phẩm / Size / Màu muốn đổi sang <span class="text-danger">*</span></label>
-                    <input type="text" name="exchangeRequest" id="exchangeRequestInput" class="form-control" value="@enteredExchangeRequest" placeholder="VD: Đổi Áo Sơ Mi Oxford từ size M sang size L (màu Trắng)" />
-                    <small class="text-muted">Vui lòng ghi rõ tên sản phẩm và size/màu mong muốn để cửa hàng kiểm tra giữ hàng cho bạn.</small>
+                <div class="p-3 border rounded-3 bg-white mb-4" id="exchangeFieldGroup" style="display:none;">
+                    <div class="fw-semibold mb-2">
+                        <i class="fas fa-exchange-alt me-1 text-primary"></i>3. Chọn sản phẩm / Size / Màu có sẵn muốn đổi sang <span class="text-danger">*</span>
+                    </div>
+                    <p class="small text-muted mb-3">
+                        Chỉ những phiên bản còn hàng trong kho mới có thể chọn. Khi cửa hàng tiếp nhận hàng cũ và gửi hàng đổi, tồn kho sẽ tự động cộng lại mẫu cũ và trừ mẫu mới.
+                    </p>
+
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-8">
+                            <label class="form-label small fw-semibold">Sản phẩm trong đơn cần đổi</label>
+                            <select name="exchangeFromOrderDetailId" id="exchangeFromOdSelect" class="form-select form-select-sm"></select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Số lượng đổi</label>
+                            <input type="number" name="exchangeQuantity" id="exchangeQtyInput" class="form-control form-control-sm" min="1" step="1" value="@(enteredExQty ?? 1)" />
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold d-block">Hình thức đổi</label>
+                        <div class="btn-group btn-group-sm" role="group">
+                            <input type="radio" class="btn-check" name="exchangeModeRadio" id="exModeSameProduct" value="same" autocomplete="off" checked />
+                            <label class="btn btn-outline-dark" for="exModeSameProduct">Đổi Size / Màu cùng sản phẩm</label>
+
+                            <input type="radio" class="btn-check" name="exchangeModeRadio" id="exModeOtherProduct" value="other" autocomplete="off" />
+                            <label class="btn btn-outline-dark" for="exModeOtherProduct">Đổi sang mẫu / sản phẩm khác</label>
+                        </div>
+                    </div>
+
+                    <div class="mb-3" id="exchangeProductSelectWrap">
+                        <label class="form-label small fw-semibold">Sản phẩm muốn đổi sang</label>
+                        <select name="exchangeTargetProductId" id="exchangeTargetProductSelect" class="form-select form-select-sm"></select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Chọn Size / Màu có sẵn trong kho <span class="text-danger">*</span></label>
+                        <input type="hidden" name="exchangeTargetVariantId" id="exchangeTargetVariantInput" value="@(enteredTargetVarId?.ToString() ?? "")" />
+                        <div id="exchangeVariantPills" class="d-flex flex-wrap gap-2"></div>
+                        <div id="exchangeVariantStockHint" class="small text-muted mt-2"></div>
+                    </div>
+
+                    <div id="exchangeSummaryBox" class="alert alert-light border small mb-3" style="display:none;"></div>
+
+                    <div>
+                        <label class="form-label small fw-semibold">Ghi chú thêm cho cửa hàng (tùy chọn)</label>
+                        <input type="text" name="exchangeRequest" id="exchangeRequestInput" class="form-control form-control-sm" value="@enteredExchangeRequest" placeholder="VD: Đổi giúp mình sang màu sáng hơn hoặc gửi trước ngày..." />
+                    </div>
                 </div>
 
                 <div class="mb-3">
@@ -162,6 +212,13 @@
 
 <script>
     document.addEventListener('DOMContentLoaded', function () {
+        const orderItems = @Html.Raw(orderItemsJson);
+        const exchangeCatalog = @Html.Raw(exchangeCatalogJson);
+        const initialFromOdId = @(enteredFromOdId.HasValue ? enteredFromOdId.Value.ToString() : "null");
+        const initialTargetProdId = @(enteredTargetProdId.HasValue ? enteredTargetProdId.Value.ToString() : "null");
+        const initialTargetVarId = @(enteredTargetVarId.HasValue ? enteredTargetVarId.Value.ToString() : "null");
+
+        const formEl = document.querySelector('form');
         const typeReturn = document.getElementById('typeReturn');
         const typeExchange = document.getElementById('typeExchange');
         const cardReturn = document.getElementById('cardReturnType');
@@ -170,8 +227,195 @@
         const policyExchange = document.getElementById('policyBoxExchange');
         const bankGroup = document.getElementById('bankFieldGroup');
         const exchangeGroup = document.getElementById('exchangeFieldGroup');
-        const exchangeInput = document.getElementById('exchangeRequestInput');
         const reasonInput = document.getElementById('reasonInput');
+
+        const fromOdSelect = document.getElementById('exchangeFromOdSelect');
+        const qtyInput = document.getElementById('exchangeQtyInput');
+        const modeSame = document.getElementById('exModeSameProduct');
+        const modeOther = document.getElementById('exModeOtherProduct');
+        const targetProdSelect = document.getElementById('exchangeTargetProductSelect');
+        const targetVarInput = document.getElementById('exchangeTargetVariantInput');
+        const variantPills = document.getElementById('exchangeVariantPills');
+        const variantHint = document.getElementById('exchangeVariantStockHint');
+        const summaryBox = document.getElementById('exchangeSummaryBox');
+
+        function fmtMoney(n) {
+            return Math.round(n || 0).toLocaleString('vi-VN') + ' đ';
+        }
+
+        function getSelectedOrderItem() {
+            const id = parseInt(fromOdSelect ? fromOdSelect.value : '0', 10);
+            return orderItems.find(x => x.orderDetailId === id) || orderItems[0] || null;
+        }
+
+        function getProductOption(productId) {
+            return exchangeCatalog.find(p => p.ProductId === productId) || null;
+        }
+
+        function renderOrderItemOptions() {
+            if (!fromOdSelect) return;
+            fromOdSelect.innerHTML = '';
+            orderItems.forEach(function (item) {
+                const opt = document.createElement('option');
+                opt.value = item.orderDetailId;
+                const vText = item.variantLabel ? ' (' + item.variantLabel + ')' : '';
+                opt.textContent = item.productName + vText + ' — SL đã mua: ' + item.quantity + ' (' + fmtMoney(item.unitPrice) + ')';
+                if (initialFromOdId && item.orderDetailId === initialFromOdId) opt.selected = true;
+                fromOdSelect.appendChild(opt);
+            });
+            syncQtyMax();
+        }
+
+        function syncQtyMax() {
+            const item = getSelectedOrderItem();
+            if (!qtyInput || !item) return;
+            qtyInput.max = item.quantity;
+            let q = parseInt(qtyInput.value || '1', 10);
+            if (isNaN(q) || q < 1) q = 1;
+            if (q > item.quantity) q = item.quantity;
+            qtyInput.value = q;
+        }
+
+        function populateTargetProducts(preferredProdId, preferredVarId) {
+            if (!targetProdSelect) return;
+            const fromItem = getSelectedOrderItem();
+            const isSameMode = modeSame && modeSame.checked;
+
+            targetProdSelect.innerHTML = '';
+            let list = [];
+            if (isSameMode && fromItem) {
+                const sameProd = getProductOption(fromItem.productId);
+                if (sameProd) list.push(sameProd);
+            } else {
+                list = exchangeCatalog.slice();
+            }
+
+            if (list.length === 0) {
+                const opt = document.createElement('option');
+                opt.value = '';
+                opt.textContent = '-- Không có sản phẩm khả dụng --';
+                targetProdSelect.appendChild(opt);
+                renderVariantPills(null);
+                return;
+            }
+
+            list.forEach(function (p) {
+                const opt = document.createElement('option');
+                opt.value = p.ProductId;
+                opt.textContent = p.ProductName + ' — ' + fmtMoney(p.BasePrice);
+                if (preferredProdId && p.ProductId === preferredProdId) opt.selected = true;
+                targetProdSelect.appendChild(opt);
+            });
+
+            if (!targetProdSelect.value && list[0]) {
+                targetProdSelect.value = list[0].ProductId;
+            }
+            renderVariantPills(preferredVarId);
+        }
+
+        function renderVariantPills(preferredVarId) {
+            if (!variantPills || !targetVarInput || !variantHint) return;
+            const prodId = parseInt(targetProdSelect ? targetProdSelect.value : '0', 10);
+            const product = getProductOption(prodId);
+            const fromItem = getSelectedOrderItem();
+            const qty = Math.max(1, parseInt(qtyInput ? qtyInput.value : '1', 10) || 1);
+
+            variantPills.innerHTML = '';
+            targetVarInput.value = '';
+
+            if (!product) {
+                variantHint.textContent = 'Vui lòng chọn sản phẩm có sẵn trong kho.';
+                updateSummaryBox(null, null);
+                return;
+            }
+
+            if (!product.HasVariants || !product.Variants || product.Variants.length === 0) {
+                const enough = product.ProductStock >= qty;
+                const badge = document.createElement('span');
+                badge.className = 'badge ' + (enough ? 'bg-success' : 'bg-danger');
+                badge.textContent = enough
+                    ? ('Mẫu mặc định — Còn ' + product.ProductStock + ' sản phẩm trong kho')
+                    : ('Mẫu mặc định — Hết hàng (còn ' + product.ProductStock + ')');
+                variantPills.appendChild(badge);
+                variantHint.textContent = enough ? 'Sản phẩm không phân size/màu, đủ tồn kho để đổi.' : 'Sản phẩm này hiện không đủ tồn kho.';
+                updateSummaryBox(product, null);
+                return;
+            }
+
+            let selectedVar = null;
+            if (preferredVarId) {
+                const match = product.Variants.find(v => v.VariantId === preferredVarId && v.Stock >= qty);
+                if (match) selectedVar = match;
+            }
+            if (!selectedVar) {
+                // Ưu tiên chọn biến thể còn hàng khác biến thể cũ nếu cùng sản phẩm, hoặc biến thể đầu tiên còn đủ hàng
+                selectedVar = product.Variants.find(v => v.Stock >= qty && (!fromItem || v.VariantId !== fromItem.variantId))
+                    || product.Variants.find(v => v.Stock >= qty)
+                    || null;
+            }
+
+            product.Variants.forEach(function (v) {
+                const enough = v.Stock >= qty;
+                const isSameAsBought = fromItem && product.ProductId === fromItem.productId && v.VariantId === fromItem.variantId;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                const isSelected = selectedVar && selectedVar.VariantId === v.VariantId;
+                btn.className = 'btn btn-sm ' + (isSelected ? 'btn-dark' : 'btn-outline-secondary');
+                if (!enough) {
+                    btn.disabled = true;
+                    btn.style.opacity = '0.48';
+                    btn.style.textDecoration = 'line-through';
+                }
+                btn.innerHTML = '<span class="fw-semibold">' + v.Label + '</span>' +
+                    ' <span class="ms-1 small ' + (isSelected ? 'text-warning' : (enough ? 'text-success' : 'text-danger')) + '">(Còn ' + v.Stock + ')</span>' +
+                    (isSameAsBought ? ' <span class="badge bg-secondary ms-1">Đang mua</span>' : '');
+
+                btn.addEventListener('click', function () {
+                    targetVarInput.value = v.VariantId;
+                    renderVariantPills(v.VariantId);
+                });
+                variantPills.appendChild(btn);
+            });
+
+            if (selectedVar) {
+                targetVarInput.value = selectedVar.VariantId;
+                variantHint.innerHTML = 'Đã chọn: <strong>' + selectedVar.Label + '</strong> — Giá: <strong>' + fmtMoney(selectedVar.Price) + '</strong> — Tồn kho hiện có: <strong class="text-success">' + selectedVar.Stock + '</strong>';
+            } else {
+                variantHint.innerHTML = '<span class="text-danger fw-semibold">Sản phẩm này hiện không có phiên bản nào đủ ' + qty + ' chiếc để đổi. Vui lòng chọn sản phẩm khác hoặc giảm số lượng đổi.</span>';
+            }
+
+            updateSummaryBox(product, selectedVar);
+        }
+
+        function updateSummaryBox(product, variant) {
+            if (!summaryBox) return;
+            const fromItem = getSelectedOrderItem();
+            const qty = Math.max(1, parseInt(qtyInput ? qtyInput.value : '1', 10) || 1);
+            if (!fromItem || !product) {
+                summaryBox.style.display = 'none';
+                return;
+            }
+            if (product.HasVariants && !variant) {
+                summaryBox.style.display = 'none';
+                return;
+            }
+            if (!product.HasVariants && product.ProductStock < qty) {
+                summaryBox.style.display = 'none';
+                return;
+            }
+
+            const newLabel = variant ? variant.Label : 'Mẫu mặc định';
+            const newPrice = variant ? variant.Price : product.BasePrice;
+            const diff = (newPrice - fromItem.unitPrice) * qty;
+            let diffHtml = '<span class="badge bg-success ms-1">Đồng giá</span>';
+            if (diff > 0) diffHtml = '<span class="badge bg-warning text-dark ms-1">Chênh lệch +' + fmtMoney(diff) + ' (cửa hàng sẽ liên hệ xác nhận)</span>';
+            else if (diff < 0) diffHtml = '<span class="badge bg-info text-dark ms-1">Giá thấp hơn ' + fmtMoney(Math.abs(diff)) + '</span>';
+
+            summaryBox.innerHTML =
+                '<div><strong>Trả về:</strong> ' + fromItem.productName + (fromItem.variantLabel ? ' (' + fromItem.variantLabel + ')' : '') + ' × ' + qty + '</div>' +
+                '<div class="mt-1"><strong>Đổi sang:</strong> <span class="text-primary fw-semibold">' + product.ProductName + ' (' + newLabel + ') × ' + qty + '</span> ' + diffHtml + '</div>';
+            summaryBox.style.display = '';
+        }
 
         function syncReturnTypeUI() {
             const isExchange = typeExchange && typeExchange.checked;
@@ -179,7 +423,6 @@
             if (policyExchange) policyExchange.style.display = isExchange ? '' : 'none';
             if (bankGroup) bankGroup.style.display = isExchange ? 'none' : '';
             if (exchangeGroup) exchangeGroup.style.display = isExchange ? '' : 'none';
-            if (exchangeInput) exchangeInput.required = !!isExchange;
 
             if (cardReturn) cardReturn.style.borderColor = isExchange ? '#dee2e6' : '#c9a063';
             if (cardExchange) cardExchange.style.borderColor = isExchange ? '#c9a063' : '#dee2e6';
@@ -187,6 +430,61 @@
 
         if (typeReturn) typeReturn.addEventListener('change', syncReturnTypeUI);
         if (typeExchange) typeExchange.addEventListener('change', syncReturnTypeUI);
+
+        if (fromOdSelect) {
+            fromOdSelect.addEventListener('change', function () {
+                syncQtyMax();
+                const curMode = modeOther && modeOther.checked ? 'other' : 'same';
+                populateTargetProducts(curMode === 'other' ? parseInt(targetProdSelect.value || '0', 10) : null, null);
+            });
+        }
+        if (qtyInput) {
+            qtyInput.addEventListener('change', function () {
+                syncQtyMax();
+                renderVariantPills(parseInt(targetVarInput.value || '0', 10) || null);
+            });
+        }
+        if (modeSame) {
+            modeSame.addEventListener('change', function () {
+                if (this.checked) populateTargetProducts(null, null);
+            });
+        }
+        if (modeOther) {
+            modeOther.addEventListener('change', function () {
+                if (this.checked) populateTargetProducts(null, null);
+            });
+        }
+        if (targetProdSelect) {
+            targetProdSelect.addEventListener('change', function () {
+                renderVariantPills(null);
+            });
+        }
+
+        if (formEl) {
+            formEl.addEventListener('submit', function (e) {
+                if (!(typeExchange && typeExchange.checked)) return;
+                const prodId = parseInt(targetProdSelect ? targetProdSelect.value : '0', 10);
+                const prod = getProductOption(prodId);
+                const qty = Math.max(1, parseInt(qtyInput ? qtyInput.value : '1', 10) || 1);
+                if (!prod) {
+                    e.preventDefault();
+                    alert('Vui lòng chọn sản phẩm còn hàng muốn đổi sang.');
+                    return;
+                }
+                if (prod.HasVariants) {
+                    const vid = parseInt(targetVarInput ? targetVarInput.value : '0', 10);
+                    const v = prod.Variants.find(x => x.VariantId === vid);
+                    if (!v || v.Stock < qty) {
+                        e.preventDefault();
+                        alert('Vui lòng chọn Size / Màu sắc còn đủ tồn kho muốn đổi sang.');
+                        return;
+                    }
+                } else if (prod.ProductStock < qty) {
+                    e.preventDefault();
+                    alert('Sản phẩm bạn chọn hiện không đủ tồn kho để đổi.');
+                }
+            });
+        }
 
         document.querySelectorAll('.reason-chip').forEach(function (btn) {
             btn.addEventListener('click', function () {
@@ -197,6 +495,12 @@
             });
         });
 
+        renderOrderItemOptions();
+        const initFrom = getSelectedOrderItem();
+        if (initialTargetProdId && initFrom && initialTargetProdId !== initFrom.productId && modeOther) {
+            modeOther.checked = true;
+        }
+        populateTargetProducts(initialTargetProdId, initialTargetVarId);
         syncReturnTypeUI();
     });
 </script>

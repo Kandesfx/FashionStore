@@ -3,6 +3,9 @@
     ViewBag.Title = "Xử lý yêu cầu đổi/trả #" + Model.Id;
     Layout = "~/Views/Shared/_AdminLayout.cshtml";
     var refunds = ViewBag.Refunds as System.Collections.Generic.List<FashionStore.Models.Entities.Refund> ?? new System.Collections.Generic.List<FashionStore.Models.Entities.Refund>();
+    var exchangeSummary = ViewBag.ExchangeSummary as FashionStore.Services.Interfaces.ExchangeSummaryInfo;
+    var orderItemsJson = ViewBag.OrderItemsJson as string ?? "[]";
+    var exchangeCatalogJson = ViewBag.ExchangeCatalogJson as string ?? "[]";
     decimal orderSubtotal = ViewBag.OrderSubtotal != null ? (decimal)ViewBag.OrderSubtotal : Math.Max(0m, (Model.Order?.TotalAmount ?? 0m) - (Model.Order?.ShippingFee ?? 0m));
     decimal originalShipping = ViewBag.OriginalShippingFee != null ? (decimal)ViewBag.OriginalShippingFee : Math.Max(0m, Model.Order?.ShippingFee ?? 0m);
     decimal suggestedReturnShip = ViewBag.SuggestedReturnShippingFee != null ? (decimal)ViewBag.SuggestedReturnShippingFee : (originalShipping > 0 ? originalShipping : 30000m);
@@ -66,10 +69,47 @@
                         }
                         <p><strong>Trạng thái hiện tại:</strong> <span class="badge @curStBadge">@curStLabel</span></p>
                         <p><strong>Lý do:</strong> @Model.Reason</p>
-                        @if (isExchange && !string.IsNullOrWhiteSpace(Model.ExchangeRequestDetail))
+                        @if (isExchange)
                         {
                             <div class="alert alert-info py-2 px-3 small mb-2">
-                                <strong>Sản phẩm / Size / Màu khách muốn đổi sang:</strong> @Model.ExchangeRequestDetail
+                                @if (exchangeSummary != null && exchangeSummary.TargetProductId.HasValue)
+                                {
+                                    bool enoughStock = exchangeSummary.CurrentTargetStock >= Math.Max(1, exchangeSummary.Quantity);
+                                    decimal exDiff = (exchangeSummary.TargetUnitPrice - exchangeSummary.FromUnitPrice) * Math.Max(1, exchangeSummary.Quantity);
+                                    <div class="mb-1">
+                                        <strong>Hàng khách trả về (+@exchangeSummary.Quantity):</strong>
+                                        @(exchangeSummary.FromProductName ?? "-") (@(exchangeSummary.FromVariantLabel ?? "Mặc định"))
+                                    </div>
+                                    <div class="mb-1">
+                                        <strong>Hàng đổi mới xuất kho (-@exchangeSummary.Quantity):</strong>
+                                        <span class="fw-semibold text-primary">@exchangeSummary.TargetProductName (@exchangeSummary.TargetVariantLabel)</span>
+                                        <span class="badge @(enoughStock ? "bg-success" : "bg-danger") ms-1">
+                                            Tồn kho hiện tại: @exchangeSummary.CurrentTargetStock
+                                        </span>
+                                        @if (exDiff > 0)
+                                        {
+                                            <span class="badge bg-warning text-dark ms-1">Chênh lệch +@exDiff.ToString("N0") đ</span>
+                                        }
+                                        else if (exDiff < 0)
+                                        {
+                                            <span class="badge bg-secondary ms-1">Thấp hơn @Math.Abs(exDiff).ToString("N0") đ</span>
+                                        }
+                                    </div>
+                                    <div class="mt-2 pt-1 border-top d-flex flex-wrap gap-2">
+                                        <span class="badge @(exchangeSummary.IsRestocked ? "bg-success" : "bg-light text-dark border")">
+                                            <i class="fas @(exchangeSummary.IsRestocked ? "fa-check-circle" : "fa-clock") me-1"></i>
+                                            @(exchangeSummary.IsRestocked ? $"Đã cộng kho hàng cũ (RMA-{Model.Id})" : "Chưa cộng kho hàng cũ")
+                                        </span>
+                                        <span class="badge @(exchangeSummary.IsExchangeDeducted ? "bg-success" : "bg-light text-dark border")">
+                                            <i class="fas @(exchangeSummary.IsExchangeDeducted ? "fa-check-circle" : "fa-clock") me-1"></i>
+                                            @(exchangeSummary.IsExchangeDeducted ? $"Đã trừ kho hàng đổi mới (RMA-EX-{Model.Id})" : "Chưa trừ kho hàng đổi mới")
+                                        </span>
+                                    </div>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(Model.ExchangeRequestDetail))
+                                {
+                                    <div class="mt-1"><strong>Chi tiết khách yêu cầu:</strong> @Model.ExchangeRequestDetail</div>
+                                }
                             </div>
                         }
                         @if (!string.IsNullOrEmpty(Model.CleanDescription))
@@ -266,10 +306,43 @@
 
                                 if (isExchange)
                                 {
+                                    bool isExchangeDeducted = exchangeSummary != null && exchangeSummary.IsExchangeDeducted;
                                     <div class="mb-3">
                                         <label class="form-label">Mã vận đơn gửi hàng đổi mới (shop gửi cho khách)</label>
                                         <input type="text" name="exchangeTrackingNumber" value="@Model.ExchangeTrackingNumber" class="form-control" placeholder="Nhập mã vận đơn gửi hàng mới..." />
                                     </div>
+
+                                    if (!isExchangeDeducted)
+                                    {
+                                        <div class="p-3 border rounded bg-light mb-3">
+                                            <div class="fw-semibold small mb-2"><i class="fas fa-boxes me-1 text-primary"></i>Xác nhận / Điều chỉnh mẫu đổi trước khi xuất kho</div>
+                                            <div class="mb-2">
+                                                <label class="form-label small mb-1">Sản phẩm khách trả về</label>
+                                                <select name="exchangeFromOrderDetailId" id="adminExFromOdSelect" class="form-select form-select-sm"></select>
+                                            </div>
+                                            <div class="row g-2 mb-2">
+                                                <div class="col-4">
+                                                    <label class="form-label small mb-1">Số lượng</label>
+                                                    <input type="number" name="exchangeQuantity" id="adminExQtyInput" class="form-control form-control-sm" min="1" step="1" value="@(Model.ExchangeQuantity > 0 ? Model.ExchangeQuantity : 1)" />
+                                                </div>
+                                                <div class="col-8">
+                                                    <label class="form-label small mb-1">Sản phẩm đổi sang</label>
+                                                    <select name="exchangeTargetProductId" id="adminExTargetProdSelect" class="form-select form-select-sm"></select>
+                                                </div>
+                                            </div>
+                                            <div>
+                                                <label class="form-label small mb-1">Size / Màu đổi mới (còn trong kho)</label>
+                                                <select name="exchangeTargetVariantId" id="adminExTargetVarSelect" class="form-select form-select-sm"></select>
+                                                <div class="small text-muted mt-1" id="adminExStockHint"></div>
+                                            </div>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <div class="alert alert-success py-2 px-3 small mb-3">
+                                            <i class="fas fa-check-circle me-1"></i>Đã tự động xuất kho hàng đổi mới (<strong>RMA-EX-@Model.Id</strong>).
+                                        </div>
+                                    }
                                 }
 
                                 <div class="mb-3">
@@ -277,15 +350,29 @@
                                     <textarea name="notes" class="form-control" rows="2">@Model.CleanNotes</textarea>
                                 </div>
 
-                                <div class="form-check mb-2">
-                                    <input class="form-check-input" type="checkbox" name="restockInventory" value="true" id="restockChk" checked />
-                                    <label class="form-check-label small" for="restockChk">
-                                        Tự động hoàn tồn kho khi trạng thái là <strong>Đã nhận hàng hoàn / Hoàn tất</strong>
-                                    </label>
-                                </div>
-
-                                if (!isExchange)
+                                if (isExchange)
                                 {
+                                    <div class="form-check mb-2">
+                                        <input class="form-check-input" type="checkbox" name="restockInventory" value="true" id="restockChk" checked />
+                                        <label class="form-check-label small" for="restockChk">
+                                            Tự động cộng kho (+SL) hàng cũ trả về khi <strong>Đã nhận hàng hoàn / Hoàn tất</strong> <span class="text-muted">(bỏ tick nếu hàng hư hỏng không bán lại được)</span>
+                                        </label>
+                                    </div>
+                                    <div class="form-check mb-3">
+                                        <input class="form-check-input" type="checkbox" name="deductExchangeInventory" value="true" id="deductExChk" checked />
+                                        <label class="form-check-label small" for="deductExChk">
+                                            Tự động trừ kho (-SL) hàng đổi mới xuất gửi khách khi <strong>Đã nhận hàng hoàn / Hoàn tất</strong>
+                                        </label>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="form-check mb-2">
+                                        <input class="form-check-input" type="checkbox" name="restockInventory" value="true" id="restockChk" checked />
+                                        <label class="form-check-label small" for="restockChk">
+                                            Tự động hoàn tồn kho khi trạng thái là <strong>Đã nhận hàng hoàn / Hoàn tất</strong>
+                                        </label>
+                                    </div>
                                     <div class="form-check mb-3">
                                         <input class="form-check-input" type="checkbox" name="createRefund" value="true" id="refundChk" checked />
                                         <label class="form-check-label small" for="refundChk">
@@ -382,6 +469,117 @@
         if (retShipInput) retShipInput.addEventListener('input', recalcRefundPreview);
         if (origShipChk) origShipChk.addEventListener('change', recalcRefundPreview);
         if (formulaHint) recalcRefundPreview();
+
+        // Quản lý chọn mẫu đổi & tồn kho real-time trong Admin
+        const adminFromSelect = document.getElementById('adminExFromOdSelect');
+        const adminQtyInput = document.getElementById('adminExQtyInput');
+        const adminProdSelect = document.getElementById('adminExTargetProdSelect');
+        const adminVarSelect = document.getElementById('adminExTargetVarSelect');
+        const adminStockHint = document.getElementById('adminExStockHint');
+
+        if (isExchange && adminFromSelect && adminProdSelect && adminVarSelect) {
+            const orderItems = @Html.Raw(orderItemsJson);
+            const catalog = @Html.Raw(exchangeCatalogJson);
+            const initFromOdId = @(Model.ExchangeFromOrderDetailId.HasValue ? Model.ExchangeFromOrderDetailId.Value.ToString() : "null");
+            const initTargetProdId = @(Model.ExchangeTargetProductId.HasValue ? Model.ExchangeTargetProductId.Value.ToString() : "null");
+            const initTargetVarId = @(Model.ExchangeTargetVariantId.HasValue ? Model.ExchangeTargetVariantId.Value.ToString() : "null");
+
+            orderItems.forEach(function (it) {
+                const opt = document.createElement('option');
+                opt.value = it.orderDetailId;
+                opt.textContent = it.productName + (it.variantLabel ? ' (' + it.variantLabel + ')' : '') + ' — SL: ' + it.quantity;
+                if (initFromOdId && it.orderDetailId === initFromOdId) opt.selected = true;
+                adminFromSelect.appendChild(opt);
+            });
+
+            catalog.forEach(function (p) {
+                const opt = document.createElement('option');
+                opt.value = p.ProductId;
+                opt.textContent = p.ProductName;
+                if (initTargetProdId && p.ProductId === initTargetProdId) opt.selected = true;
+                adminProdSelect.appendChild(opt);
+            });
+
+            if (!initTargetProdId && orderItems[0] && catalog.some(c => c.ProductId === orderItems[0].productId)) {
+                adminProdSelect.value = orderItems[0].productId;
+            }
+
+            function syncAdminQtyMax() {
+                const odId = parseInt(adminFromSelect.value || '0', 10);
+                const it = orderItems.find(x => x.orderDetailId === odId) || orderItems[0];
+                if (it && adminQtyInput) {
+                    adminQtyInput.max = it.quantity;
+                    let q = parseInt(adminQtyInput.value || '1', 10);
+                    if (isNaN(q) || q < 1) q = 1;
+                    if (q > it.quantity) q = it.quantity;
+                    adminQtyInput.value = q;
+                }
+            }
+
+            function populateAdminVariants(preferredVarId) {
+                const prodId = parseInt(adminProdSelect.value || '0', 10);
+                const prod = catalog.find(p => p.ProductId === prodId);
+                const qty = Math.max(1, parseInt(adminQtyInput ? adminQtyInput.value : '1', 10) || 1);
+                adminVarSelect.innerHTML = '';
+
+                if (!prod) {
+                    if (adminStockHint) adminStockHint.textContent = '';
+                    return;
+                }
+
+                if (!prod.HasVariants || !prod.Variants || prod.Variants.length === 0) {
+                    const opt = document.createElement('option');
+                    opt.value = '';
+                    opt.textContent = 'Mẫu mặc định (Còn ' + prod.ProductStock + ')';
+                    adminVarSelect.appendChild(opt);
+                    adminVarSelect.disabled = true;
+                    if (adminStockHint) {
+                        adminStockHint.innerHTML = prod.ProductStock >= qty
+                            ? '<span class="text-success">Đủ tồn kho xuất đổi (Còn ' + prod.ProductStock + ').</span>'
+                            : '<span class="text-danger">Không đủ tồn kho (Còn ' + prod.ProductStock + ', cần ' + qty + ').</span>';
+                    }
+                    return;
+                }
+
+                adminVarSelect.disabled = false;
+                prod.Variants.forEach(function (v) {
+                    const opt = document.createElement('option');
+                    opt.value = v.VariantId;
+                    opt.textContent = v.Label + ' (Còn ' + v.Stock + ')';
+                    if (preferredVarId && v.VariantId === preferredVarId) opt.selected = true;
+                    adminVarSelect.appendChild(opt);
+                });
+                updateAdminVarStockHint();
+            }
+
+            function updateAdminVarStockHint() {
+                if (!adminStockHint) return;
+                const prodId = parseInt(adminProdSelect.value || '0', 10);
+                const prod = catalog.find(p => p.ProductId === prodId);
+                const qty = Math.max(1, parseInt(adminQtyInput ? adminQtyInput.value : '1', 10) || 1);
+                if (!prod || !prod.HasVariants) return;
+                const vid = parseInt(adminVarSelect.value || '0', 10);
+                const v = prod.Variants.find(x => x.VariantId === vid);
+                if (!v) {
+                    adminStockHint.textContent = '';
+                    return;
+                }
+                adminStockHint.innerHTML = v.Stock >= qty
+                    ? '<span class="text-success">Đủ tồn kho xuất đổi (Còn ' + v.Stock + ').</span>'
+                    : '<span class="text-danger fw-semibold">Tồn kho không đủ (' + v.Stock + ' < ' + qty + ') — Hệ thống sẽ chặn trừ kho khi chọn trạng thái Đã nhận hàng hoàn!</span>';
+            }
+
+            adminFromSelect.addEventListener('change', syncAdminQtyMax);
+            if (adminQtyInput) adminQtyInput.addEventListener('change', function () {
+                syncAdminQtyMax();
+                updateAdminVarStockHint();
+            });
+            adminProdSelect.addEventListener('change', function () { populateAdminVariants(null); });
+            adminVarSelect.addEventListener('change', updateAdminVarStockHint);
+
+            syncAdminQtyMax();
+            populateAdminVariants(initTargetVarId);
+        }
     })();
 </script>
 }
