@@ -12,7 +12,7 @@
 }
 
 @{
-    var review = ViewBag.Review;
+    var review = (FashionStore.Models.Entities.ProductReview)ViewBag.Review;
 }
 
 <div class="admin-card">
@@ -51,13 +51,19 @@
                             <strong>Người đánh giá:</strong><br />
                             @if (review.User != null)
                             {
-                                <span>@review.User.Username</span>
+                                <a href="@Url.Action("Details", "AdminUser", new { id = review.UserId })">
+                                    @(string.IsNullOrWhiteSpace(review.User.FullName) ? review.User.Username : $"{review.User.FullName} ({review.User.Username})")
+                                </a>
                                 if (review.IsVerifiedPurchase)
                                 {
                                     <span class="badge bg-success ms-2">
                                         <i class="fas fa-check-circle"></i> Đã mua hàng
                                     </span>
                                 }
+                            }
+                            else
+                            {
+                                <span>Tài khoản #@review.UserId</span>
                             }
                         </div>
                     </div>
@@ -175,6 +181,10 @@
                             <div class="col-md-6">
                                 <small class="text-muted">
                                     <strong>Ngày duyệt:</strong> @reviewedDate.Value.ToString("dd/MM/yyyy HH:mm:ss")
+                                    @if (review.ReviewedBy != null)
+                                    {
+                                        <span> (@review.ReviewedBy.Username)</span>
+                                    }
                                 </small>
                             </div>
                         }
@@ -228,7 +238,7 @@
                                 <div class="d-flex justify-content-between align-items-start">
                                     <div class="flex-grow-1">
                                         <div class="d-flex align-items-center mb-2">
-                                            <strong>@(comment.User?.Username ?? "N/A")</strong>
+                                            <strong>@(comment.User?.Username ?? $"Tài khoản #{comment.UserId}")</strong>
                                             @if (comment.IsAdminReply)
                                             {
                                                 <span class="badge bg-primary ms-2">Admin</span>
@@ -393,7 +403,7 @@
                     </div>
                     <div class="card-body">
                         <p class="mb-0">
-                            <strong>Mã đơn:</strong> #@orderId<br />
+                            <strong>Mã đơn:</strong> #@FashionStore.Utilities.OrderCodeHelper.FormatOrderCode(orderId.Value)<br />
                             <a href="@Url.Action("Details", "AdminOrder", new { id = orderId })" target="_blank">
                                 Xem chi tiết đơn hàng
                             </a>

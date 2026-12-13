@@ -21,6 +21,7 @@ namespace FashionStore.Controllers
         private readonly IReturnService _returnService;
         private readonly IRefundService _refundService;
         private readonly IShippingService _shippingService;
+        private readonly IProductReviewService _reviewService;
 
         public OrderController(
             IOrderService orderService,
@@ -31,7 +32,8 @@ namespace FashionStore.Controllers
             IShipmentService shipmentService,
             IReturnService returnService,
             IRefundService refundService,
-            IShippingService shippingService)
+            IShippingService shippingService,
+            IProductReviewService reviewService)
         {
             _orderService = orderService;
             _cartService = cartService;
@@ -42,6 +44,7 @@ namespace FashionStore.Controllers
             _returnService = returnService;
             _refundService = refundService;
             _shippingService = shippingService;
+            _reviewService = reviewService;
         }
 
         private static bool TransferAvailable()
@@ -321,6 +324,11 @@ namespace FashionStore.Controllers
             }
 
             ViewBag.Shipments = _shipmentService.GetByOrderId(id).ToList();
+            if (order.UserId == userId && order.Status == "Delivered")
+            {
+                ViewBag.ReviewedProductIds = new System.Collections.Generic.HashSet<int>(
+                    _reviewService.GetUserReviews(userId).Select(r => r.ProductId));
+            }
             ViewBag.Returns = _returnService.GetByOrderId(id).ToList();
             ViewBag.Refunds = _refundService.GetByOrderId(id).ToList();
             return View(order);

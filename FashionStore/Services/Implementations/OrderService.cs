@@ -32,7 +32,12 @@ namespace FashionStore.Services.Implementations
 
         public IEnumerable<Order> GetAll()
         {
-            return _orderRepository.GetAll();
+            return OrdersWithBuyer().ToList();
+        }
+
+        private IQueryable<Order> OrdersWithBuyer()
+        {
+            return _orderRepository.Query(asNoTracking: true).Include(o => o.User);
         }
 
         public IEnumerable<Order> GetOrdersByUser(int userId)
@@ -309,8 +314,8 @@ namespace FashionStore.Services.Implementations
 
         public IEnumerable<Order> GetOrdersByStatus(string status)
         {
-            return _orderRepository.Find(o => o.Status == status)
-                .OrderByDescending(o => o.OrderDate);
+            return OrdersWithBuyer().Where(o => o.Status == status)
+                .OrderByDescending(o => o.OrderDate).ToList();
         }
 
         public OrderStatistics GetOrderStatistics()

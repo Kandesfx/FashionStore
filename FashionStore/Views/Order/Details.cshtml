@@ -6,6 +6,7 @@
 
     var status = Model.Status ?? "Pending";
     var orderItems = Model.OrderDetails ?? new List<FashionStore.Models.Entities.OrderDetail>();
+    var reviewedProducts = ViewBag.ReviewedProductIds as System.Collections.Generic.HashSet<int>;
     var statusClass = "status-badge pending";
     var statusLabel = status;
 
@@ -554,6 +555,17 @@
                                 <img src="@Url.Content(imageUrl)" alt="@product.ProductName" onerror="this.src='@Url.Content("/Image/no-image.png")'" />
                                 <div>
                                     <div class="item-title">@product.ProductName</div>
+                                    @if (reviewedProducts != null)
+                                    {
+                                        if (reviewedProducts.Contains(product.Id))
+                                        {
+                                            <span class="item-meta">Bạn đã đánh giá sản phẩm này</span>
+                                        }
+                                        else
+                                        {
+                                            <a href="@Url.Action("Create", "Review", new { productId = product.Id, orderId = Model.Id })">Đánh giá sản phẩm</a>
+                                        }
+                                    }
                                     <div class="item-meta">
                                         Mã sản phẩm: @product.Id
                                         @if (!string.IsNullOrEmpty(item.Size) || !string.IsNullOrEmpty(item.Color))

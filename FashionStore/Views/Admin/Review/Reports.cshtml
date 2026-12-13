@@ -44,9 +44,8 @@
     </div>
 
     @{
-        var reportsList = ViewBag.Reports != null
-            ? ((System.Collections.Generic.IEnumerable<dynamic>)ViewBag.Reports).ToList()
-            : new System.Collections.Generic.List<dynamic>();
+        var reportsList = ViewBag.Reports as System.Collections.Generic.IEnumerable<FashionStore.Models.Entities.ReviewReport>
+            ?? Enumerable.Empty<FashionStore.Models.Entities.ReviewReport>();
     }
     @if (reportsList.Any())
     {
@@ -102,6 +101,11 @@
                                 else if (report.ReviewCommentId.HasValue)
                                 {
                                     <span>Bình luận #@report.ReviewCommentId</span>
+                                    if (report.ReviewComment?.ProductReview != null)
+                                    {
+                                        <br />
+                                        <a href="@Url.Action("Details", "AdminReview", new { id = report.ReviewComment.ProductReviewId })">@(report.ReviewComment.ProductReview.Product?.ProductName)</a>
+                                    }
                                 }
                             </td>
                             <td>

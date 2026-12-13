@@ -110,10 +110,10 @@
                 </div>
             </div>
 
-            @if (ViewBag.IsVerifiedPurchase)
+            @if (Model.IsVerifiedPurchase && Model.OrderId.HasValue)
             {
                 <div class="alert alert-success">
-                    <i class="fas fa-check-circle me-2"></i>Bạn đã mua sản phẩm này. Đánh giá của bạn sẽ được đánh dấu "Đã mua hàng".
+                    <i class="fas fa-check-circle me-2"></i>Bạn đã nhận sản phẩm trong đơn #@FashionStore.Utilities.OrderCodeHelper.FormatOrderCode(Model.OrderId.Value). Đánh giá sẽ có nhãn “Đã mua hàng”.
                 </div>
             }
 
@@ -129,7 +129,6 @@
                 @Html.AntiForgeryToken()
                 @Html.HiddenFor(m => m.ProductId)
                 @Html.HiddenFor(m => m.OrderId)
-                @Html.HiddenFor(m => m.IsVerifiedPurchase)
 
                 <div class="mb-4">
                     <label class="form-label fw-bold">Điểm đánh giá <span class="text-danger">*</span></label>

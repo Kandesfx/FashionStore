@@ -1,4 +1,5 @@
 using System;
+using System.Data.Entity;
 using System.Linq;
 using System.Web.Mvc;
 using FashionStore.Filters;
@@ -377,11 +378,12 @@ namespace FashionStore.Controllers.Admin
 
         private System.Collections.Generic.IEnumerable<FashionStore.Models.Entities.ReviewReport> GetReports(string status)
         {
-            if (status == "Pending")
-            {
-                return _unitOfWork.ReviewReports.GetPendingReports();
-            }
-            return _unitOfWork.ReviewReports.GetAll().Where(r => r.Status == status);
+            return _unitOfWork.ReviewReports.Query(asNoTracking: true)
+                .Include(r => r.User)
+                .Include(r => r.ProductReview.Product)
+                .Include(r => r.ReviewComment.ProductReview.Product)
+                .Where(r => r.Status == status)
+                .OrderByDescending(r => r.CreatedDate).ToList();
         }
 
         private System.Collections.Generic.IEnumerable<FashionStore.Models.Entities.ReviewReport> GetReportsForReview(int reviewId)

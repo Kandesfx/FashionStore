@@ -5,6 +5,7 @@ using FashionStore.Services.Interfaces;
 using FashionStore.Utilities.Security;
 using System;
 using System.Collections.Generic;
+using System.Data.Entity;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
@@ -43,7 +44,7 @@ namespace FashionStore.Services.Implementations
 
         public IEnumerable<User> GetAll()
         {
-            return _userRepository.GetAll();
+            return _userRepository.Query(asNoTracking: true).Include(u => u.Role).ToList();
         }
 
         public void Register(RegisterViewModel model)

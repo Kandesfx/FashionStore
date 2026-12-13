@@ -100,22 +100,20 @@ namespace FashionStore.Controllers
                 return RedirectToAction("Details", "Product", new { id = productId });
             }
 
-            // Verify purchase if orderId provided
-            bool isVerifiedPurchase = false;
-            if (orderId.HasValue)
+            var purchaseId = _reviewService.FindReviewOrderId(userId, productId, orderId);
+            if (orderId.HasValue && !purchaseId.HasValue)
             {
-                isVerifiedPurchase = _reviewService.VerifyPurchase(userId, productId, orderId);
+                TempData["ErrorMessage"] = "Đơn hàng không khớp với sản phẩm đã nhận của bạn.";
+                return RedirectToAction("Details", "Product", new { id = productId });
             }
 
             ViewBag.Product = product;
-            ViewBag.OrderId = orderId;
-            ViewBag.IsVerifiedPurchase = isVerifiedPurchase;
 
             var model = new CreateReviewViewModel
             {
                 ProductId = productId,
-                OrderId = orderId,
-                IsVerifiedPurchase = isVerifiedPurchase
+                OrderId = purchaseId,
+                IsVerifiedPurchase = purchaseId.HasValue
             };
 
             return View("~/Views/Review/Create.cshtml", model);
@@ -126,8 +124,10 @@ namespace FashionStore.Controllers
         [ValidateAntiForgeryToken]
         public ActionResult Create(CreateReviewViewModel model)
         {
+            int userId = GetCurrentUserId();
             if (!ModelState.IsValid)
             {
+                model.IsVerifiedPurchase = _reviewService.VerifyPurchase(userId, model.ProductId, model.OrderId);
                 var product = _productService.GetById(model.ProductId);
                 ViewBag.Product = product;
                 return View("~/Views/Review/Create.cshtml", model);
@@ -135,14 +135,14 @@ namespace FashionStore.Controllers
 
             try
             {
-                int userId = GetCurrentUserId();
-                var review = _reviewService.CreateReview(model, userId);
+                _reviewService.CreateReview(model, userId);
                 TempData["SuccessMessage"] = "Đánh giá của bạn đã được gửi và đang chờ duyệt.";
                 return RedirectToAction("Product", new { productId = model.ProductId });
             }
             catch (Exception ex)
             {
                 TempData["ErrorMessage"] = "Lỗi khi tạo đánh giá: " + ex.Message;
+                model.IsVerifiedPurchase = _reviewService.VerifyPurchase(userId, model.ProductId, model.OrderId);
                 var product = _productService.GetById(model.ProductId);
                 ViewBag.Product = product;
                 return View("~/Views/Review/Create.cshtml", model);

@@ -80,8 +80,19 @@
                         <p class="mb-0">@(!string.IsNullOrWhiteSpace(Model.RecipientName) ? Model.RecipientName : (Model.User?.FullName ?? "-"))</p>
                     </div>
                     <div class="mb-2">
-                        <strong>Tài khoản:</strong>
-                        <p class="mb-0">@(Model.User?.FullName ?? "-") @(Model.User != null ? $"({Model.User.Username})" : "")</p>
+                        <strong>Người đặt:</strong>
+                        <p class="mb-0">
+                            @if (Model.User != null)
+                            {
+                                <a href="@Url.Action("Details", "AdminUser", new { id = Model.UserId })">
+                                    @(string.IsNullOrWhiteSpace(Model.User.FullName) ? Model.User.Username : $"{Model.User.FullName} ({Model.User.Username})")
+                                </a>
+                            }
+                            else
+                            {
+                                <span>Tài khoản #@Model.UserId</span>
+                            }
+                        </p>
                     </div>
                     <div class="mb-2">
                         <strong>Email:</strong>

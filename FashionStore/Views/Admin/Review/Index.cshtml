@@ -84,7 +84,7 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var review in ViewBag.Reviews)
+                    @foreach (FashionStore.Models.Entities.ProductReview review in ViewBag.Reviews)
                     {
                         <tr>
                             <td>
@@ -96,14 +96,14 @@
                                     @if (review.Product != null)
                                     {
                                         <div>
-                                            <strong>@review.Product.ProductName</strong>
+                                            <a href="@Url.Action("Details", "AdminProduct", new { id = review.ProductId })"><strong>@review.Product.ProductName</strong></a>
                                             <br />
                                             <small class="text-muted">ID: @review.ProductId</small>
                                         </div>
                                     }
                                     else
                                     {
-                                        <span class="text-muted">N/A</span>
+                                        <span class="text-muted">Sản phẩm #@review.ProductId</span>
                                     }
                                 </div>
                             </td>
@@ -111,18 +111,28 @@
                                 @if (review.User != null)
                                 {
                                     <div>
-                                        <strong>@review.User.Username</strong>
+                                        <a href="@Url.Action("Details", "AdminUser", new { id = review.UserId })">
+                                            <strong>@(string.IsNullOrWhiteSpace(review.User.FullName) ? review.User.Username : review.User.FullName)</strong>
+                                        </a>
                                         @if (review.IsVerifiedPurchase)
                                         {
                                             <span class="badge bg-success ms-1" title="Đã mua hàng">
                                                 <i class="fas fa-check-circle"></i>
                                             </span>
                                         }
+                                        @if (!string.IsNullOrWhiteSpace(review.User.FullName))
+                                        {
+                                            <small class="d-block text-muted">@review.User.Username</small>
+                                        }
                                     </div>
                                 }
                                 else
                                 {
-                                    <span class="text-muted">Ẩn danh</span>
+                                    <span class="text-muted">Tài khoản #@review.UserId</span>
+                                }
+                                @if (review.OrderId.HasValue)
+                                {
+                                    <a class="small d-block" href="@Url.Action("Details", "AdminOrder", new { id = review.OrderId.Value })">#@FashionStore.Utilities.OrderCodeHelper.FormatOrderCode(review.OrderId.Value)</a>
                                 }
                             </td>
                             <td>

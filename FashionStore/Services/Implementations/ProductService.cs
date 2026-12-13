@@ -160,7 +160,7 @@ namespace FashionStore.Services.Implementations
             if (page < 1) page = 1;
             if (pageSize < 1) pageSize = 10;
 
-            var query = _productRepository.Query(asNoTracking: true).Where(p => p.IsActive);
+            var query = _productRepository.Query(asNoTracking: true).Include(p => p.Category).Where(p => p.IsActive);
             totalCount = query.Count();
 
             return query
@@ -172,7 +172,7 @@ namespace FashionStore.Services.Implementations
 
         public IEnumerable<Product> FilterProducts(int? categoryId, decimal? minPrice, decimal? maxPrice, bool? featured)
         {
-            var query = _productRepository.Query(asNoTracking: true).Where(p => p.IsActive);
+            var query = _productRepository.Query(asNoTracking: true).Include(p => p.Category).Where(p => p.IsActive);
 
             if (categoryId.HasValue)
                 query = query.Where(p => p.CategoryId == categoryId.Value);

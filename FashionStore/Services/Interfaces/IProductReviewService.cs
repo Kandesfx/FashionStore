@@ -48,6 +48,7 @@ namespace FashionStore.Services.Interfaces
         
         // Verification
         bool CanUserReviewProduct(int userId, int productId);
+        int? FindReviewOrderId(int userId, int productId, int? orderId = null);
         bool VerifyPurchase(int userId, int productId, int? orderId = null);
     }
 }

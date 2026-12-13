@@ -291,7 +291,7 @@
                         <tr>
                             <td><strong>#@order.OrderCode</strong></td>
                             <td>@order.OrderDate.ToString("dd/MM/yyyy HH:mm")</td>
-                            <td>@(order.User?.FullName ?? "-")</td>
+                            <td>@(!string.IsNullOrWhiteSpace(order.User?.FullName) ? order.User.FullName : order.User?.Username ?? $"Tài khoản #{order.UserId}")</td>
                             <td><strong>@order.TotalAmount.ToString("N0") đ</strong></td>
                             <td>
                                 <span class="status-badge status-@stRaw.ToLower()">

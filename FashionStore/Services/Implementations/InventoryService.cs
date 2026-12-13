@@ -3,6 +3,7 @@ using FashionStore.Repositories.Interfaces;
 using FashionStore.Services.Interfaces;
 using System;
 using System.Collections.Generic;
+using System.Data.Entity;
 using System.Linq;
 
 namespace FashionStore.Services.Implementations
@@ -18,30 +19,21 @@ namespace FashionStore.Services.Implementations
 
         public IEnumerable<InventoryTransaction> GetTransactions(int? productId = null, string transactionType = null, DateTime? startDate = null, DateTime? endDate = null)
         {
-            IEnumerable<InventoryTransaction> transactions;
-
-            if (productId.HasValue && startDate.HasValue && endDate.HasValue)
+            var transactions = _unitOfWork.InventoryTransactions.Query(asNoTracking: true)
+                .Include(t => t.Product)
+                .Include(t => t.CreatedBy);
+            if (productId.HasValue)
+                transactions = transactions.Where(t => t.ProductId == productId.Value);
+            if (!string.IsNullOrWhiteSpace(transactionType))
+                transactions = transactions.Where(t => t.TransactionType == transactionType);
+            if (startDate.HasValue)
+                transactions = transactions.Where(t => t.CreatedDate >= startDate.Value);
+            if (endDate.HasValue && endDate.Value.Date < DateTime.MaxValue.Date)
             {
-                transactions = _unitOfWork.InventoryTransactions.GetByProductAndDateRange(productId.Value, startDate.Value, endDate.Value);
+                var nextDay = endDate.Value.Date.AddDays(1);
+                transactions = transactions.Where(t => t.CreatedDate < nextDay);
             }
-            else if (productId.HasValue)
-            {
-                transactions = _unitOfWork.InventoryTransactions.GetByProductId(productId.Value);
-            }
-            else if (startDate.HasValue && endDate.HasValue)
-            {
-                transactions = _unitOfWork.InventoryTransactions.GetByDateRange(startDate.Value, endDate.Value);
-            }
-            else if (!string.IsNullOrEmpty(transactionType))
-            {
-                transactions = _unitOfWork.InventoryTransactions.GetByTransactionType(transactionType);
-            }
-            else
-            {
-                transactions = _unitOfWork.InventoryTransactions.GetAll();
-            }
-
-            return transactions.OrderByDescending(t => t.CreatedDate);
+            return transactions.OrderByDescending(t => t.CreatedDate).ThenByDescending(t => t.Id).ToList();
         }
 
         public InventoryTransaction GetTransactionById(int id)

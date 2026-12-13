@@ -4,6 +4,7 @@ using FashionStore.Repositories.Interfaces;
 using FashionStore.Services.Interfaces;
 using System;
 using System.Collections.Generic;
+using System.Data.Entity;
 using System.Linq;
 
 namespace FashionStore.Services.Implementations
@@ -34,7 +35,12 @@ namespace FashionStore.Services.Implementations
 
         public ProductReview GetReviewById(int reviewId)
         {
-            return _unitOfWork.ProductReviews.GetById(reviewId);
+            return _unitOfWork.ProductReviews.Query(asNoTracking: true)
+                .Include(r => r.Product)
+                .Include(r => r.User)
+                .Include(r => r.ReviewedBy)
+                .Include(r => r.ReviewImages)
+                .SingleOrDefault(r => r.Id == reviewId);
         }
 
         public IEnumerable<ProductReview> GetUserReviews(int userId)
@@ -63,32 +69,20 @@ namespace FashionStore.Services.Implementations
                 throw new InvalidOperationException("Bạn đã đánh giá sản phẩm này rồi.");
             }
 
-            // Verify purchase if OrderId is provided
-            bool isVerifiedPurchase = false;
-            if (model.OrderId.HasValue)
-            {
-                var order = _unitOfWork.Orders.GetById(model.OrderId.Value);
-                if (order != null && order.UserId == userId && order.Status == "Delivered")
-                {
-                    var orderDetail = _unitOfWork.OrderDetails.Find(od => 
-                        od.OrderId == order.Id && od.ProductId == model.ProductId).FirstOrDefault();
-                    if (orderDetail != null)
-                    {
-                        isVerifiedPurchase = true;
-                    }
-                }
-            }
+            var purchaseId = FindReviewOrderId(userId, model.ProductId, model.OrderId);
+            if (model.OrderId.HasValue && !purchaseId.HasValue)
+                throw new InvalidOperationException("Đơn hàng không khớp với sản phẩm đã nhận của bạn.");
 
             var review = new ProductReview
             {
                 ProductId = model.ProductId,
                 UserId = userId,
-                OrderId = model.OrderId,
+                OrderId = purchaseId,
                 Rating = model.Rating,
                 Title = model.Title,
                 ReviewText = model.ReviewText,
                 Status = "Pending", // Requires admin approval
-                IsVerifiedPurchase = isVerifiedPurchase,
+                IsVerifiedPurchase = purchaseId.HasValue,
                 CreatedDate = DateTime.Now
             };
 
@@ -398,19 +392,21 @@ namespace FashionStore.Services.Implementations
             return !_unitOfWork.ProductReviews.HasUserReviewedProduct(userId, productId);
         }
 
+        public int? FindReviewOrderId(int userId, int productId, int? orderId = null)
+        {
+            // From a product page, prefer the latest completed purchase of this product.
+            var purchases = _unitOfWork.Orders.Query(asNoTracking: true)
+                .Where(o => o.UserId == userId && o.Status == "Delivered"
+                    && o.OrderDetails.Any(d => d.ProductId == productId));
+            if (orderId.HasValue)
+                purchases = purchases.Where(o => o.Id == orderId.Value);
+            return purchases.OrderByDescending(o => o.CompletedDate ?? o.OrderDate)
+                .ThenByDescending(o => o.Id).Select(o => (int?)o.Id).FirstOrDefault();
+        }
+
         public bool VerifyPurchase(int userId, int productId, int? orderId = null)
         {
-            if (!orderId.HasValue)
-                return false;
-
-            var order = _unitOfWork.Orders.GetById(orderId.Value);
-            if (order == null || order.UserId != userId || order.Status != "Delivered")
-                return false;
-
-            var orderDetail = _unitOfWork.OrderDetails.Find(od => 
-                od.OrderId == order.Id && od.ProductId == productId).FirstOrDefault();
-
-            return orderDetail != null;
+            return FindReviewOrderId(userId, productId, orderId).HasValue;
         }
     }
 }

@@ -54,6 +54,8 @@ namespace FashionStore.Repositories.Implementations
         {
             // Ưu tiên kiểm tra tồn theo biến thể; nếu sản phẩm không có biến thể thì dùng tồn sản phẩm
             var products = _context.Set<Product>()
+                .AsNoTracking()
+                .Include(p => p.Category)
                 .Where(p => p.IsActive)
                 .ToList();
 

@@ -81,11 +81,20 @@
                         <tr>
                             <td><strong>#@order.OrderCode</strong></td>
                             <td>
-                                <div>
-                                    <strong>@(order.User?.FullName ?? "N/A")</strong>
-                                    <br />
-                                    <small class="text-muted">@(order.User?.Username ?? "")</small>
-                                </div>
+                                @if (order.User != null)
+                                {
+                                    <a href="@Url.Action("Details", "AdminUser", new { id = order.UserId })">
+                                        <strong>@(string.IsNullOrWhiteSpace(order.User.FullName) ? order.User.Username : order.User.FullName)</strong>
+                                    </a>
+                                    if (!string.IsNullOrWhiteSpace(order.User.FullName))
+                                    {
+                                        <small class="d-block text-muted">@order.User.Username</small>
+                                    }
+                                }
+                                else
+                                {
+                                    <span class="text-muted">Tài khoản #@order.UserId</span>
+                                }
                             </td>
                             <td>@order.OrderDate.ToString("dd/MM/yyyy HH:mm")</td>
                             <td><strong>@order.TotalAmount.ToString("N0") đ</strong></td>

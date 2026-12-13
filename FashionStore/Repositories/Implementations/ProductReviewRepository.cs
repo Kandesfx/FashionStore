@@ -13,6 +13,20 @@ namespace FashionStore.Repositories.Implementations
         {
         }
 
+        private IQueryable<ProductReview> ReviewsWithDetails()
+        {
+            return _dbSet.AsNoTracking()
+                .Include(r => r.Product)
+                .Include(r => r.User)
+                .Include(r => r.ReviewImages);
+        }
+
+        public override IEnumerable<ProductReview> GetAll()
+        {
+            return ReviewsWithDetails().OrderByDescending(r => r.CreatedDate)
+                .ThenByDescending(r => r.Id).ToList();
+        }
+
         public IEnumerable<ProductReview> GetByProductId(int productId, bool includeApprovedOnly = true)
         {
             var query = _dbSet
@@ -42,11 +56,10 @@ namespace FashionStore.Repositories.Implementations
 
         public IEnumerable<ProductReview> GetByStatus(string status)
         {
-            return _dbSet
-                .Include(r => r.Product)
-                .Include(r => r.User)
+            return ReviewsWithDetails()
                 .Where(r => r.Status == status)
                 .OrderByDescending(r => r.CreatedDate)
+                .ThenByDescending(r => r.Id)
                 .ToList();
         }
 
@@ -65,9 +78,7 @@ namespace FashionStore.Repositories.Implementations
 
         public IEnumerable<ProductReview> GetReportedReviews()
         {
-            return _dbSet
-                .Include(r => r.Product)
-                .Include(r => r.User)
+            return ReviewsWithDetails()
                 .Where(r => r.Status == "Reported" || r.ReportCount > 0)
                 .OrderByDescending(r => r.ReportCount)
                 .ThenByDescending(r => r.CreatedDate)
