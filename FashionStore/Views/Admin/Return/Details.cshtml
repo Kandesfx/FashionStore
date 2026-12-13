@@ -219,20 +219,22 @@
                                 </div>
 
                                 <div class="row g-2 mb-3">
-                                    <div class="col-md-@(isExchange ? "6" : "12")">
+                                    <div class="col-md-@(isExchange ? "6" : "12") d-flex flex-column">
                                         <label class="form-label small fw-semibold">Phí ship chiều trả khách chịu (VNĐ)</label>
-                                        <input type="number" name="returnShippingFee" id="returnShippingFeeInput" min="0" step="1000"
-                                               class="form-control" value="@initReturnShip.ToString("0", System.Globalization.CultureInfo.InvariantCulture)" />
-                                        <small class="text-muted">Gợi ý tuyến này: @suggestedReturnShip.ToString("N0") đ (0 đ nếu lỗi shop).</small>
+                                        <input type="number" name="returnShippingFee" id="returnShippingFeeInput" min="0" step="1"
+                                               class="form-control mt-auto" value="@initReturnShip.ToString("0", System.Globalization.CultureInfo.InvariantCulture)" />
                                     </div>
                                     @if (isExchange)
                                     {
-                                        <div class="col-md-6">
+                                        <div class="col-md-6 d-flex flex-column">
                                             <label class="form-label small fw-semibold">Phí ship gửi hàng đổi (VNĐ)</label>
-                                            <input type="number" name="exchangeShippingFee" id="exchangeShippingFeeInput" min="0" step="1000"
-                                                   class="form-control" value="@initExchangeShip.ToString("0", System.Globalization.CultureInfo.InvariantCulture)" />
+                                            <input type="number" name="exchangeShippingFee" id="exchangeShippingFeeInput" min="0" step="1"
+                                                   class="form-control mt-auto" value="@initExchangeShip.ToString("0", System.Globalization.CultureInfo.InvariantCulture)" />
                                         </div>
                                     }
+                                    <div class="col-12 mt-1">
+                                        <small class="text-muted">Gợi ý tuyến này: @suggestedReturnShip.ToString("N0") đ (0 đ nếu lỗi shop).</small>
+                                    </div>
                                 </div>
 
                                 if (!isExchange)
@@ -247,7 +249,7 @@
                                         <label class="form-label small fw-semibold mb-1">Số tiền hoàn tính toán (VNĐ)</label>
                                         <input type="number" name="customRefundAmount" id="customRefundAmountInput" min="0"
                                                max="@((Model.Order?.TotalAmount ?? 0m).ToString("0", System.Globalization.CultureInfo.InvariantCulture))"
-                                               step="1000" class="form-control fw-bold text-danger"
+                                               step="1" class="form-control fw-bold text-danger"
                                                value="@initComputedRefund.ToString("0", System.Globalization.CultureInfo.InvariantCulture)" />
                                         <div class="small text-muted mt-1" id="refundFormulaHint"></div>
                                         @if (alreadyRefunded > 0)
