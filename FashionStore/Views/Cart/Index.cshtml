@@ -701,8 +701,33 @@
                         @if (discount > 0)
                         {
                             <div class="summary-row">
-                                <span class="summary-label">Giảm giá @(!string.IsNullOrEmpty(Model.CouponCode) ? $"({Model.CouponCode})" : "")</span>
+                                <span class="summary-label">Mã giảm giá @(!string.IsNullOrEmpty(Model.CouponCode) ? $"({Model.CouponCode})" : "")</span>
                                 <span class="summary-value text-success">-@discount.ToString("N0")đ</span>
+                            </div>
+                        }
+
+                        @if (Model.PromotionDiscountAmount > 0)
+                        {
+                            <div class="summary-row">
+                                <span class="summary-label">
+                                    Khuyến mãi: @Model.AppliedPromotionName
+                                    @if (!string.IsNullOrEmpty(Model.AppliedPromotionSummary))
+                                    {
+                                        <br /><small class="text-muted">(@Model.AppliedPromotionSummary)</small>
+                                    }
+                                    @if (Model.PromotionFreeUnits > 0)
+                                    {
+                                        <span class="badge bg-warning text-dark ms-1">Tặng @Model.PromotionFreeUnits SP</span>
+                                    }
+                                </span>
+                                <span class="summary-value text-success">-@Model.PromotionDiscountAmount.ToString("N0")đ</span>
+                            </div>
+                        }
+
+                        @if (!string.IsNullOrWhiteSpace(Model.PromotionHint))
+                        {
+                            <div class="alert alert-info py-2 px-3 small mb-2 mt-1">
+                                <i class="fas fa-gift me-1"></i>@Model.PromotionHint
                             </div>
                         }
 

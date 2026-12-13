@@ -45,16 +45,36 @@ namespace FashionStore.Services.Implementations
             if (amount <= 0 || amount > order.TotalAmount)
                 throw new ArgumentException($"Số tiền hoàn phải lớn hơn 0 và không vượt quá tổng đơn hàng ({order.TotalAmount:N0} đ).");
 
-            var payment = _unitOfWork.Payments.GetByOrderId(orderId)
-                .FirstOrDefault(p => string.Equals(p.Status, "Completed", StringComparison.OrdinalIgnoreCase))
-                ?? _unitOfWork.Payments.GetByOrderId(orderId).FirstOrDefault();
+            var existingNonRejected = _unitOfWork.Refunds.GetByOrderId(orderId)
+                .Where(r => !string.Equals(r.Status, "Rejected", StringComparison.OrdinalIgnoreCase))
+                .Sum(r => r.Amount);
+
+            var remainingRefundable = Math.Max(0m, order.TotalAmount - existingNonRejected);
+            if (amount > remainingRefundable)
+                throw new InvalidOperationException($"Tổng tiền hoàn sẽ vượt quá giá trị đơn hàng. Số tiền tối đa còn có thể hoàn là {remainingRefundable:N0} đ.");
+
+            var payments = _unitOfWork.Payments.GetByOrderId(orderId).ToList();
+            var payment = payments.FirstOrDefault(p =>
+                string.Equals(p.Status, "Paid", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(p.Status, "Completed", StringComparison.OrdinalIgnoreCase));
+
+            bool isPaidCod = string.Equals(order.PaymentMethod, "COD", StringComparison.OrdinalIgnoreCase) &&
+                (string.Equals(order.Status, "Delivered", StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(order.Status, "Completed", StringComparison.OrdinalIgnoreCase));
+
+            if (payment == null && !isPaidCod)
+                throw new InvalidOperationException("Đơn hàng chưa được thanh toán thành công nên không thể tạo phiếu hoàn tiền.");
+
+            var normalizedType = (amount >= order.TotalAmount && string.Equals(refundType, "Full", StringComparison.OrdinalIgnoreCase))
+                ? "Full"
+                : (string.Equals(refundType, "Partial", StringComparison.OrdinalIgnoreCase) || amount < order.TotalAmount ? "Partial" : "Full");
 
             var refund = new Refund
             {
                 OrderId = orderId,
                 PaymentId = payment?.Id,
                 Amount = amount,
-                RefundType = string.Equals(refundType, "Partial", StringComparison.OrdinalIgnoreCase) ? "Partial" : "Full",
+                RefundType = normalizedType,
                 Status = "Pending",
                 Reason = reason?.Trim(),
                 RefundTransactionId = refundTransactionId?.Trim(),
@@ -68,6 +88,28 @@ namespace FashionStore.Services.Implementations
             return refund;
         }
 
+        private static bool IsAllowedRefundTransition(string currentStatus, string nextStatus)
+        {
+            if (string.Equals(currentStatus, nextStatus, StringComparison.OrdinalIgnoreCase))
+            {
+                return !string.Equals(currentStatus, "Completed", StringComparison.OrdinalIgnoreCase) &&
+                       !string.Equals(currentStatus, "Rejected", StringComparison.OrdinalIgnoreCase);
+            }
+
+            switch (currentStatus)
+            {
+                case "Pending":
+                    return nextStatus == "Approved" || nextStatus == "Completed" || nextStatus == "Rejected";
+                case "Approved":
+                    return nextStatus == "Completed" || nextStatus == "Rejected";
+                case "Completed":
+                case "Rejected":
+                    return false;
+                default:
+                    return false;
+            }
+        }
+
         public void UpdateRefundStatus(int refundId, string status, string refundTransactionId, string notes, int adminUserId)
         {
             var validStatuses = new[] { "Pending", "Approved", "Completed", "Rejected" };
@@ -79,30 +121,44 @@ namespace FashionStore.Services.Implementations
             if (refund == null)
                 throw new InvalidOperationException("Bản ghi hoàn tiền không tồn tại.");
 
-            refund.Status = normalizedStatus;
-            refund.ProcessedByUserId = adminUserId;
-            if (!string.IsNullOrWhiteSpace(refundTransactionId))
-                refund.RefundTransactionId = refundTransactionId.Trim();
-            if (notes != null)
-                refund.Notes = notes.Trim();
+            if (!IsAllowedRefundTransition(refund.Status, normalizedStatus))
+                throw new InvalidOperationException($"Không thể chuyển trạng thái hoàn tiền từ '{refund.Status}' sang '{normalizedStatus}'.");
 
-            if (normalizedStatus == "Completed" && !refund.CompletedDate.HasValue)
+            using (var tx = _unitOfWork.BeginTransaction())
             {
-                refund.CompletedDate = DateTime.Now;
-                if (refund.PaymentId.HasValue && string.Equals(refund.RefundType, "Full", StringComparison.OrdinalIgnoreCase))
+                refund.Status = normalizedStatus;
+                refund.ProcessedByUserId = adminUserId;
+                if (!string.IsNullOrWhiteSpace(refundTransactionId))
+                    refund.RefundTransactionId = refundTransactionId.Trim();
+                if (notes != null)
+                    refund.Notes = notes.Trim();
+
+                if (normalizedStatus == "Completed" && !refund.CompletedDate.HasValue)
                 {
-                    var payment = _unitOfWork.Payments.GetById(refund.PaymentId.Value);
-                    if (payment != null)
+                    refund.CompletedDate = DateTime.Now;
+                    if (refund.PaymentId.HasValue)
                     {
-                        payment.Status = "Refunded";
-                        payment.UpdatedDate = DateTime.Now;
-                        _unitOfWork.Payments.Update(payment);
+                        var payment = _unitOfWork.Payments.GetById(refund.PaymentId.Value);
+                        if (payment != null)
+                        {
+                            var completedSum = _unitOfWork.Refunds.GetByOrderId(refund.OrderId)
+                                .Where(r => r.Id != refund.Id && string.Equals(r.Status, "Completed", StringComparison.OrdinalIgnoreCase))
+                                .Sum(r => r.Amount) + refund.Amount;
+
+                            if (string.Equals(refund.RefundType, "Full", StringComparison.OrdinalIgnoreCase) || completedSum >= payment.Amount)
+                            {
+                                payment.Status = "Refunded";
+                                payment.UpdatedDate = DateTime.Now;
+                                _unitOfWork.Payments.Update(payment);
+                            }
+                        }
                     }
                 }
-            }
 
-            _unitOfWork.Refunds.Update(refund);
-            _unitOfWork.Complete();
+                _unitOfWork.Refunds.Update(refund);
+                _unitOfWork.Complete();
+                tx.Commit();
+            }
         }
     }
 }

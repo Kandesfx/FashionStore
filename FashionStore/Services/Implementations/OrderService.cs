@@ -126,38 +126,154 @@ namespace FashionStore.Services.Implementations
             }
         }
 
+        private static bool IsAllowedOrderStatusTransition(string currentStatus, string nextStatus)
+        {
+            if (string.Equals(currentStatus, nextStatus, StringComparison.OrdinalIgnoreCase))
+                return true;
+
+            switch (currentStatus)
+            {
+                case "Pending":
+                case "Paid":
+                case "Failed":
+                    return nextStatus == "Paid" || nextStatus == "Failed" || nextStatus == "Processing" || nextStatus == "Shipped" || nextStatus == "Delivered" || nextStatus == "Cancelled";
+                case "Processing":
+                    return nextStatus == "Shipped" || nextStatus == "Delivered" || nextStatus == "Cancelled";
+                case "Shipped":
+                    return nextStatus == "Delivered" || nextStatus == "Cancelled";
+                case "Delivered":
+                case "Cancelled":
+                    return false;
+                default:
+                    return false;
+            }
+        }
+
+        private void RestockAndRollbackForCancellation(Order order, int? actorUserId)
+        {
+            var refCode = $"ORD-{order.Id}";
+            var alreadyRestocked = _unitOfWork.InventoryTransactions.Exists(
+                it => it.ReferenceCode == refCode && it.TransactionType == "Return");
+
+            if (!alreadyRestocked && order.OrderDetails != null && order.OrderDetails.Any())
+            {
+                foreach (var detail in order.OrderDetails)
+                {
+                    if (detail.ProductVariantId.HasValue)
+                    {
+                        var variant = _unitOfWork.ProductVariants.GetById(detail.ProductVariantId.Value);
+                        if (variant != null)
+                        {
+                            variant.Stock += detail.Quantity;
+                            _unitOfWork.ProductVariants.Update(variant);
+                        }
+                    }
+
+                    var product = _productRepository.GetById(detail.ProductId);
+                    if (product != null)
+                    {
+                        product.Stock += detail.Quantity;
+                        _productRepository.Update(product);
+                    }
+
+                    _unitOfWork.InventoryTransactions.Add(new InventoryTransaction
+                    {
+                        ProductId = detail.ProductId,
+                        ProductVariantId = detail.ProductVariantId,
+                        OrderId = order.Id,
+                        UnitCost = detail.CostPrice ?? product?.CostPrice,
+                        TransactionType = "Return",
+                        Quantity = detail.Quantity,
+                        ReferenceCode = refCode,
+                        Notes = $"Hoàn kho hủy đơn hàng #{order.Id}",
+                        CreatedByUserId = actorUserId,
+                        CreatedDate = DateTime.Now
+                    });
+                }
+            }
+
+            // Hoàn lượt sử dụng coupon (nếu đơn có dùng mã giảm giá)
+            var usages = _unitOfWork.CouponUsages.Find(cu => cu.OrderId == order.Id).ToList();
+            if (usages.Any())
+            {
+                foreach (var usage in usages)
+                {
+                    var coupon = _unitOfWork.Coupons.GetById(usage.CouponId);
+                    if (coupon != null && coupon.UsedCount > 0)
+                    {
+                        coupon.UsedCount = Math.Max(0, coupon.UsedCount - 1);
+                        _unitOfWork.Coupons.Update(coupon);
+                    }
+                }
+                _unitOfWork.CouponUsages.RemoveRange(usages);
+            }
+
+            // Đồng bộ vận đơn chưa giao về trạng thái Failed khi hủy đơn
+            var shipments = _unitOfWork.Shipments.GetByOrderId(order.Id).ToList();
+            foreach (var shp in shipments)
+            {
+                if (!string.Equals(shp.Status, "Delivered", StringComparison.OrdinalIgnoreCase) &&
+                    !string.Equals(shp.Status, "Failed", StringComparison.OrdinalIgnoreCase))
+                {
+                    shp.Status = "Failed";
+                    shp.Notes = string.IsNullOrWhiteSpace(shp.Notes)
+                        ? "Đơn hàng đã bị hủy"
+                        : shp.Notes + " | Đơn hàng đã bị hủy";
+                    shp.UpdatedDate = DateTime.Now;
+                    _unitOfWork.Shipments.Update(shp);
+                }
+            }
+        }
+
         public void UpdateOrderStatus(int orderId, string status)
         {
             var order = GetById(orderId);
             if (order == null)
                 throw new InvalidOperationException("Đơn hàng không tồn tại");
 
-            // Hợp lệ cả các trạng thái thanh toán
             var validStatuses = new[] { "Pending", "Paid", "Failed", "Processing", "Shipped", "Delivered", "Cancelled" };
             if (!validStatuses.Contains(status))
                 throw new ArgumentException("Trạng thái không hợp lệ");
 
-            order.Status = status;
-            order.UpdatedDate = DateTime.Now;
+            if (string.Equals(order.Status, status, StringComparison.OrdinalIgnoreCase))
+                return;
 
-            switch (status)
+            if (!IsAllowedOrderStatusTransition(order.Status, status))
+                throw new InvalidOperationException($"Không thể chuyển trạng thái đơn hàng từ '{order.Status}' sang '{status}'.");
+
+            using (var tx = _unitOfWork.BeginTransaction())
             {
-                case "Processing":
-                    if (!order.ApprovedDate.HasValue) order.ApprovedDate = DateTime.Now;
-                    break;
-                case "Shipped":
-                    if (!order.ShippedDate.HasValue) order.ShippedDate = DateTime.Now;
-                    break;
-                case "Delivered":
-                    if (!order.CompletedDate.HasValue) order.CompletedDate = DateTime.Now;
-                    break;
-                case "Cancelled":
-                    if (!order.CancelledDate.HasValue) order.CancelledDate = DateTime.Now;
-                    break;
-            }
+                if (status == "Cancelled")
+                {
+                    RestockAndRollbackForCancellation(order, order.UserId > 0 ? (int?)order.UserId : null);
+                }
 
-            _orderRepository.Update(order);
-            _unitOfWork.Complete();
+                order.Status = status;
+                order.UpdatedDate = DateTime.Now;
+
+                switch (status)
+                {
+                    case "Processing":
+                        if (!order.ApprovedDate.HasValue) order.ApprovedDate = DateTime.Now;
+                        break;
+                    case "Shipped":
+                        if (!order.ApprovedDate.HasValue) order.ApprovedDate = DateTime.Now;
+                        if (!order.ShippedDate.HasValue) order.ShippedDate = DateTime.Now;
+                        break;
+                    case "Delivered":
+                        if (!order.ApprovedDate.HasValue) order.ApprovedDate = DateTime.Now;
+                        if (!order.ShippedDate.HasValue) order.ShippedDate = DateTime.Now;
+                        if (!order.CompletedDate.HasValue) order.CompletedDate = DateTime.Now;
+                        break;
+                    case "Cancelled":
+                        if (!order.CancelledDate.HasValue) order.CancelledDate = DateTime.Now;
+                        break;
+                }
+
+                _orderRepository.Update(order);
+                _unitOfWork.Complete();
+                tx.Commit();
+            }
         }
 
         public void UpdateShippingAddress(int orderId, string shippingAddress)
@@ -191,46 +307,11 @@ namespace FashionStore.Services.Implementations
 
             using (var tx = _unitOfWork.BeginTransaction())
             {
-                // Trả lại tồn kho cho các sản phẩm/biến thể trong đơn hàng
-                if (order.OrderDetails != null && order.OrderDetails.Any())
-                {
-                    foreach (var detail in order.OrderDetails)
-                    {
-                        if (detail.ProductVariantId.HasValue)
-                        {
-                            var variant = _unitOfWork.ProductVariants.GetById(detail.ProductVariantId.Value);
-                            if (variant != null)
-                            {
-                                variant.Stock += detail.Quantity;
-                                _unitOfWork.ProductVariants.Update(variant);
-                            }
-                        }
-
-                        var product = _productRepository.GetById(detail.ProductId);
-                        if (product != null)
-                        {
-                            product.Stock += detail.Quantity;
-                            _productRepository.Update(product);
-                        }
-
-                        _unitOfWork.InventoryTransactions.Add(new InventoryTransaction
-                        {
-                            ProductId = detail.ProductId,
-                            ProductVariantId = detail.ProductVariantId,
-                            OrderId = order.Id,
-                            UnitCost = detail.CostPrice ?? product?.CostPrice,
-                            TransactionType = "Return",
-                            Quantity = detail.Quantity,
-                            ReferenceCode = $"ORD-{order.Id}",
-                            Notes = $"Hoàn kho hủy đơn hàng #{order.Id}",
-                            CreatedByUserId = order.UserId > 0 ? (int?)order.UserId : null,
-                            CreatedDate = DateTime.Now
-                        });
-                    }
-                }
+                RestockAndRollbackForCancellation(order, order.UserId > 0 ? (int?)order.UserId : null);
 
                 order.Status = "Cancelled";
                 order.CancelledDate = DateTime.Now;
+                order.UpdatedDate = DateTime.Now;
                 _orderRepository.Update(order);
                 _unitOfWork.Complete();
                 tx.Commit();
@@ -321,10 +402,16 @@ namespace FashionStore.Services.Implementations
         public OrderStatistics GetOrderStatistics()
         {
             var ordersQuery = _orderRepository.Query(asNoTracking: true);
+            var grossRevenue = ordersQuery.Where(o => o.Status == "Delivered").Select(o => (decimal?)o.TotalAmount).Sum() ?? 0m;
+            var refundedAmount = (from r in _unitOfWork.Refunds.Query(asNoTracking: true)
+                                  join o in ordersQuery on r.OrderId equals o.Id
+                                  where o.Status == "Delivered" && r.Status == "Completed"
+                                  select (decimal?)r.Amount).Sum() ?? 0m;
+
             return new OrderStatistics
             {
                 TotalOrders = ordersQuery.Count(),
-                TotalRevenue = ordersQuery.Where(o => o.Status == "Delivered").Select(o => (decimal?)o.TotalAmount).Sum() ?? 0m,
+                TotalRevenue = Math.Max(0m, grossRevenue - refundedAmount),
                 PendingOrders = ordersQuery.Count(o => o.Status == "Pending"),
                 CompletedOrders = ordersQuery.Count(o => o.Status == "Delivered")
             };
@@ -332,10 +419,16 @@ namespace FashionStore.Services.Implementations
 
         public decimal GetRevenueByDateRange(DateTime startDate, DateTime endDate)
         {
-            return _orderRepository.Query(asNoTracking: true)
-                .Where(o => o.OrderDate >= startDate && o.OrderDate <= endDate && o.Status == "Delivered")
-                .Select(o => (decimal?)o.TotalAmount)
-                .Sum() ?? 0m;
+            var deliveredOrders = _orderRepository.Query(asNoTracking: true)
+                .Where(o => o.OrderDate >= startDate && o.OrderDate <= endDate && o.Status == "Delivered");
+
+            var grossRevenue = deliveredOrders.Select(o => (decimal?)o.TotalAmount).Sum() ?? 0m;
+            var refundedAmount = (from r in _unitOfWork.Refunds.Query(asNoTracking: true)
+                                  join o in deliveredOrders on r.OrderId equals o.Id
+                                  where r.Status == "Completed"
+                                  select (decimal?)r.Amount).Sum() ?? 0m;
+
+            return Math.Max(0m, grossRevenue - refundedAmount);
         }
 
         public int GetOrderCountByDateRange(DateTime startDate, DateTime endDate)
@@ -381,8 +474,15 @@ namespace FashionStore.Services.Implementations
 
             var orders = _orderRepository.Query(asNoTracking: true)
                 .Where(o => o.OrderDate >= startDate && o.OrderDate <= endDate && o.Status == "Delivered")
-                .Select(o => new { o.OrderDate, o.TotalAmount })
+                .Select(o => new { o.Id, o.OrderDate, o.TotalAmount })
                 .ToList();
+
+            var orderIds = orders.Select(o => o.Id).ToList();
+            var completedRefundsByOrder = _unitOfWork.Refunds.Query(asNoTracking: true)
+                .Where(r => orderIds.Contains(r.OrderId) && r.Status == "Completed")
+                .GroupBy(r => r.OrderId)
+                .Select(g => new { OrderId = g.Key, Amount = g.Sum(x => x.Amount) })
+                .ToDictionary(x => x.OrderId, x => x.Amount);
 
             var result = new List<RevenueChartData>();
 
@@ -393,11 +493,13 @@ namespace FashionStore.Services.Implementations
                 var nextMonthStart = monthStart.AddMonths(1);
 
                 var monthOrders = orders.Where(o => o.OrderDate >= monthStart && o.OrderDate < nextMonthStart).ToList();
+                var gross = monthOrders.Sum(o => o.TotalAmount);
+                var refunded = monthOrders.Sum(o => completedRefundsByOrder.ContainsKey(o.Id) ? completedRefundsByOrder[o.Id] : 0m);
 
                 result.Add(new RevenueChartData
                 {
                     Month = monthStart.ToString("MM/yyyy"),
-                    Revenue = monthOrders.Sum(o => o.TotalAmount),
+                    Revenue = Math.Max(0m, gross - refunded),
                     OrderCount = monthOrders.Count
                 });
             }

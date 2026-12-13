@@ -866,9 +866,14 @@
                             {
                                 <div class="small">
                                     • <strong>@promo.Name</strong>
-                                    @if (promo.DiscountPercentage.HasValue) { <text>(Giảm @promo.DiscountPercentage.Value.ToString("0.##")%)</text> }
-                                    else if (promo.DiscountAmount.HasValue) { <text>(Giảm @promo.DiscountAmount.Value.ToString("N0") đ)</text> }
-                                    @if (promo.MinimumOrderAmount.HasValue) { <text>- Đơn tối thiểu @promo.MinimumOrderAmount.Value.ToString("N0") đ</text> }
+                                    @if (!string.IsNullOrWhiteSpace(promo.PromotionSummary))
+                                    {
+                                        <text>(@promo.PromotionSummary)</text>
+                                    }
+                                    @if (promo.MinimumOrderAmount.HasValue && promo.MinimumOrderAmount.Value > 0)
+                                    {
+                                        <text>- Đơn tối thiểu @promo.MinimumOrderAmount.Value.ToString("N0") đ</text>
+                                    }
                                 </div>
                             }
                         </div>

@@ -65,17 +65,12 @@
                                     <td>@(string.IsNullOrWhiteSpace(m.Description) ? "-" : m.Description)</td>
                                     <td><span class="badge @(m.IsActive ? "bg-success" : "bg-secondary")">@(m.IsActive ? "Hoạt động" : "Đã ẩn")</span></td>
                                     <td class="text-end text-nowrap">
-                                        @if (m.IsActive)
+                                        @using (Html.BeginForm("ToggleMaterial", "AdminAttribute", new { id = m.Id }, FormMethod.Post, new { @class = "d-inline" }))
                                         {
-                                            using (Html.BeginForm("DeleteMaterial", "AdminAttribute", new { id = m.Id }, FormMethod.Post, new { @class = "d-inline", onsubmit = "return confirm('Ẩn chất liệu này?');" }))
-                                            {
-                                                @Html.AntiForgeryToken()
-                                                <button type="submit" class="btn btn-sm btn-outline-danger" title="Ẩn chất liệu" aria-label="Ẩn chất liệu"><i class="fas fa-trash"></i></button>
-                                            }
-                                        }
-                                        else
-                                        {
-                                            <span class="text-muted small">Đã ẩn</span>
+                                            @Html.AntiForgeryToken()
+                                            <button type="submit" class="btn btn-sm @(m.IsActive ? "btn-outline-danger" : "btn-outline-success")" title="@(m.IsActive ? "Ẩn chất liệu" : "Kích hoạt lại")">
+                                                <i class="fas @(m.IsActive ? "fa-eye-slash" : "fa-eye") me-1"></i>@(m.IsActive ? "Ẩn" : "Kích hoạt")
+                                            </button>
                                         }
                                     </td>
                                 </tr>

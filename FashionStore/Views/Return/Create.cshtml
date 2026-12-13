@@ -2,6 +2,10 @@
     ViewBag.Title = "Yêu cầu đổi / trả hàng";
     Layout = "~/Views/Shared/_Layout.cshtml";
     var order = ViewBag.Order as FashionStore.Models.Entities.Order;
+    decimal estShip = ViewBag.EstimatedReturnShipFee != null ? (decimal)ViewBag.EstimatedReturnShipFee : 30000m;
+    var selectedType = ViewBag.SelectedReturnType as string ?? "Return";
+    var enteredReason = ViewBag.EnteredReason as string ?? "";
+    var enteredDesc = ViewBag.EnteredDescription as string ?? "";
 }
 
 <section class="py-5 bg-light" style="min-height: 70vh;">
@@ -16,6 +20,15 @@
                 <div class="alert alert-danger">@TempData["ErrorMessage"]</div>
             }
 
+            <div class="alert alert-light border small mb-4">
+                <div class="fw-semibold mb-1"><i class="fas fa-truck me-1"></i>Chính sách phí vận chuyển đổi / trả hàng</div>
+                <ul class="mb-0 ps-3">
+                    <li><strong>Lỗi của cửa hàng / vận chuyển</strong> (giao sai mẫu, thiếu hàng, lỗi sản xuất): Miễn phí 100% phí vận chuyển trả/đổi hàng và hoàn lại phí giao hàng ban đầu (nếu trả toàn bộ đơn).</li>
+                    <li><strong>Đổi ý / đặt nhầm size, màu</strong>: Phí vận chuyển chiều trả hàng ước tính khoảng <strong>@estShip.ToString("N0") đ</strong> (sẽ được đối soát và cấn trừ trực tiếp vào số tiền hoàn lại, không hoàn phí giao hàng lần đầu).</li>
+                    <li>Phiếu hoàn tiền sẽ được tạo sau khi cửa hàng nhận lại và kiểm tra sản phẩm hoàn.</li>
+                </ul>
+            </div>
+
             @using (Html.BeginForm("Create", "Return", FormMethod.Post))
             {
                 @Html.AntiForgeryToken()
@@ -24,19 +37,19 @@
                 <div class="mb-3">
                     <label class="form-label fw-semibold">Hình thức yêu cầu</label>
                     <select name="returnType" class="form-select" required>
-                        <option value="Return">Trả hàng và hoàn tiền</option>
-                        <option value="Exchange">Đổi sang size / màu khác</option>
+                        <option value="Return" @(selectedType != "Exchange" ? "selected" : "")>Trả hàng và hoàn tiền</option>
+                        <option value="Exchange" @(selectedType == "Exchange" ? "selected" : "")>Đổi sang size / màu khác</option>
                     </select>
                 </div>
 
                 <div class="mb-3">
                     <label class="form-label fw-semibold">Lý do đổi / trả</label>
-                    <input type="text" name="reason" class="form-control" placeholder="VD: Mặc không vừa size, sản phẩm có lỗi chỉ..." required />
+                    <input type="text" name="reason" class="form-control" value="@enteredReason" placeholder="VD: Mặc không vừa size, sản phẩm có lỗi chỉ..." required />
                 </div>
 
                 <div class="mb-3">
                     <label class="form-label fw-semibold">Mô tả chi tiết</label>
-                    <textarea name="description" class="form-control" rows="4" placeholder="Mô tả tình trạng sản phẩm hoặc size/màu muốn đổi..."></textarea>
+                    <textarea name="description" class="form-control" rows="4" placeholder="Mô tả tình trạng sản phẩm hoặc size/màu muốn đổi...">@enteredDesc</textarea>
                 </div>
 
                 <div class="d-flex gap-2">

@@ -11,15 +11,18 @@ namespace FashionStore.Controllers.Admin
     {
         private readonly IReturnService _returnService;
         private readonly IRefundService _refundService;
+        private readonly IShippingService _shippingService;
         private readonly IAuditLogService _auditLogService;
 
         public AdminReturnController(
             IReturnService returnService,
             IRefundService refundService,
+            IShippingService shippingService,
             IAuditLogService auditLogService)
         {
             _returnService = returnService;
             _refundService = refundService;
+            _shippingService = shippingService;
             _auditLogService = auditLogService;
         }
 
@@ -38,7 +41,34 @@ namespace FashionStore.Controllers.Admin
             if (item == null)
                 return HttpNotFound();
 
-            ViewBag.Refunds = _refundService.GetByOrderId(item.OrderId).ToList();
+            var refunds = _refundService.GetByOrderId(item.OrderId).ToList();
+            var order = item.Order;
+            decimal originalShip = order != null ? Math.Max(0m, order.ShippingFee) : 0m;
+            decimal totalOrderPaid = order != null ? Math.Max(0m, order.TotalAmount) : 0m;
+            decimal orderProductPaid = Math.Max(0m, totalOrderPaid - originalShip);
+            int totalQty = order?.OrderDetails?.Sum(d => d.Quantity) ?? 1;
+
+            decimal suggestedShip = originalShip > 0 ? originalShip : 30000m;
+            if (suggestedShip <= 0 && order != null && _shippingService != null)
+            {
+                var shipEst = _shippingService.CalculateShippingFee(new FashionStore.Models.Shipping.ShippingFeeRequest
+                {
+                    ToProvinceName = order.ShippingAddress,
+                    DeliveryMode = "standard",
+                    TotalQuantity = Math.Max(1, totalQty),
+                    OrderSubtotal = orderProductPaid
+                });
+                suggestedShip = shipEst.Fee;
+            }
+
+            ViewBag.Refunds = refunds;
+            ViewBag.OrderSubtotal = orderProductPaid;
+            ViewBag.OriginalShippingFee = originalShip;
+            ViewBag.SuggestedReturnShippingFee = suggestedShip;
+            ViewBag.AlreadyRefunded = refunds
+                .Where(rf => !string.Equals(rf.Status, "Rejected", StringComparison.OrdinalIgnoreCase))
+                .Sum(rf => rf.Amount);
+
             return View("~/Views/Admin/Return/Details.cshtml", item);
         }
 
@@ -51,14 +81,33 @@ namespace FashionStore.Controllers.Admin
             string returnTrackingNumber,
             string notes,
             bool restockInventory = false,
-            bool createRefund = false)
+            bool createRefund = false,
+            string faultParty = null,
+            decimal? returnShippingFee = null,
+            decimal? exchangeShippingFee = null,
+            bool refundOriginalShipping = false,
+            decimal? customRefundAmount = null)
         {
             try
             {
                 var adminId = (int)Session["UserId"];
-                _returnService.UpdateReturnStatus(id, status, adminId, returnTrackingNumber, notes, restockInventory, createRefund);
-                _auditLogService.Log("Return", id, "Update", adminId, "Status", null, status, Request?.UserHostAddress, $"Xử lý yêu cầu đổi/trả #{id} -> {status}");
-                TempData["SuccessMessage"] = "Đã cập nhật trạng thái đổi/trả hàng.";
+                _returnService.UpdateReturnStatus(
+                    id,
+                    status,
+                    adminId,
+                    returnTrackingNumber,
+                    notes,
+                    restockInventory,
+                    createRefund,
+                    faultParty,
+                    returnShippingFee,
+                    exchangeShippingFee,
+                    refundOriginalShipping,
+                    customRefundAmount);
+
+                _auditLogService.Log("Return", id, "Update", adminId, "Status", null, status, Request?.UserHostAddress,
+                    $"Xử lý RMA #{id} -> {status} (Lỗi: {faultParty ?? "N/A"}, Ship hoàn: {returnShippingFee ?? 0:N0} đ)");
+                TempData["SuccessMessage"] = "Đã cập nhật trạng thái đổi/trả hàng và tính toán phí vận chuyển.";
             }
             catch (Exception ex)
             {

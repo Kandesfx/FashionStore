@@ -73,7 +73,11 @@
                             <strong>Giảm giá:</strong><br />
                             @if (promotion.PromotionType == "FreeShipping")
                             {
-                                <span class="text-info fs-5 fw-semibold">Miễn phí vận chuyển</span>
+                                <span class="text-info fs-5 fw-semibold">@promotion.PromotionSummary</span>
+                            }
+                            else if (promotion.PromotionType == "BuyXGetY")
+                            {
+                                <span class="text-primary fs-4 fw-semibold"><i class="fas fa-gift me-1"></i>@promotion.PromotionSummary</span>
                             }
                             else if (promotion.DiscountPercentage.HasValue)
                             {

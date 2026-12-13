@@ -3,6 +3,29 @@
     ViewBag.Title = "Xử lý yêu cầu đổi/trả #" + Model.Id;
     Layout = "~/Views/Shared/_AdminLayout.cshtml";
     var refunds = ViewBag.Refunds as System.Collections.Generic.List<FashionStore.Models.Entities.Refund> ?? new System.Collections.Generic.List<FashionStore.Models.Entities.Refund>();
+    decimal orderSubtotal = ViewBag.OrderSubtotal != null ? (decimal)ViewBag.OrderSubtotal : Math.Max(0m, (Model.Order?.TotalAmount ?? 0m) - (Model.Order?.ShippingFee ?? 0m));
+    decimal originalShipping = ViewBag.OriginalShippingFee != null ? (decimal)ViewBag.OriginalShippingFee : Math.Max(0m, Model.Order?.ShippingFee ?? 0m);
+    decimal suggestedReturnShip = ViewBag.SuggestedReturnShippingFee != null ? (decimal)ViewBag.SuggestedReturnShippingFee : (originalShipping > 0 ? originalShipping : 30000m);
+    decimal alreadyRefunded = ViewBag.AlreadyRefunded != null ? (decimal)ViewBag.AlreadyRefunded : 0m;
+
+    bool isTerminal = Model.Status == "Completed" || Model.Status == "Rejected";
+    bool isExchange = string.Equals(Model.ReturnType, "Exchange", StringComparison.OrdinalIgnoreCase);
+
+    string curFaultParty = Model.FaultParty;
+    decimal initReturnShip = !string.IsNullOrWhiteSpace(Model.Notes) && Model.Notes.Contains("[RMA_FEE|")
+        ? Model.ReturnShippingFee
+        : (curFaultParty == "ShopFault" || curFaultParty == "CarrierFault" ? 0m : suggestedReturnShip);
+    decimal initExchangeShip = !string.IsNullOrWhiteSpace(Model.Notes) && Model.Notes.Contains("[RMA_FEE|")
+        ? Model.ExchangeShippingFee
+        : (isExchange && curFaultParty == "CustomerFault" ? suggestedReturnShip : 0m);
+    bool initRefundOrigShip = !string.IsNullOrWhiteSpace(Model.Notes) && Model.Notes.Contains("[RMA_FEE|")
+        ? Model.RefundOriginalShipping
+        : (curFaultParty == "ShopFault" || curFaultParty == "CarrierFault");
+    decimal initComputedRefund = !isExchange
+        ? (!string.IsNullOrWhiteSpace(Model.Notes) && Model.Notes.Contains("[RMA_FEE|")
+            ? Model.CalculatedRefundAmount
+            : Math.Max(0m, orderSubtotal + (initRefundOrigShip ? originalShipping : 0m) - initReturnShip))
+        : 0m;
 }
 
 <div class="admin-card">
@@ -17,7 +40,11 @@
                 <div class="card mb-3">
                     <div class="card-header bg-light fw-semibold">Thông tin yêu cầu</div>
                     <div class="card-body">
-                        <p><strong>Đơn hàng:</strong> <a href="@Url.Action("Details", "AdminOrder", new { id = Model.OrderId })">#@FashionStore.Utilities.OrderCodeHelper.FormatOrderCode(Model.OrderId)</a> (Tổng: <strong>@((Model.Order?.TotalAmount ?? 0).ToString("N0")) đ</strong>)</p>
+                        <p>
+                            <strong>Đơn hàng:</strong> <a href="@Url.Action("Details", "AdminOrder", new { id = Model.OrderId })">#@FashionStore.Utilities.OrderCodeHelper.FormatOrderCode(Model.OrderId)</a>
+                            — Tổng thanh toán: <strong>@((Model.Order?.TotalAmount ?? 0).ToString("N0")) đ</strong>
+                            <span class="text-muted small">(Tiền hàng: @orderSubtotal.ToString("N0") đ | Phí ship gốc: @originalShipping.ToString("N0") đ)</span>
+                        </p>
                         <p><strong>Khách hàng:</strong> @(Model.Order?.User?.FullName ?? Model.Order?.User?.Username ?? "N/A")</p>
                         <p><strong>Loại yêu cầu:</strong> @(Model.ReturnType == "Return" ? "Trả hàng / Hoàn tiền" : "Đổi hàng")</p>
                         @{
@@ -41,6 +68,26 @@
                         @if (!string.IsNullOrEmpty(Model.ReturnTrackingNumber))
                         {
                             <p><strong>Mã vận đơn hoàn:</strong> <code>@Model.ReturnTrackingNumber</code></p>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(Model.Notes) && Model.Notes.Contains("[RMA_FEE|"))
+                        {
+                            <div class="alert alert-light border small mb-2">
+                                <div><strong>Trách nhiệm chi phí:</strong> @Model.FaultPartyDisplay</div>
+                                <div><strong>Phí ship chiều trả hàng khách chịu:</strong> @Model.ReturnShippingFee.ToString("N0") đ</div>
+                                @if (isExchange)
+                                {
+                                    <div><strong>Phí ship gửi hàng đổi mới:</strong> @Model.ExchangeShippingFee.ToString("N0") đ</div>
+                                }
+                                else
+                                {
+                                    <div><strong>Hoàn phí ship gốc:</strong> @(Model.RefundOriginalShipping ? "Có (" + originalShipping.ToString("N0") + " đ)" : "Không")</div>
+                                    <div><strong>Tiền hoàn dự kiến theo RMA:</strong> <span class="text-danger fw-bold">@Model.CalculatedRefundAmount.ToString("N0") đ</span></div>
+                                }
+                            </div>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(Model.CleanNotes))
+                        {
+                            <p class="mb-0"><strong>Ghi chú xử lý:</strong> @Model.CleanNotes</p>
                         }
                     </div>
                 </div>
@@ -82,63 +129,130 @@
 
             <div class="col-lg-5">
                 <div class="card mb-3">
-                    <div class="card-header bg-light fw-semibold">Cập nhật xử lý RMA</div>
+                    <div class="card-header bg-light fw-semibold">Cập nhật xử lý RMA & Phí vận chuyển</div>
                     <div class="card-body">
-                        @using (Html.BeginForm("UpdateStatus", "AdminReturn", FormMethod.Post))
+                        @if (isTerminal)
                         {
-                            @Html.AntiForgeryToken()
-                            <input type="hidden" name="id" value="@Model.Id" />
-
-                            <div class="mb-3">
-                                <label class="form-label">Trạng thái mới</label>
-                                <select name="status" class="form-select">
-                                    @{
-                                        var rmaStatuses = new[]
-                                        {
-                                            new { Key = "Requested", Label = "Yêu cầu mới" },
-                                            new { Key = "Approved", Label = "Đã duyệt" },
-                                            new { Key = "Received", Label = "Đã nhận hàng hoàn" },
-                                            new { Key = "Completed", Label = "Hoàn tất" },
-                                            new { Key = "Rejected", Label = "Từ chối" }
-                                        };
-                                    }
-                                    @foreach (var st in rmaStatuses)
-                                    {
-                                        <option value="@st.Key" @(Model.Status == st.Key ? "selected" : "")>@st.Label</option>
-                                    }
-                                </select>
+                            <div class="alert alert-secondary mb-0">
+                                <i class="fas fa-lock me-1"></i>
+                                Yêu cầu đổi/trả đã ở trạng thái kết thúc (<strong>@curStLabel</strong>) và không thể thay đổi thêm.
                             </div>
-
-                            <div class="mb-3">
-                                <label class="form-label">Mã vận đơn hàng hoàn</label>
-                                <input type="text" name="returnTrackingNumber" value="@Model.ReturnTrackingNumber" class="form-control" placeholder="VD: GHN-RET-123" />
-                            </div>
-
-                            <div class="mb-3">
-                                <label class="form-label">Ghi chú xử lý</label>
-                                <textarea name="notes" class="form-control" rows="2">@Model.Notes</textarea>
-                            </div>
-
-                            <div class="form-check mb-2">
-                                <input class="form-check-input" type="checkbox" name="restockInventory" value="true" id="restockChk" checked />
-                                <label class="form-check-label" for="restockChk">
-                                    Tự động hoàn tồn kho khi trạng thái là <strong>Đã nhận hàng hoàn / Hoàn tất</strong>
-                                </label>
-                            </div>
-
-                            if (Model.ReturnType == "Return")
+                        }
+                        else
+                        {
+                            var allowedNext = new System.Collections.Generic.List<object>();
+                            allowedNext.Add(new { Key = Model.Status, Label = curStLabel + " (Giữ nguyên)" });
+                            if (Model.Status == "Requested")
                             {
-                                <div class="form-check mb-3">
-                                    <input class="form-check-input" type="checkbox" name="createRefund" value="true" id="refundChk" checked />
-                                    <label class="form-check-label" for="refundChk">
-                                        Tự động tạo phiếu hoàn tiền nếu chưa có
-                                    </label>
-                                </div>
+                                allowedNext.Add(new { Key = "Approved", Label = "Đã duyệt (Chờ khách gửi hàng)" });
+                                allowedNext.Add(new { Key = "Rejected", Label = "Từ chối" });
+                            }
+                            else if (Model.Status == "Approved")
+                            {
+                                allowedNext.Add(new { Key = "Received", Label = "Đã nhận hàng hoàn" });
+                                allowedNext.Add(new { Key = "Rejected", Label = "Từ chối" });
+                            }
+                            else if (Model.Status == "Received")
+                            {
+                                allowedNext.Add(new { Key = "Completed", Label = "Hoàn tất" });
+                                allowedNext.Add(new { Key = "Rejected", Label = "Từ chối" });
                             }
 
-                            <button type="submit" class="btn btn-primary w-100">
-                                <i class="fas fa-save me-1"></i>Cập nhật xử lý
-                            </button>
+                            using (Html.BeginForm("UpdateStatus", "AdminReturn", FormMethod.Post))
+                            {
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="id" value="@Model.Id" />
+
+                                <div class="mb-3">
+                                    <label class="form-label fw-semibold">Trạng thái tiếp theo</label>
+                                    <select name="status" id="rmaStatusSelect" class="form-select">
+                                        @foreach (dynamic st in allowedNext)
+                                        {
+                                            <option value="@st.Key" @(Model.Status == st.Key ? "selected" : "")>@st.Label</option>
+                                        }
+                                    </select>
+                                    <small class="text-muted">Quy trình tuần tự: Yêu cầu mới → Đã duyệt → Đã nhận hàng hoàn → Hoàn tất.</small>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="form-label fw-semibold">Bên chịu trách nhiệm đổi/trả</label>
+                                    <select name="faultParty" id="faultPartySelect" class="form-select">
+                                        <option value="CustomerFault" @(curFaultParty == "CustomerFault" ? "selected" : "")>Khách hàng đổi ý / Đặt nhầm size-màu</option>
+                                        <option value="ShopFault" @(curFaultParty == "ShopFault" ? "selected" : "")>Lỗi của cửa hàng (Giao sai, lỗi SX)</option>
+                                        <option value="CarrierFault" @(curFaultParty == "CarrierFault" ? "selected" : "")>Lỗi đơn vị vận chuyển (Hư hỏng)</option>
+                                    </select>
+                                </div>
+
+                                <div class="row g-2 mb-3">
+                                    <div class="col-md-@(isExchange ? "6" : "12")">
+                                        <label class="form-label small fw-semibold">Phí ship chiều trả khách chịu (VNĐ)</label>
+                                        <input type="number" name="returnShippingFee" id="returnShippingFeeInput" min="0" step="1000"
+                                               class="form-control" value="@initReturnShip.ToString("0", System.Globalization.CultureInfo.InvariantCulture)" />
+                                        <small class="text-muted">Gợi ý tuyến này: @suggestedReturnShip.ToString("N0") đ (0 đ nếu lỗi shop).</small>
+                                    </div>
+                                    @if (isExchange)
+                                    {
+                                        <div class="col-md-6">
+                                            <label class="form-label small fw-semibold">Phí ship gửi hàng đổi (VNĐ)</label>
+                                            <input type="number" name="exchangeShippingFee" id="exchangeShippingFeeInput" min="0" step="1000"
+                                                   class="form-control" value="@initExchangeShip.ToString("0", System.Globalization.CultureInfo.InvariantCulture)" />
+                                        </div>
+                                    }
+                                </div>
+
+                                if (!isExchange)
+                                {
+                                    <div class="p-3 border rounded bg-light mb-3">
+                                        <div class="form-check mb-2">
+                                            <input class="form-check-input" type="checkbox" name="refundOriginalShipping" value="true" id="refundOrigShipChk" @(initRefundOrigShip ? "checked" : "") />
+                                            <label class="form-check-label small" for="refundOrigShipChk">
+                                                Hoàn kèm phí ship giao hàng ban đầu (@originalShipping.ToString("N0") đ)
+                                            </label>
+                                        </div>
+                                        <label class="form-label small fw-semibold mb-1">Số tiền hoàn tính toán (VNĐ)</label>
+                                        <input type="number" name="customRefundAmount" id="customRefundAmountInput" min="0"
+                                               max="@((Model.Order?.TotalAmount ?? 0m).ToString("0", System.Globalization.CultureInfo.InvariantCulture))"
+                                               step="1000" class="form-control fw-bold text-danger"
+                                               value="@initComputedRefund.ToString("0", System.Globalization.CultureInfo.InvariantCulture)" />
+                                        <div class="small text-muted mt-1" id="refundFormulaHint"></div>
+                                        @if (alreadyRefunded > 0)
+                                        {
+                                            <div class="small text-warning mt-1">Đơn hàng đã có phiếu hoàn không bị từ chối: <strong>@alreadyRefunded.ToString("N0") đ</strong></div>
+                                        }
+                                    </div>
+                                }
+
+                                <div class="mb-3">
+                                    <label class="form-label">Mã vận đơn hàng hoàn</label>
+                                    <input type="text" name="returnTrackingNumber" value="@Model.ReturnTrackingNumber" class="form-control" placeholder="VD: GHN-RET-123" />
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="form-label">Ghi chú xử lý</label>
+                                    <textarea name="notes" class="form-control" rows="2">@Model.CleanNotes</textarea>
+                                </div>
+
+                                <div class="form-check mb-2">
+                                    <input class="form-check-input" type="checkbox" name="restockInventory" value="true" id="restockChk" checked />
+                                    <label class="form-check-label small" for="restockChk">
+                                        Tự động hoàn tồn kho khi trạng thái là <strong>Đã nhận hàng hoàn / Hoàn tất</strong>
+                                    </label>
+                                </div>
+
+                                if (!isExchange)
+                                {
+                                    <div class="form-check mb-3">
+                                        <input class="form-check-input" type="checkbox" name="createRefund" value="true" id="refundChk" checked />
+                                        <label class="form-check-label small" for="refundChk">
+                                            Tự động tạo/cập nhật phiếu hoàn tiền khi đã <strong>Đã nhận hàng hoàn / Hoàn tất</strong>
+                                        </label>
+                                    </div>
+                                }
+
+                                <button type="submit" class="btn btn-primary w-100">
+                                    <i class="fas fa-save me-1"></i>Cập nhật xử lý
+                                </button>
+                            }
                         }
                     </div>
                 </div>
@@ -160,8 +274,12 @@
                                     case "Rejected": rfStLabel = "Từ chối"; rfStBadge = "bg-danger"; break;
                                 }
                                 <div class="border rounded p-2 mb-2">
-                                    <div><strong>#@rf.Id</strong> — @rf.Amount.ToString("N0") đ (<span class="badge @rfStBadge">@rfStLabel</span>)</div>
+                                    <div><strong>#@rf.Id</strong> — <span class="text-danger fw-bold">@rf.Amount.ToString("N0") đ</span> (<span class="badge @rfStBadge">@rfStLabel</span>)</div>
                                     <div class="small text-muted">@rf.Reason</div>
+                                    @if (!string.IsNullOrWhiteSpace(rf.Notes))
+                                    {
+                                        <div class="small text-secondary mt-1">@rf.Notes</div>
+                                    }
                                 </div>
                             }
                             <a href="@Url.Action("Refunds", "AdminReturn")" class="btn btn-sm btn-outline-primary">Quản lý hoàn tiền</a>
@@ -172,3 +290,53 @@
         </div>
     </div>
 </div>
+
+@section scripts {
+<script>
+    (function () {
+        const orderSubtotal = @orderSubtotal.ToString("0", System.Globalization.CultureInfo.InvariantCulture);
+        const originalShipping = @originalShipping.ToString("0", System.Globalization.CultureInfo.InvariantCulture);
+        const suggestedReturnShip = @suggestedReturnShip.ToString("0", System.Globalization.CultureInfo.InvariantCulture);
+        const maxOrderTotal = @((Model.Order?.TotalAmount ?? 0m).ToString("0", System.Globalization.CultureInfo.InvariantCulture));
+        const isExchange = @(isExchange ? "true" : "false");
+
+        const faultSelect = document.getElementById('faultPartySelect');
+        const retShipInput = document.getElementById('returnShippingFeeInput');
+        const exShipInput = document.getElementById('exchangeShippingFeeInput');
+        const origShipChk = document.getElementById('refundOrigShipChk');
+        const refundInput = document.getElementById('customRefundAmountInput');
+        const formulaHint = document.getElementById('refundFormulaHint');
+
+        function fmt(n) {
+            return Math.round(n || 0).toLocaleString('vi-VN') + ' đ';
+        }
+
+        function recalcRefundPreview() {
+            if (isExchange || !refundInput) return;
+            const retShip = Math.max(0, parseFloat(retShipInput ? retShipInput.value : '0') || 0);
+            const inclOrig = origShipChk ? origShipChk.checked : false;
+            const gross = orderSubtotal + (inclOrig ? originalShipping : 0);
+            const net = Math.min(maxOrderTotal, Math.max(0, gross - retShip));
+            refundInput.value = Math.round(net);
+            if (formulaHint) {
+                formulaHint.textContent = 'Công thức: Tiền hàng ' + fmt(orderSubtotal) +
+                    (inclOrig ? ' + Ship gốc ' + fmt(originalShipping) : '') +
+                    ' - Phí ship hoàn ' + fmt(retShip) + ' = ' + fmt(net);
+            }
+        }
+
+        if (faultSelect) {
+            faultSelect.addEventListener('change', function () {
+                const shopOrCarrier = (this.value === 'ShopFault' || this.value === 'CarrierFault');
+                if (retShipInput) retShipInput.value = shopOrCarrier ? 0 : suggestedReturnShip;
+                if (exShipInput) exShipInput.value = (isExchange && !shopOrCarrier) ? suggestedReturnShip : 0;
+                if (origShipChk) origShipChk.checked = shopOrCarrier;
+                recalcRefundPreview();
+            });
+        }
+        if (retShipInput) retShipInput.addEventListener('input', recalcRefundPreview);
+        if (origShipChk) origShipChk.addEventListener('change', recalcRefundPreview);
+        if (formulaHint) recalcRefundPreview();
+    })();
+</script>
+}

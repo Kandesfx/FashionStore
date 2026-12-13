@@ -11,10 +11,12 @@ namespace FashionStore.Controllers.Admin
     public class AdminCouponController : Controller
     {
         private readonly ICouponService _couponService;
+        private readonly IAuditLogService _auditLogService;
 
-        public AdminCouponController(ICouponService couponService)
+        public AdminCouponController(ICouponService couponService, IAuditLogService auditLogService)
         {
             _couponService = couponService;
+            _auditLogService = auditLogService;
         }
 
         // GET: Admin/Coupon
@@ -49,6 +51,7 @@ namespace FashionStore.Controllers.Admin
                 if (ModelState.IsValid)
                 {
                     _couponService.Create(coupon);
+                    _auditLogService.Log("Coupon", coupon.Id, "Create", Session["UserId"] as int?, null, null, coupon.Code, Request?.UserHostAddress, $"Tạo mã giảm giá {coupon.Code}");
                     TempData["SuccessMessage"] = "Mã giảm giá đã được tạo thành công.";
                     return RedirectToAction("Index");
                 }
@@ -83,6 +86,7 @@ namespace FashionStore.Controllers.Admin
                 if (ModelState.IsValid)
                 {
                     _couponService.Update(coupon);
+                    _auditLogService.Log("Coupon", coupon.Id, "Update", Session["UserId"] as int?, null, null, coupon.Code, Request?.UserHostAddress, $"Cập nhật mã giảm giá {coupon.Code}");
                     TempData["SuccessMessage"] = "Mã giảm giá đã được cập nhật thành công.";
                     return RedirectToAction("Index");
                 }
@@ -122,6 +126,7 @@ namespace FashionStore.Controllers.Admin
             try
             {
                 _couponService.Delete(id);
+                _auditLogService.Log("Coupon", id, "Delete", Session["UserId"] as int?, null, null, null, Request?.UserHostAddress, $"Xóa mã giảm giá #{id}");
                 TempData["SuccessMessage"] = "Mã giảm giá đã được xóa thành công.";
             }
             catch (Exception ex)

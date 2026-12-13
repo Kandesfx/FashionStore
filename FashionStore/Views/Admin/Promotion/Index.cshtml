@@ -61,7 +61,11 @@
                             <td>
                                 @if (promotion.PromotionType == "FreeShipping")
                                 {
-                                    <span class="text-info fw-semibold">Miễn phí vận chuyển</span>
+                                    <span class="text-info fw-semibold">@promotion.PromotionSummary</span>
+                                }
+                                else if (promotion.PromotionType == "BuyXGetY")
+                                {
+                                    <span class="text-primary fw-semibold"><i class="fas fa-gift me-1"></i>@promotion.PromotionSummary</span>
                                 }
                                 else if (promotion.DiscountPercentage != null)
                                 {

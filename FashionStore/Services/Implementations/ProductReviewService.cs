@@ -133,8 +133,51 @@ namespace FashionStore.Services.Implementations
             if (review.UserId != userId && !isAdmin)
                 throw new UnauthorizedAccessException("Bạn không có quyền xóa đánh giá này.");
 
-            _unitOfWork.ProductReviews.Remove(review);
-            _unitOfWork.Complete();
+            using (var tx = _unitOfWork.BeginTransaction())
+            {
+                var comments = _unitOfWork.ReviewComments.Find(c => c.ProductReviewId == reviewId).ToList();
+                var commentIds = comments.Select(c => c.Id).ToList();
+
+                var reports = _unitOfWork.ReviewReports.Find(rp =>
+                    rp.ProductReviewId == reviewId ||
+                    (rp.ReviewCommentId.HasValue && commentIds.Contains(rp.ReviewCommentId.Value))).ToList();
+                if (reports.Any())
+                {
+                    _unitOfWork.ReviewReports.RemoveRange(reports);
+                }
+
+                var helpfuls = _unitOfWork.ReviewHelpfuls.Find(h => h.ProductReviewId == reviewId).ToList();
+                if (helpfuls.Any())
+                {
+                    _unitOfWork.ReviewHelpfuls.RemoveRange(helpfuls);
+                }
+
+                var images = _unitOfWork.ReviewImages.Find(img => img.ProductReviewId == reviewId).ToList();
+                if (images.Any())
+                {
+                    _unitOfWork.ReviewImages.RemoveRange(images);
+                }
+
+                _unitOfWork.Complete();
+
+                var replies = comments.Where(c => c.ParentCommentId.HasValue).ToList();
+                if (replies.Any())
+                {
+                    _unitOfWork.ReviewComments.RemoveRange(replies);
+                    _unitOfWork.Complete();
+                }
+
+                var topComments = comments.Where(c => !c.ParentCommentId.HasValue).ToList();
+                if (topComments.Any())
+                {
+                    _unitOfWork.ReviewComments.RemoveRange(topComments);
+                    _unitOfWork.Complete();
+                }
+
+                _unitOfWork.ProductReviews.Remove(review);
+                _unitOfWork.Complete();
+                tx.Commit();
+            }
         }
 
         public void ApproveReview(int reviewId, int adminUserId, string adminNotes = null)
@@ -201,38 +244,41 @@ namespace FashionStore.Services.Implementations
 
         public void VoteHelpful(int reviewId, int userId, bool isHelpful)
         {
-            // Check if user already voted
-            var existingVote = _unitOfWork.ReviewHelpfuls.GetByUserAndReview(userId, reviewId);
-            
-            if (existingVote != null)
+            using (var tx = _unitOfWork.BeginTransaction())
             {
-                // Update existing vote
-                existingVote.IsHelpful = isHelpful;
-                _unitOfWork.ReviewHelpfuls.Update(existingVote);
-            }
-            else
-            {
-                // Create new vote
-                var vote = new ReviewHelpful
+                var existingVote = _unitOfWork.ReviewHelpfuls.GetByUserAndReview(userId, reviewId);
+
+                if (existingVote != null)
                 {
-                    ProductReviewId = reviewId,
-                    UserId = userId,
-                    IsHelpful = isHelpful,
-                    CreatedDate = DateTime.Now
-                };
-                _unitOfWork.ReviewHelpfuls.Add(vote);
-            }
+                    existingVote.IsHelpful = isHelpful;
+                    _unitOfWork.ReviewHelpfuls.Update(existingVote);
+                }
+                else
+                {
+                    var vote = new ReviewHelpful
+                    {
+                        ProductReviewId = reviewId,
+                        UserId = userId,
+                        IsHelpful = isHelpful,
+                        CreatedDate = DateTime.Now
+                    };
+                    _unitOfWork.ReviewHelpfuls.Add(vote);
+                }
 
-            // Update review counts
-            var review = _unitOfWork.ProductReviews.GetById(reviewId);
-            if (review != null)
-            {
-                review.HelpfulCount = _unitOfWork.ReviewHelpfuls.GetHelpfulCount(reviewId);
-                review.NotHelpfulCount = _unitOfWork.ReviewHelpfuls.GetNotHelpfulCount(reviewId);
-                _unitOfWork.ProductReviews.Update(review);
-            }
+                // Lưu phiếu vote trước khi đếm lại trên DB
+                _unitOfWork.Complete();
 
-            _unitOfWork.Complete();
+                var review = _unitOfWork.ProductReviews.GetById(reviewId);
+                if (review != null)
+                {
+                    review.HelpfulCount = _unitOfWork.ReviewHelpfuls.GetHelpfulCount(reviewId);
+                    review.NotHelpfulCount = _unitOfWork.ReviewHelpfuls.GetNotHelpfulCount(reviewId);
+                    _unitOfWork.ProductReviews.Update(review);
+                    _unitOfWork.Complete();
+                }
+
+                tx.Commit();
+            }
         }
 
         public bool HasUserVoted(int userId, int reviewId)
@@ -278,8 +324,30 @@ namespace FashionStore.Services.Implementations
             if (comment.UserId != userId && !isAdmin)
                 throw new UnauthorizedAccessException("Bạn không có quyền xóa bình luận này.");
 
-            _unitOfWork.ReviewComments.Remove(comment);
-            _unitOfWork.Complete();
+            using (var tx = _unitOfWork.BeginTransaction())
+            {
+                var replies = _unitOfWork.ReviewComments.Find(c => c.ParentCommentId == commentId).ToList();
+                var targetCommentIds = new List<int> { commentId };
+                targetCommentIds.AddRange(replies.Select(r => r.Id));
+
+                var reports = _unitOfWork.ReviewReports.Find(rp =>
+                    rp.ReviewCommentId.HasValue && targetCommentIds.Contains(rp.ReviewCommentId.Value)).ToList();
+                if (reports.Any())
+                {
+                    _unitOfWork.ReviewReports.RemoveRange(reports);
+                    _unitOfWork.Complete();
+                }
+
+                if (replies.Any())
+                {
+                    _unitOfWork.ReviewComments.RemoveRange(replies);
+                    _unitOfWork.Complete();
+                }
+
+                _unitOfWork.ReviewComments.Remove(comment);
+                _unitOfWork.Complete();
+                tx.Commit();
+            }
         }
 
         public IEnumerable<ReviewComment> GetReviewComments(int reviewId)
@@ -350,13 +418,58 @@ namespace FashionStore.Services.Implementations
             if (report == null)
                 throw new ArgumentException("Báo cáo không tồn tại.");
 
-            report.Status = isResolved ? "Resolved" : "Dismissed";
-            report.ReviewedByUserId = adminUserId;
-            report.ReviewedDate = DateTime.Now;
-            report.AdminNotes = adminNotes;
+            using (var tx = _unitOfWork.BeginTransaction())
+            {
+                var now = DateTime.Now;
+                report.Status = isResolved ? "Resolved" : "Dismissed";
+                report.ReviewedByUserId = adminUserId;
+                report.ReviewedDate = now;
+                report.AdminNotes = adminNotes;
+                _unitOfWork.ReviewReports.Update(report);
 
-            _unitOfWork.ReviewReports.Update(report);
-            _unitOfWork.Complete();
+                if (report.ProductReviewId.HasValue)
+                {
+                    var review = _unitOfWork.ProductReviews.GetById(report.ProductReviewId.Value);
+                    if (review != null)
+                    {
+                        if (isResolved)
+                        {
+                            review.Status = "Rejected";
+                            review.ReviewedByUserId = adminUserId;
+                            review.ReviewedDate = now;
+                            if (!string.IsNullOrWhiteSpace(adminNotes))
+                                review.AdminNotes = adminNotes;
+                            review.UpdatedDate = now;
+                            _unitOfWork.ProductReviews.Update(review);
+                        }
+                        else if (review.Status == "Reported")
+                        {
+                            var hasOtherPending = _unitOfWork.ReviewReports.Exists(rp =>
+                                rp.Id != report.Id &&
+                                rp.ProductReviewId == report.ProductReviewId &&
+                                rp.Status == "Pending");
+                            if (!hasOtherPending)
+                            {
+                                review.Status = "Approved";
+                                review.UpdatedDate = now;
+                                _unitOfWork.ProductReviews.Update(review);
+                            }
+                        }
+                    }
+                }
+                else if (report.ReviewCommentId.HasValue && isResolved)
+                {
+                    var comment = _unitOfWork.ReviewComments.GetById(report.ReviewCommentId.Value);
+                    if (comment != null)
+                    {
+                        comment.Status = "Rejected";
+                        _unitOfWork.ReviewComments.Update(comment);
+                    }
+                }
+
+                _unitOfWork.Complete();
+                tx.Commit();
+            }
         }
 
         public void AddReviewImages(int reviewId, List<string> imageUrls)

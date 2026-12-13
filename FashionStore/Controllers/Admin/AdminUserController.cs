@@ -105,6 +105,31 @@ namespace FashionStore.Controllers.Admin
                     return View("~/Views/Admin/User/Edit.cshtml", model);
                 }
 
+                if (existingUser.Id == currentUserId && model.RoleId != existingUser.RoleId)
+                {
+                    ModelState.AddModelError("RoleId", "Không thể tự thay đổi vai trò của tài khoản Admin đang đăng nhập.");
+                    ViewBag.Roles = _roleRepository.GetAll();
+                    return View("~/Views/Admin/User/Edit.cshtml", model);
+                }
+
+                var adminRole = _roleRepository.GetAll()
+                    .FirstOrDefault(r => string.Equals(r.RoleName, "Admin", StringComparison.OrdinalIgnoreCase));
+                if (adminRole != null && existingUser.RoleId == adminRole.Id)
+                {
+                    bool leavingAdmin = !model.IsActive || model.RoleId != adminRole.Id;
+                    if (leavingAdmin)
+                    {
+                        var otherActiveAdmins = _userService.GetAll()
+                            .Count(u => u.Id != existingUser.Id && u.IsActive && u.RoleId == adminRole.Id);
+                        if (otherActiveAdmins == 0)
+                        {
+                            ModelState.AddModelError("", "Không thể khóa hoặc hạ quyền Admin hoạt động cuối cùng của hệ thống.");
+                            ViewBag.Roles = _roleRepository.GetAll();
+                            return View("~/Views/Admin/User/Edit.cshtml", model);
+                        }
+                    }
+                }
+
                 var userByEmail = _userService.GetByEmail(model.Email);
                 if (userByEmail != null && userByEmail.Id != existingUser.Id)
                 {
@@ -162,6 +187,19 @@ namespace FashionStore.Controllers.Admin
                 var user = _userService.GetById(id);
                 if (user != null)
                 {
+                    var adminRole = _roleRepository.GetAll()
+                        .FirstOrDefault(r => string.Equals(r.RoleName, "Admin", StringComparison.OrdinalIgnoreCase));
+                    if (adminRole != null && user.RoleId == adminRole.Id)
+                    {
+                        var otherActiveAdmins = _userService.GetAll()
+                            .Count(u => u.Id != user.Id && u.IsActive && u.RoleId == adminRole.Id);
+                        if (otherActiveAdmins == 0)
+                        {
+                            ModelState.AddModelError("", "Không thể vô hiệu hóa tài khoản Admin hoạt động cuối cùng của hệ thống.");
+                            return View("~/Views/Admin/User/Delete.cshtml", user);
+                        }
+                    }
+
                     user.IsActive = false;
                     _userService.Add(user);
                     _auditLogService.Log("User", id, "Delete", Session["UserId"] as int?, "IsActive", "True", "False", Request?.UserHostAddress, $"Vô hiệu hóa người dùng {user.Username}");

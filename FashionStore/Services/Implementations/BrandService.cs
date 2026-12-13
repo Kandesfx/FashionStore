@@ -3,7 +3,9 @@ using FashionStore.Repositories.Interfaces;
 using FashionStore.Services.Interfaces;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace FashionStore.Services.Implementations
@@ -76,6 +78,9 @@ namespace FashionStore.Services.Implementations
             if (_unitOfWork.Brands.NameExists(trimmedName, brand.Id))
                 throw new InvalidOperationException("Tên thương hiệu đã được sử dụng.");
 
+            if (existing.IsActive && !brand.IsActive && GetProductCount(brand.Id) > 0)
+                throw new InvalidOperationException("Không thể tạm ngưng thương hiệu đang có sản phẩm hoạt động.");
+
             existing.BrandName = trimmedName;
             existing.Slug = string.IsNullOrWhiteSpace(brand.Slug) ? GenerateSlug(trimmedName) : brand.Slug.Trim();
             existing.LogoUrl = brand.LogoUrl;
@@ -114,7 +119,14 @@ namespace FashionStore.Services.Implementations
             if (string.IsNullOrWhiteSpace(text))
                 return string.Empty;
 
-            var slug = text.Trim().ToLowerInvariant();
+            var normalized = text.Trim().Replace('đ', 'd').Replace('Đ', 'D').Normalize(NormalizationForm.FormD);
+            var sb = new StringBuilder();
+            foreach (var c in normalized)
+            {
+                if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)
+                    sb.Append(c);
+            }
+            var slug = sb.ToString().Normalize(NormalizationForm.FormC).ToLowerInvariant();
             slug = Regex.Replace(slug, @"[^a-z0-9\s-]", string.Empty);
             slug = Regex.Replace(slug, @"\s+", "-").Trim('-');
             return slug;

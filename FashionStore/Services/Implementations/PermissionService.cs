@@ -63,18 +63,15 @@ namespace FashionStore.Services.Implementations
                 existingPerms = _unitOfWork.Permissions.GetAll().ToList();
             }
 
-            // Đảm bảo vai trò Admin luôn có đầy đủ quyền mặc định nếu chưa gán
+            // Chỉ khởi tạo toàn bộ quyền cho Admin khi vai trò Admin chưa được cấu hình quyền lần nào
             var adminRole = _unitOfWork.Roles.GetAll()
                 .FirstOrDefault(r => string.Equals(r.RoleName, "Admin", StringComparison.OrdinalIgnoreCase));
             if (adminRole != null)
             {
-                var adminPermIds = new HashSet<int>(
-                    _unitOfWork.RolePermissions.GetByRoleId(adminRole.Id).Select(rp => rp.PermissionId));
-
-                bool assignedAny = false;
-                foreach (var p in existingPerms)
+                var adminPermIds = _unitOfWork.RolePermissions.GetByRoleId(adminRole.Id).Select(rp => rp.PermissionId).ToList();
+                if (!adminPermIds.Any() && existingPerms.Any())
                 {
-                    if (!adminPermIds.Contains(p.Id))
+                    foreach (var p in existingPerms)
                     {
                         _unitOfWork.RolePermissions.Add(new RolePermission
                         {
@@ -82,12 +79,7 @@ namespace FashionStore.Services.Implementations
                             PermissionId = p.Id,
                             CreatedDate = DateTime.Now
                         });
-                        assignedAny = true;
                     }
-                }
-
-                if (assignedAny)
-                {
                     _unitOfWork.Complete();
                 }
             }

@@ -60,21 +60,43 @@
                             <td>@(rf.Order?.User?.FullName ?? rf.Order?.User?.Username ?? "-")</td>
                             <td class="fw-bold text-danger">@rf.Amount.ToString("N0") đ</td>
                             <td>@(rf.RefundType == "Full" ? "Toàn phần" : (rf.RefundType == "Partial" ? "Một phần" : rf.RefundType))</td>
-                            <td>@rf.Reason</td>
+                            <td>
+                                <div>@rf.Reason</div>
+                                @if (!string.IsNullOrWhiteSpace(rf.Notes))
+                                {
+                                    <small class="text-muted">@rf.Notes</small>
+                                }
+                            </td>
                             <td><span class="badge @rfStBadge">@rfStLabel</span></td>
                             <td>
-                                @using (Html.BeginForm("UpdateRefundStatus", "AdminReturn", FormMethod.Post, new { @class = "d-flex gap-1 align-items-center" }))
+                                @if (rf.Status == "Completed" || rf.Status == "Rejected")
                                 {
-                                    @Html.AntiForgeryToken()
-                                    <input type="hidden" name="id" value="@rf.Id" />
-                                    <select name="status" class="form-select form-select-sm" style="min-width: 140px;">
-                                        @foreach (var st in refundStatusMap)
+                                    <div class="small text-muted">
+                                        <i class="fas fa-lock me-1"></i>Đã chốt
+                                        @if (!string.IsNullOrWhiteSpace(rf.RefundTransactionId))
                                         {
-                                            <option value="@st.Key" @(rf.Status == st.Key ? "selected" : "")>@st.Label</option>
+                                            <span>— GD: <code>@rf.RefundTransactionId</code></span>
                                         }
-                                    </select>
-                                    <input type="text" name="refundTransactionId" value="@rf.RefundTransactionId" class="form-control form-control-sm" style="min-width: 130px;" placeholder="Mã GD hoàn" />
-                                    <button type="submit" class="btn btn-sm btn-primary text-nowrap">Lưu</button>
+                                    </div>
+                                }
+                                else
+                                {
+                                    var allowedRf = rf.Status == "Pending"
+                                        ? refundStatusMap
+                                        : refundStatusMap.Where(x => x.Key != "Pending").ToArray();
+                                    using (Html.BeginForm("UpdateRefundStatus", "AdminReturn", FormMethod.Post, new { @class = "d-flex gap-1 align-items-center" }))
+                                    {
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@rf.Id" />
+                                        <select name="status" class="form-select form-select-sm" style="min-width: 140px;">
+                                            @foreach (var st in allowedRf)
+                                            {
+                                                <option value="@st.Key" @(rf.Status == st.Key ? "selected" : "")>@st.Label</option>
+                                            }
+                                        </select>
+                                        <input type="text" name="refundTransactionId" value="@rf.RefundTransactionId" class="form-control form-control-sm" style="min-width: 130px;" placeholder="Mã GD hoàn" />
+                                        <button type="submit" class="btn btn-sm btn-primary text-nowrap">Lưu</button>
+                                    }
                                 }
                             </td>
                         </tr>

@@ -43,7 +43,7 @@
                 <label class="form-label small">Bảng dữ liệu</label>
                 <select name="tableName" class="form-select form-select-sm">
                     <option value="">-- Tất cả bảng --</option>
-                    @foreach (var tbl in new[] { "Product", "Order", "Shipment", "Return", "Refund", "StockReceipt", "Promotion", "Collection", "User", "Role", "RolePermission" })
+                    @foreach (var tbl in new[] { "Product", "Order", "Shipment", "Return", "Refund", "StockReceipt", "Promotion", "Coupon", "Collection", "User", "Role", "RolePermission" })
                     {
                         var tblLabel = tableLabels.ContainsKey(tbl) ? tableLabels[tbl] : tbl;
                         <option value="@tbl" @(tableName == tbl ? "selected" : "")>@tblLabel</option>

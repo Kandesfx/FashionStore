@@ -21,9 +21,13 @@ namespace FashionStore.Services.Interfaces
         decimal CalculateDiscount(int promotionId, decimal orderAmount);
         Promotion GetBestPromotion(decimal orderAmount, int? productId = null, int? categoryId = null);
         
-        // Validation
+        // Validation & Evaluation
         bool IsPromotionValid(int promotionId);
         bool IsPromotionApplicable(int promotionId, decimal orderAmount, int? productId = null, int? categoryId = null);
+        FashionStore.Models.ViewModels.PromotionEvaluationResult EvaluateCartPromotions(
+            System.Collections.Generic.IEnumerable<FashionStore.Models.ViewModels.CartItemViewModel> cartItems,
+            decimal shippingFee);
+        void RecordUsage(int promotionId);
 
         // Promotion Targets (All, Category, Brand, Product)
         IEnumerable<PromotionTarget> GetTargets(int promotionId);

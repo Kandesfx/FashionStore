@@ -11,11 +11,13 @@ namespace FashionStore.Controllers
     {
         private readonly IShippingService _shippingService;
         private readonly ICartService _cartService;
+        private readonly IPromotionService _promotionService;
 
-        public ShippingController(IShippingService shippingService, ICartService cartService)
+        public ShippingController(IShippingService shippingService, ICartService cartService, IPromotionService promotionService)
         {
             _shippingService = shippingService;
             _cartService = cartService;
+            _promotionService = promotionService;
         }
 
         // GET: Shipping/Provinces
@@ -110,20 +112,33 @@ namespace FashionStore.Controllers
                 OrderSubtotal = cart.TotalAmount
             });
 
-            var grandTotal = Math.Max(0m, cart.TotalAmount - cart.DiscountAmount + result.Fee);
+            var promoEval = _promotionService != null
+                ? _promotionService.EvaluateCartPromotions(cart.Items, result.Fee)
+                : new FashionStore.Models.ViewModels.PromotionEvaluationResult();
+
+            var effectiveShippingFee = Math.Max(0m, result.Fee - promoEval.ShippingDiscountAmount);
+            var totalDiscount = Math.Min(cart.TotalAmount, cart.DiscountAmount + promoEval.ProductDiscountAmount);
+            var grandTotal = Math.Max(0m, cart.TotalAmount - totalDiscount + effectiveShippingFee);
 
             return Json(new
             {
                 success = true,
-                shippingFee = result.Fee,
+                shippingFee = effectiveShippingFee,
+                rawShippingFee = result.Fee,
+                shippingDiscount = promoEval.ShippingDiscountAmount,
                 subtotal = cart.TotalAmount,
                 discountAmount = cart.DiscountAmount,
+                promotionDiscount = promoEval.ProductDiscountAmount,
+                promotionName = promoEval.BestProductPromotionName,
+                shippingPromotionName = promoEval.BestShippingPromotionName,
                 couponCode = cart.CouponCode,
                 grandTotal = grandTotal,
                 weightGrams = result.WeightGrams,
                 provider = result.Provider,
                 serviceName = result.ServiceName,
-                estimatedDelivery = result.EstimatedDeliveryText,
+                estimatedDelivery = result.ServiceName != null && promoEval.ShippingDiscountAmount > 0
+                    ? result.EstimatedDeliveryText + " • " + (promoEval.BestShippingPromotionName ?? "Miễn phí vận chuyển")
+                    : result.EstimatedDeliveryText,
                 isFallback = result.IsFallback,
                 note = result.Note
             });

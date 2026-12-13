@@ -67,6 +67,35 @@ namespace FashionStore.Controllers.Admin
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        public ActionResult ToggleMaterial(int id)
+        {
+            try
+            {
+                var material = _materialService.GetById(id);
+                if (material == null)
+                    throw new InvalidOperationException("Chất liệu không tồn tại.");
+
+                if (material.IsActive)
+                {
+                    _materialService.Delete(id);
+                    TempData["SuccessMessage"] = "Đã ẩn chất liệu.";
+                }
+                else
+                {
+                    material.IsActive = true;
+                    _materialService.Update(material);
+                    TempData["SuccessMessage"] = "Đã kích hoạt lại chất liệu.";
+                }
+            }
+            catch (Exception ex)
+            {
+                TempData["ErrorMessage"] = ex.Message;
+            }
+            return RedirectToAction("Index", new { tab = "material" });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
         public ActionResult AddSize(string sizeCode, string sizeName, string sizeGroup, int? displayOrder = 0)
         {
             try

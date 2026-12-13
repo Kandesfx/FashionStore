@@ -44,7 +44,7 @@ namespace FashionStore.Controllers.Admin
             var thisWeekStart = today.AddDays(-(int)today.DayOfWeek);
             var thisMonthStart = new DateTime(now.Year, now.Month, 1);
             var lastMonthStart = thisMonthStart.AddMonths(-1);
-            var lastMonthEnd = thisMonthStart.AddDays(-1);
+            var lastMonthEnd = thisMonthStart.AddSeconds(-1);
 
             var statistics = _orderService.GetOrderStatistics();
             var allOrders = _orderService.GetAll().ToList();

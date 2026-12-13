@@ -80,7 +80,43 @@ namespace FashionStore.Services.Implementations
             return entity;
         }
 
-        public void UpdateReturnStatus(int returnId, string status, int adminUserId, string returnTrackingNumber, string notes, bool restockInventory, bool createRefund)
+        private static bool IsAllowedReturnTransition(string currentStatus, string nextStatus)
+        {
+            if (string.Equals(currentStatus, nextStatus, StringComparison.OrdinalIgnoreCase))
+            {
+                return !string.Equals(currentStatus, "Completed", StringComparison.OrdinalIgnoreCase) &&
+                       !string.Equals(currentStatus, "Rejected", StringComparison.OrdinalIgnoreCase);
+            }
+
+            switch (currentStatus)
+            {
+                case "Requested":
+                    return nextStatus == "Approved" || nextStatus == "Rejected";
+                case "Approved":
+                    return nextStatus == "Received" || nextStatus == "Rejected";
+                case "Received":
+                    return nextStatus == "Completed" || nextStatus == "Rejected";
+                case "Completed":
+                case "Rejected":
+                    return false;
+                default:
+                    return false;
+            }
+        }
+
+        public void UpdateReturnStatus(
+            int returnId,
+            string status,
+            int adminUserId,
+            string returnTrackingNumber,
+            string notes,
+            bool restockInventory,
+            bool createRefund,
+            string faultParty = null,
+            decimal? returnShippingFee = null,
+            decimal? exchangeShippingFee = null,
+            bool? refundOriginalShipping = null,
+            decimal? customRefundAmount = null)
         {
             var validStatuses = new[] { "Requested", "Approved", "Rejected", "Received", "Completed" };
             var normalizedStatus = string.IsNullOrWhiteSpace(status) ? "" : status.Trim();
@@ -91,15 +127,71 @@ namespace FashionStore.Services.Implementations
             if (returnRequest == null)
                 throw new InvalidOperationException("Yêu cầu đổi/trả không tồn tại.");
 
+            if (!IsAllowedReturnTransition(returnRequest.Status, normalizedStatus))
+                throw new InvalidOperationException($"Không thể chuyển trạng thái RMA từ '{returnRequest.Status}' sang '{normalizedStatus}'. Vui lòng xử lý tuần tự (Yêu cầu mới → Đã duyệt → Đã nhận hàng hoàn → Hoàn tất).");
+
+            var order = returnRequest.Order ?? _unitOfWork.Orders.GetById(returnRequest.OrderId);
+            if (order == null)
+                throw new InvalidOperationException("Không tìm thấy đơn hàng liên quan.");
+
+            var safeFaultParty = !string.IsNullOrWhiteSpace(faultParty)
+                ? faultParty.Trim()
+                : returnRequest.FaultParty;
+            if (safeFaultParty != "ShopFault" && safeFaultParty != "CarrierFault" && safeFaultParty != "CustomerFault")
+                safeFaultParty = "CustomerFault";
+
+            decimal originalShipping = Math.Max(0m, order.ShippingFee);
+            decimal productPaidSubtotal = Math.Max(0m, order.TotalAmount - originalShipping);
+            decimal defaultReturnShip = originalShipping > 0 ? originalShipping : 30000m;
+            bool isShopOrCarrierFault = safeFaultParty == "ShopFault" || safeFaultParty == "CarrierFault";
+            bool isExchange = string.Equals(returnRequest.ReturnType, "Exchange", StringComparison.OrdinalIgnoreCase);
+
+            decimal effReturnShip = returnShippingFee.HasValue
+                ? Math.Max(0m, returnShippingFee.Value)
+                : (isShopOrCarrierFault ? 0m : defaultReturnShip);
+
+            decimal effExchangeShip = isExchange
+                ? (exchangeShippingFee.HasValue
+                    ? Math.Max(0m, exchangeShippingFee.Value)
+                    : (isShopOrCarrierFault ? 0m : defaultReturnShip))
+                : 0m;
+
+            bool effRefundOrigShip = !isExchange && (refundOriginalShipping ?? isShopOrCarrierFault);
+
+            decimal computedRefund = 0m;
+            if (!isExchange && normalizedStatus != "Rejected")
+            {
+                decimal grossRefund = productPaidSubtotal + (effRefundOrigShip ? originalShipping : 0m);
+                decimal suggestedRefund = Math.Max(0m, grossRefund - effReturnShip);
+                if (customRefundAmount.HasValue)
+                {
+                    if (customRefundAmount.Value < 0m || customRefundAmount.Value > order.TotalAmount)
+                        throw new ArgumentException($"Số tiền hoàn dự kiến phải từ 0 đến tổng thanh toán đơn hàng ({order.TotalAmount:N0} đ).");
+                    computedRefund = customRefundAmount.Value;
+                }
+                else
+                {
+                    computedRefund = Math.Min(order.TotalAmount, suggestedRefund);
+                }
+            }
+
+            var plainNotes = notes != null ? notes.Trim() : returnRequest.CleanNotes;
             var now = DateTime.Now;
+
             using (var tx = _unitOfWork.BeginTransaction())
             {
                 returnRequest.Status = normalizedStatus;
                 returnRequest.ProcessedByUserId = adminUserId;
                 if (!string.IsNullOrWhiteSpace(returnTrackingNumber))
                     returnRequest.ReturnTrackingNumber = returnTrackingNumber.Trim();
-                if (notes != null)
-                    returnRequest.Notes = notes.Trim();
+
+                returnRequest.Notes = Return.BuildNotesWithFeeMeta(
+                    plainNotes,
+                    safeFaultParty,
+                    effReturnShip,
+                    effExchangeShip,
+                    effRefundOrigShip,
+                    computedRefund);
 
                 if (normalizedStatus == "Approved" && !returnRequest.ApprovedDate.HasValue)
                     returnRequest.ApprovedDate = now;
@@ -155,30 +247,60 @@ namespace FashionStore.Services.Implementations
                     }
                 }
 
-                // Tạo bản ghi hoàn tiền nếu là trả hàng hoàn tiền và được yêu cầu
+                // Tạo hoặc đồng bộ phiếu hoàn tiền chỉ khi ĐÃ NHẬN HÀNG HOÀN hoặc HOÀN TẤT
                 if (createRefund &&
-                    string.Equals(returnRequest.ReturnType, "Return", StringComparison.OrdinalIgnoreCase) &&
-                    (normalizedStatus == "Approved" || normalizedStatus == "Received" || normalizedStatus == "Completed"))
+                    !isExchange &&
+                    (normalizedStatus == "Received" || normalizedStatus == "Completed") &&
+                    computedRefund > 0)
                 {
-                    var existingRefund = _unitOfWork.Refunds.GetByOrderId(returnRequest.OrderId)
-                        .FirstOrDefault(rf => !string.Equals(rf.Status, "Rejected", StringComparison.OrdinalIgnoreCase));
+                    var orderRefunds = _unitOfWork.Refunds.GetByOrderId(returnRequest.OrderId).ToList();
+                    var activeRefund = orderRefunds.FirstOrDefault(rf => !string.Equals(rf.Status, "Rejected", StringComparison.OrdinalIgnoreCase));
 
-                    if (existingRefund == null && returnRequest.Order != null)
+                    var payments = _unitOfWork.Payments.GetByOrderId(returnRequest.OrderId).ToList();
+                    var paidPayment = payments.FirstOrDefault(p =>
+                        string.Equals(p.Status, "Paid", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(p.Status, "Completed", StringComparison.OrdinalIgnoreCase));
+
+                    bool isPaidCod = string.Equals(order.PaymentMethod, "COD", StringComparison.OrdinalIgnoreCase) &&
+                        (string.Equals(order.Status, "Delivered", StringComparison.OrdinalIgnoreCase) ||
+                         string.Equals(order.Status, "Completed", StringComparison.OrdinalIgnoreCase));
+
+                    if (paidPayment == null && !isPaidCod)
                     {
-                        var completedPayment = _unitOfWork.Payments.GetByOrderId(returnRequest.OrderId)
-                            .FirstOrDefault(p => string.Equals(p.Status, "Completed", StringComparison.OrdinalIgnoreCase));
+                        throw new InvalidOperationException("Đơn hàng chưa ghi nhận thanh toán thành công nên không thể tạo phiếu hoàn tiền.");
+                    }
 
+                    var breakdownNote =
+                        $"Tiền hàng: {productPaidSubtotal:N0} đ" +
+                        (effRefundOrigShip ? $" + Ship gốc: {originalShipping:N0} đ" : $" (Không hoàn ship gốc {originalShipping:N0} đ)") +
+                        (effReturnShip > 0 ? $" - Phí trả hàng ({returnRequest.FaultPartyDisplay}): {effReturnShip:N0} đ" : $" (Shop chịu phí trả hàng - {returnRequest.FaultPartyDisplay})") +
+                        $" => Hoàn: {computedRefund:N0} đ";
+
+                    var refundType = computedRefund >= order.TotalAmount ? "Full" : "Partial";
+
+                    if (activeRefund == null)
+                    {
                         _unitOfWork.Refunds.Add(new Refund
                         {
                             OrderId = returnRequest.OrderId,
-                            PaymentId = completedPayment?.Id,
-                            Amount = returnRequest.Order.TotalAmount,
-                            RefundType = "Full",
+                            PaymentId = paidPayment?.Id,
+                            Amount = computedRefund,
+                            RefundType = refundType,
                             Status = "Pending",
                             Reason = $"Hoàn tiền theo RMA #{returnRequest.Id}: {returnRequest.Reason}",
+                            Notes = breakdownNote,
                             ProcessedByUserId = adminUserId,
                             CreatedDate = now
                         });
+                    }
+                    else if (string.Equals(activeRefund.Status, "Pending", StringComparison.OrdinalIgnoreCase))
+                    {
+                        activeRefund.Amount = computedRefund;
+                        activeRefund.RefundType = refundType;
+                        activeRefund.PaymentId = activeRefund.PaymentId ?? paidPayment?.Id;
+                        activeRefund.Notes = breakdownNote;
+                        activeRefund.ProcessedByUserId = adminUserId;
+                        _unitOfWork.Refunds.Update(activeRefund);
                     }
                 }
 

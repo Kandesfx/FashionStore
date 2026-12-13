@@ -25,6 +25,13 @@
                         "Chọn sản phẩm", new { @class = "form-select", required = "required", id = "productSelect" })
                 </div>
 
+                <div class="mb-3" id="variantWrapper" style="display:none;">
+                    <label class="form-label">Biến thể (Size / Màu)</label>
+                    <select name="productVariantId" id="variantSelect" class="form-select">
+                        <option value="">Chọn biến thể</option>
+                    </select>
+                </div>
+
                 <div class="mb-3">
                     <label class="form-label">Tồn kho hiện tại</label>
                     <input type="text" id="currentStock" class="form-control" readonly />
@@ -68,32 +75,96 @@
 <script>
     document.addEventListener('DOMContentLoaded', function() {
         const productSelect = document.getElementById('productSelect');
+        const variantWrapper = document.getElementById('variantWrapper');
+        const variantSelect = document.getElementById('variantSelect');
         const currentStock = document.getElementById('currentStock');
+
+        function resetVariantOptions() {
+            if (!variantSelect) return;
+            variantSelect.innerHTML = '';
+            const defaultOpt = document.createElement('option');
+            defaultOpt.value = '';
+            defaultOpt.textContent = 'Chọn biến thể';
+            variantSelect.appendChild(defaultOpt);
+        }
+
+        function loadStock(productId, productVariantId) {
+            if (!productId) {
+                currentStock.value = '';
+                return;
+            }
+            currentStock.value = 'Đang tải...';
+            $.ajax({
+                url: '@Url.Action("GetProductStock", "AdminInventory")',
+                type: 'GET',
+                data: { productId: productId, productVariantId: productVariantId || '' },
+                success: function(response) {
+                    if (response && response.success && response.stock !== undefined) {
+                        currentStock.value = response.stock + ' sản phẩm';
+                    } else {
+                        currentStock.value = 'Không xác định';
+                    }
+                },
+                error: function() {
+                    currentStock.value = 'Lỗi khi tải dữ liệu';
+                }
+            });
+        }
+
+        function loadVariants(productId) {
+            if (!productId) {
+                if (variantWrapper) variantWrapper.style.display = 'none';
+                if (variantSelect) variantSelect.required = false;
+                resetVariantOptions();
+                loadStock(null, null);
+                return;
+            }
+
+            $.ajax({
+                url: '@Url.Action("GetVariants", "AdminInventory")',
+                type: 'GET',
+                data: { productId: productId },
+                success: function(response) {
+                    resetVariantOptions();
+                    if (response && response.success && response.variants && response.variants.length > 0) {
+                        if (variantWrapper) variantWrapper.style.display = 'block';
+                        if (variantSelect) {
+                            variantSelect.required = true;
+                            response.variants.forEach(v => {
+                                const nameParts = [];
+                                if (v.VariantName) nameParts.push(v.VariantName);
+                                if (v.Size) nameParts.push('Size: ' + v.Size);
+                                if (v.Color) nameParts.push('Màu: ' + v.Color);
+                                const label = nameParts.length ? nameParts.join(' | ') : ('Biến thể #' + v.Id);
+                                const opt = document.createElement('option');
+                                opt.value = v.Id;
+                                opt.textContent = label + ' (Tồn: ' + (v.Stock != null ? v.Stock : 0) + ')';
+                                variantSelect.appendChild(opt);
+                            });
+                        }
+                    } else {
+                        if (variantWrapper) variantWrapper.style.display = 'none';
+                        if (variantSelect) variantSelect.required = false;
+                    }
+                    loadStock(productId, variantSelect ? (variantSelect.value || null) : null);
+                },
+                error: function() {
+                    if (variantWrapper) variantWrapper.style.display = 'none';
+                    if (variantSelect) variantSelect.required = false;
+                    resetVariantOptions();
+                    loadStock(productId, null);
+                }
+            });
+        }
 
         if (productSelect && currentStock) {
             productSelect.addEventListener('change', function() {
-                const productId = this.value;
-                if (productId) {
-                    currentStock.value = 'Đang tải...';
-
-                    $.ajax({
-                        url: '@Url.Action("GetProductStock", "AdminInventory")',
-                        type: 'GET',
-                        data: { productId: productId },
-                        success: function(response) {
-                            if (response && response.success && response.stock !== undefined) {
-                                currentStock.value = response.stock + ' sản phẩm';
-                            } else {
-                                currentStock.value = 'Không xác định';
-                            }
-                        },
-                        error: function() {
-                            currentStock.value = 'Lỗi khi tải dữ liệu';
-                        }
-                    });
-                } else {
-                    currentStock.value = '';
-                }
+                loadVariants(this.value);
+            });
+        }
+        if (variantSelect) {
+            variantSelect.addEventListener('change', function() {
+                loadStock(productSelect.value, this.value || null);
             });
         }
     });

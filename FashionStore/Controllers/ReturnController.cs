@@ -51,7 +51,23 @@ namespace FashionStore.Controllers
             if (order == null || order.UserId != CurrentUserId)
                 return HttpNotFound();
 
+            if (!string.Equals(order.Status, "Delivered", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(order.Status, "Completed", StringComparison.OrdinalIgnoreCase))
+            {
+                TempData["ErrorMessage"] = "Chỉ có thể yêu cầu đổi/trả cho đơn hàng đã giao thành công.";
+                return RedirectToAction("Details", "Order", new { id = orderId });
+            }
+
+            var hasOpenReturn = _returnService.GetByOrderId(orderId)
+                .Any(r => !string.Equals(r.Status, "Rejected", StringComparison.OrdinalIgnoreCase));
+            if (hasOpenReturn)
+            {
+                TempData["ErrorMessage"] = "Đơn hàng này đã có yêu cầu đổi/trả đang xử lý hoặc đã hoàn tất.";
+                return RedirectToAction("MyReturns");
+            }
+
             ViewBag.Order = order;
+            ViewBag.EstimatedReturnShipFee = order.ShippingFee > 0 ? order.ShippingFee : 30000m;
             return View();
         }
 
@@ -69,7 +85,12 @@ namespace FashionStore.Controllers
             catch (Exception ex)
             {
                 TempData["ErrorMessage"] = ex.Message;
-                ViewBag.Order = _orderService.GetById(orderId);
+                var order = _orderService.GetById(orderId);
+                ViewBag.Order = order;
+                ViewBag.EstimatedReturnShipFee = order != null && order.ShippingFee > 0 ? order.ShippingFee : 30000m;
+                ViewBag.SelectedReturnType = returnType;
+                ViewBag.EnteredReason = reason;
+                ViewBag.EnteredDescription = description;
                 return View();
             }
         }

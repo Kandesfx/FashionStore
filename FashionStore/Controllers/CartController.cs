@@ -15,17 +15,20 @@ namespace FashionStore.Controllers
         private readonly IProductService _productService;
         private readonly IProductVariantService _productVariantService;
         private readonly ICouponService _couponService;
+        private readonly IPromotionService _promotionService;
 
         public CartController(
             ICartService cartService,
             IProductService productService,
             IProductVariantService productVariantService,
-            ICouponService couponService)
+            ICouponService couponService,
+            IPromotionService promotionService)
         {
             _cartService = cartService;
             _productService = productService;
             _productVariantService = productVariantService;
             _couponService = couponService;
+            _promotionService = promotionService;
         }
 
         // GET: Cart
@@ -41,6 +44,8 @@ namespace FashionStore.Controllers
                 // Áp dụng mã giảm giá (nếu có) cho người dùng đã đăng nhập
                 ApplyCouponToCart(userId, cartViewModel);
             }
+
+            ApplyPromotionsToCart(cartViewModel);
 
             // Pass to ViewBag for compatibility with existing view
             ViewBag.CartItems = cartViewModel.Items;
@@ -198,6 +203,29 @@ namespace FashionStore.Controllers
                 Session.Remove("CouponCode");
                 Session.Remove("CouponDiscount");
             }
+        }
+
+        private void ApplyPromotionsToCart(CartViewModel cartViewModel)
+        {
+            if (_promotionService == null || cartViewModel == null || cartViewModel.Items == null || !cartViewModel.Items.Any())
+            {
+                return;
+            }
+
+            var eval = _promotionService.EvaluateCartPromotions(cartViewModel.Items, cartViewModel.ShippingFee);
+            cartViewModel.AppliedPromotionId = eval.BestProductPromotionId;
+            cartViewModel.AppliedPromotionName = eval.BestProductPromotionName;
+            cartViewModel.AppliedPromotionType = eval.BestProductPromotionType;
+            cartViewModel.AppliedPromotionSummary = eval.BestProductPromotionSummary;
+            cartViewModel.PromotionDiscountAmount = eval.ProductDiscountAmount;
+            cartViewModel.PromotionShippingDiscount = eval.ShippingDiscountAmount;
+            cartViewModel.PromotionFreeUnits = eval.FreeUnits;
+            cartViewModel.PromotionHint = eval.HintMessage;
+            cartViewModel.AppliedPromotions = eval.Details;
+
+            var effectiveShipping = Math.Max(0m, cartViewModel.ShippingFee - cartViewModel.PromotionShippingDiscount);
+            var totalDiscount = Math.Min(cartViewModel.TotalAmount, cartViewModel.DiscountAmount + cartViewModel.PromotionDiscountAmount);
+            cartViewModel.GrandTotal = Math.Max(0m, cartViewModel.TotalAmount - totalDiscount + effectiveShipping);
         }
 
         private List<CartItemViewModel> GetGuestCartItems()

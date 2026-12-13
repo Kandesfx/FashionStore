@@ -57,7 +57,7 @@ namespace FashionStore.Controllers.Admin
         // GET: Admin/Inventory/Import
         public ActionResult Import(int? productId = null)
         {
-            ViewBag.Products = _productService.GetAll().ToList();
+            ViewBag.Products = _productService.GetActiveProducts().ToList();
             ViewBag.SelectedProductId = productId;
             if (productId.HasValue)
             {
@@ -93,20 +93,21 @@ namespace FashionStore.Controllers.Admin
         // GET: Admin/Inventory/Export
         public ActionResult Export()
         {
-            ViewBag.Products = _productService.GetAll().ToList();
+            ViewBag.Products = _productService.GetActiveProducts().ToList();
             return View("~/Views/Admin/Inventory/Export.cshtml");
         }
 
         // POST: Admin/Inventory/Export
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public ActionResult Export(int productId, int quantity, string notes)
+        public ActionResult Export(int productId, int quantity, string notes, int? productVariantId = null)
         {
             try
             {
                 int userId = GetCurrentUserId();
-                _inventoryService.ExportStock(productId, quantity, notes, userId);
-                TempData["SuccessMessage"] = $"Đã xuất {quantity} sản phẩm khỏi kho thành công.";
+                _inventoryService.ExportStock(productId, quantity, notes, userId, productVariantId);
+                string variantMsg = productVariantId.HasValue ? " (biến thể)" : "";
+                TempData["SuccessMessage"] = $"Đã xuất {quantity} sản phẩm{variantMsg} khỏi kho thành công.";
             }
             catch (Exception ex)
             {
@@ -119,21 +120,22 @@ namespace FashionStore.Controllers.Admin
         // GET: Admin/Inventory/Adjust
         public ActionResult Adjust()
         {
-            ViewBag.Products = _productService.GetAll().ToList();
+            ViewBag.Products = _productService.GetActiveProducts().ToList();
             return View("~/Views/Admin/Inventory/Adjust.cshtml");
         }
 
         // POST: Admin/Inventory/Adjust
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public ActionResult Adjust(int productId, int quantity, string reason)
+        public ActionResult Adjust(int productId, int quantity, string reason, int? productVariantId = null)
         {
             try
             {
                 int userId = GetCurrentUserId();
-                _inventoryService.AdjustStock(productId, quantity, reason, userId);
+                _inventoryService.AdjustStock(productId, quantity, reason, userId, productVariantId);
                 string action = quantity > 0 ? "tăng" : "giảm";
-                TempData["SuccessMessage"] = $"Đã điều chỉnh tồn kho {action} {Math.Abs(quantity)} sản phẩm thành công.";
+                string variantMsg = productVariantId.HasValue ? " (biến thể)" : "";
+                TempData["SuccessMessage"] = $"Đã điều chỉnh tồn kho {action} {Math.Abs(quantity)} sản phẩm{variantMsg} thành công.";
             }
             catch (Exception ex)
             {

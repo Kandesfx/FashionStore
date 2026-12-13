@@ -34,8 +34,9 @@ namespace FashionStore.Services.Implementations
             if (details == null || !details.Any())
                 throw new ArgumentException("Phiếu nhập kho phải có ít nhất một dòng hàng.");
 
-            if (_unitOfWork.Suppliers.GetById(receipt.SupplierId) == null)
-                throw new InvalidOperationException("Nhà cung cấp không tồn tại.");
+            var supplier = _unitOfWork.Suppliers.GetById(receipt.SupplierId);
+            if (supplier == null || !supplier.IsActive)
+                throw new InvalidOperationException("Nhà cung cấp không tồn tại hoặc đã ngừng hợp tác.");
 
             if (string.IsNullOrWhiteSpace(receipt.ReceiptCode))
                 receipt.ReceiptCode = "PN-" + DateTime.Now.ToString("yyyyMMddHHmmss");
@@ -107,6 +108,9 @@ namespace FashionStore.Services.Implementations
             if (string.Equals(receipt.Status, "Completed", StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("Không thể hủy phiếu nhập đã hoàn tất.");
 
+            if (string.Equals(receipt.Status, "Cancelled", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Phiếu nhập đã được hủy trước đó.");
+
             receipt.Status = "Cancelled";
             receipt.UpdatedDate = DateTime.Now;
             _unitOfWork.StockReceipts.Update(receipt);
@@ -131,9 +135,26 @@ namespace FashionStore.Services.Implementations
                     variant.UpdatedDate = DateTime.Now;
                     _unitOfWork.ProductVariants.Update(variant);
                 }
+                else if (_unitOfWork.ProductVariants.Exists(v => v.ProductId == product.Id && v.IsActive))
+                {
+                    throw new InvalidOperationException($"Sản phẩm '{product.ProductName}' có biến thể. Vui lòng chọn biến thể cụ thể khi nhập kho.");
+                }
+
+                // Cập nhật giá vốn bình quân gia quyền khi có đơn giá nhập > 0
+                if (detail.UnitCost > 0)
+                {
+                    if (product.Stock > 0 && product.CostPrice.HasValue && product.CostPrice.Value > 0)
+                    {
+                        var totalVal = (product.Stock * product.CostPrice.Value) + (detail.Quantity * detail.UnitCost);
+                        product.CostPrice = Math.Round(totalVal / (product.Stock + detail.Quantity), 0);
+                    }
+                    else
+                    {
+                        product.CostPrice = detail.UnitCost;
+                    }
+                }
 
                 product.Stock += detail.Quantity;
-                product.CostPrice = detail.UnitCost;
                 product.UpdatedDate = DateTime.Now;
                 _unitOfWork.Products.Update(product);
 

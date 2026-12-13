@@ -32,6 +32,12 @@ namespace FashionStore.Services.Implementations
             if (order == null)
                 throw new InvalidOperationException("Đơn hàng không tồn tại.");
 
+            if (string.Equals(order.Status, "Cancelled", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(order.Status, "Failed", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException("Không thể tạo hoặc cập nhật vận đơn cho đơn hàng đã hủy hoặc thanh toán thất bại.");
+            }
+
             var validStatuses = new[] { "Pending", "Packed", "Shipped", "InTransit", "Delivered", "Failed" };
             var normalizedStatus = string.IsNullOrWhiteSpace(status) ? "Pending" : status.Trim();
             if (!validStatuses.Contains(normalizedStatus))
@@ -43,6 +49,12 @@ namespace FashionStore.Services.Implementations
             var shipment = _unitOfWork.Shipments.GetByOrderId(orderId).FirstOrDefault();
             var now = DateTime.Now;
             bool isNew = shipment == null;
+
+            if (!isNew && string.Equals(shipment.Status, "Delivered", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(normalizedStatus, "Delivered", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException("Vận đơn đã giao thành công, không thể chuyển sang trạng thái khác.");
+            }
 
             if (isNew)
             {
@@ -85,11 +97,19 @@ namespace FashionStore.Services.Implementations
                 else
                     _unitOfWork.Shipments.Update(shipment);
 
-                // Đồng bộ trạng thái đơn hàng khi vận đơn chuyển sang đang giao / đã giao
-                if ((normalizedStatus == "Shipped" || normalizedStatus == "InTransit") &&
+                // Đồng bộ trạng thái đơn hàng khi vận đơn đóng gói / đang giao / đã giao
+                if (normalizedStatus == "Packed" && (order.Status == "Pending" || order.Status == "Paid"))
+                {
+                    order.Status = "Processing";
+                    order.ApprovedDate = order.ApprovedDate ?? now;
+                    order.UpdatedDate = now;
+                    _unitOfWork.Orders.Update(order);
+                }
+                else if ((normalizedStatus == "Shipped" || normalizedStatus == "InTransit") &&
                     order.Status != "Shipped" && order.Status != "Delivered" && order.Status != "Cancelled")
                 {
                     order.Status = "Shipped";
+                    order.ApprovedDate = order.ApprovedDate ?? now;
                     order.ShippedDate = order.ShippedDate ?? now;
                     order.UpdatedDate = now;
                     _unitOfWork.Orders.Update(order);
@@ -98,6 +118,7 @@ namespace FashionStore.Services.Implementations
                          order.Status != "Delivered" && order.Status != "Cancelled")
                 {
                     order.Status = "Delivered";
+                    order.ApprovedDate = order.ApprovedDate ?? now;
                     order.ShippedDate = order.ShippedDate ?? now;
                     order.CompletedDate = order.CompletedDate ?? now;
                     order.UpdatedDate = now;

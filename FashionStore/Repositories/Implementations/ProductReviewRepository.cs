@@ -79,7 +79,8 @@ namespace FashionStore.Repositories.Implementations
         public IEnumerable<ProductReview> GetReportedReviews()
         {
             return ReviewsWithDetails()
-                .Where(r => r.Status == "Reported" || r.ReportCount > 0)
+                .Where(r => r.Status == "Reported" ||
+                            _context.ReviewReports.Any(rep => rep.ProductReviewId == r.Id && rep.Status == "Pending"))
                 .OrderByDescending(r => r.ReportCount)
                 .ThenByDescending(r => r.CreatedDate)
                 .ToList();

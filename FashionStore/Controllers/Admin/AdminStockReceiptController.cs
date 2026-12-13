@@ -77,8 +77,14 @@ namespace FashionStore.Controllers.Admin
                     int len = Math.Min(productIds.Length, Math.Min(quantities.Length, unitCosts.Length));
                     for (int i = 0; i < len; i++)
                     {
-                        if (productIds[i] <= 0 || quantities[i] <= 0)
+                        if (productIds[i] <= 0)
                             continue;
+
+                        if (quantities[i] <= 0)
+                            throw new ArgumentException($"Dòng hàng #{i + 1} phải có số lượng nhập lớn hơn 0.");
+
+                        if (unitCosts[i] < 0)
+                            throw new ArgumentException($"Dòng hàng #{i + 1} có đơn giá nhập âm không hợp lệ.");
 
                         int? vId = (variantIds != null && i < variantIds.Length) ? variantIds[i] : null;
                         details.Add(new StockReceiptDetail

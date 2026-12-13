@@ -79,12 +79,26 @@ namespace FashionStore.Controllers.Admin
         // POST: Admin/Promotion/Create
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public ActionResult Create(Promotion promotion, string targetType = "All", int[] targetIds = null)
+        public ActionResult Create(Promotion promotion, string targetType = "All", int[] targetIds = null, int? buyQuantity = null, int? getQuantity = null)
         {
             try
             {
+                if (promotion != null && promotion.PromotionType == "BuyXGetY")
+                {
+                    ModelState.Remove("DiscountPercentage");
+                    ModelState.Remove("DiscountAmount");
+                    promotion.DiscountPercentage = buyQuantity;
+                    promotion.DiscountAmount = getQuantity;
+                }
+
                 if (ModelState.IsValid)
                 {
+                    if (!string.Equals(targetType, "All", StringComparison.OrdinalIgnoreCase) &&
+                        (targetIds == null || !targetIds.Any(id => id > 0)))
+                    {
+                        throw new ArgumentException("Vui lòng chọn ít nhất một danh mục, thương hiệu hoặc sản phẩm áp dụng.");
+                    }
+
                     _promotionService.Create(promotion);
                     _promotionService.ReplaceTargets(promotion.Id, targetType, targetIds);
                     _auditLogService.Log("Promotion", promotion.Id, "Create", Session["UserId"] as int?, null, null, promotion.Name, Request?.UserHostAddress, $"Tạo khuyến mãi {promotion.Name} ({targetType})");
@@ -98,6 +112,8 @@ namespace FashionStore.Controllers.Admin
             }
 
             PopulateTargetOptions();
+            ViewBag.BuyQuantity = buyQuantity;
+            ViewBag.GetQuantity = getQuantity;
             ViewBag.SelectedTargetType = targetType ?? "All";
             ViewBag.SelectedTargetIds = targetIds?.ToList() ?? new List<int>();
             return View("~/Views/Admin/Promotion/Create.cshtml", promotion);
@@ -119,12 +135,26 @@ namespace FashionStore.Controllers.Admin
         // POST: Admin/Promotion/Edit/5
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public ActionResult Edit(Promotion promotion, string targetType = "All", int[] targetIds = null)
+        public ActionResult Edit(Promotion promotion, string targetType = "All", int[] targetIds = null, int? buyQuantity = null, int? getQuantity = null)
         {
             try
             {
+                if (promotion != null && promotion.PromotionType == "BuyXGetY")
+                {
+                    ModelState.Remove("DiscountPercentage");
+                    ModelState.Remove("DiscountAmount");
+                    promotion.DiscountPercentage = buyQuantity;
+                    promotion.DiscountAmount = getQuantity;
+                }
+
                 if (ModelState.IsValid)
                 {
+                    if (!string.Equals(targetType, "All", StringComparison.OrdinalIgnoreCase) &&
+                        (targetIds == null || !targetIds.Any(id => id > 0)))
+                    {
+                        throw new ArgumentException("Vui lòng chọn ít nhất một danh mục, thương hiệu hoặc sản phẩm áp dụng.");
+                    }
+
                     _promotionService.Update(promotion);
                     _promotionService.ReplaceTargets(promotion.Id, targetType, targetIds);
                     _auditLogService.Log("Promotion", promotion.Id, "Update", Session["UserId"] as int?, null, null, promotion.Name, Request?.UserHostAddress, $"Cập nhật khuyến mãi #{promotion.Id} ({targetType})");
@@ -138,6 +168,8 @@ namespace FashionStore.Controllers.Admin
             }
 
             PopulateTargetOptions(promotion?.Id);
+            ViewBag.BuyQuantity = buyQuantity;
+            ViewBag.GetQuantity = getQuantity;
             ViewBag.SelectedTargetType = targetType ?? "All";
             ViewBag.SelectedTargetIds = targetIds?.ToList() ?? new List<int>();
             return View("~/Views/Admin/Promotion/Edit.cshtml", promotion);

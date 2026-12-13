@@ -45,6 +45,12 @@ namespace FashionStore.Services.Implementations
             if (product.Price < 0)
                 throw new ArgumentException("Giá sản phẩm phải >= 0");
 
+            if (product.DiscountPrice.HasValue && (product.DiscountPrice.Value < 0 || product.DiscountPrice.Value >= product.Price))
+                throw new ArgumentException("Giá khuyến mãi phải >= 0 và nhỏ hơn giá gốc.");
+
+            if (product.Stock < 0)
+                throw new ArgumentException("Tồn kho không được âm.");
+
             _productRepository.Add(product);
             _unitOfWork.Complete();
         }
@@ -57,6 +63,18 @@ namespace FashionStore.Services.Implementations
             var existingProduct = _productRepository.GetById(product.Id);
             if (existingProduct == null)
                 throw new InvalidOperationException("Sản phẩm không tồn tại");
+
+            if (string.IsNullOrWhiteSpace(product.ProductName))
+                throw new ArgumentException("Tên sản phẩm không được để trống");
+
+            if (product.Price < 0)
+                throw new ArgumentException("Giá sản phẩm phải >= 0");
+
+            if (product.DiscountPrice.HasValue && (product.DiscountPrice.Value < 0 || product.DiscountPrice.Value >= product.Price))
+                throw new ArgumentException("Giá khuyến mãi phải >= 0 và nhỏ hơn giá gốc.");
+
+            if (product.Stock < 0)
+                throw new ArgumentException("Tồn kho không được âm.");
 
             existingProduct.ProductName = product.ProductName;
             existingProduct.Description = product.Description;
@@ -161,6 +179,21 @@ namespace FashionStore.Services.Implementations
             if (pageSize < 1) pageSize = 10;
 
             var query = _productRepository.Query(asNoTracking: true).Include(p => p.Category).Where(p => p.IsActive);
+            totalCount = query.Count();
+
+            return query
+                .OrderByDescending(p => p.CreatedDate)
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
+                .ToList();
+        }
+
+        public IEnumerable<Product> GetAllProductsWithPaging(int page, int pageSize, out int totalCount)
+        {
+            if (page < 1) page = 1;
+            if (pageSize < 1) pageSize = 10;
+
+            var query = _productRepository.Query(asNoTracking: true).Include(p => p.Category);
             totalCount = query.Count();
 
             return query

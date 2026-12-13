@@ -1,5 +1,8 @@
 using System;
 using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
+using System.Globalization;
+using System.Text.RegularExpressions;
 
 namespace FashionStore.Models.Entities
 {
@@ -51,13 +54,168 @@ namespace FashionStore.Models.Entities
     public partial class ProductReview { }
 
     [MetadataType(typeof(PromotionMetadata))]
-    public partial class Promotion { }
+    public partial class Promotion
+    {
+        [NotMapped]
+        public int BuyQuantity
+        {
+            get => PromotionType == "BuyXGetY" && DiscountPercentage.HasValue && DiscountPercentage.Value >= 1
+                ? (int)Math.Round(DiscountPercentage.Value)
+                : 2;
+            set
+            {
+                if (PromotionType == "BuyXGetY")
+                {
+                    DiscountPercentage = value;
+                }
+            }
+        }
+
+        [NotMapped]
+        public int GetQuantity
+        {
+            get => PromotionType == "BuyXGetY" && DiscountAmount.HasValue && DiscountAmount.Value >= 1
+                ? (int)Math.Round(DiscountAmount.Value)
+                : 1;
+            set
+            {
+                if (PromotionType == "BuyXGetY")
+                {
+                    DiscountAmount = value;
+                }
+            }
+        }
+
+        [NotMapped]
+        public string PromotionSummary
+        {
+            get
+            {
+                switch (PromotionType)
+                {
+                    case "Percentage":
+                        var pctText = DiscountPercentage.HasValue ? DiscountPercentage.Value.ToString("0.##") : "0";
+                        return MaximumDiscountAmount.HasValue && MaximumDiscountAmount.Value > 0
+                            ? $"Giảm {pctText}% (tối đa {MaximumDiscountAmount.Value:N0} ₫)"
+                            : $"Giảm {pctText}%";
+                    case "FixedAmount":
+                        return $"Giảm {(DiscountAmount ?? 0):N0} ₫";
+                    case "BuyXGetY":
+                        return $"Mua {BuyQuantity} tặng {GetQuantity}";
+                    case "FreeShipping":
+                        return MaximumDiscountAmount.HasValue && MaximumDiscountAmount.Value > 0
+                            ? $"Miễn phí vận chuyển (tối đa {MaximumDiscountAmount.Value:N0} ₫)"
+                            : "Miễn phí vận chuyển";
+                    default:
+                        return PromotionType ?? "";
+                }
+            }
+        }
+    }
 
     [MetadataType(typeof(RefundMetadata))]
     public partial class Refund { }
 
     [MetadataType(typeof(ReturnMetadata))]
-    public partial class Return { }
+    public partial class Return
+    {
+        private static readonly Regex RmaFeeTagRegex = new Regex(@"\[RMA_FEE\|([^\]]+)\]", RegexOptions.Compiled);
+
+        [NotMapped]
+        public string CleanNotes => StripRmaFeeMeta(Notes);
+
+        [NotMapped]
+        public string FaultParty => GetRmaMeta("fault", "CustomerFault");
+
+        [NotMapped]
+        public decimal ReturnShippingFee => GetRmaDecimal("retShip", 0m);
+
+        [NotMapped]
+        public decimal ExchangeShippingFee => GetRmaDecimal("exShip", 0m);
+
+        [NotMapped]
+        public bool RefundOriginalShipping => GetRmaBool("origShip", false);
+
+        [NotMapped]
+        public decimal CalculatedRefundAmount => GetRmaDecimal("refund", 0m);
+
+        [NotMapped]
+        public string FaultPartyDisplay
+        {
+            get
+            {
+                switch (FaultParty)
+                {
+                    case "ShopFault":
+                        return "Lỗi của cửa hàng";
+                    case "CarrierFault":
+                        return "Lỗi đơn vị vận chuyển";
+                    default:
+                        return "Khách hàng thay đổi ý";
+                }
+            }
+        }
+
+        public static string StripRmaFeeMeta(string notes)
+        {
+            if (string.IsNullOrWhiteSpace(notes)) return string.Empty;
+            var cleaned = RmaFeeTagRegex.Replace(notes, string.Empty);
+            return Regex.Replace(cleaned, @"(\r?\n){3,}", Environment.NewLine + Environment.NewLine).Trim();
+        }
+
+        public static string BuildNotesWithFeeMeta(
+            string plainNotes,
+            string faultParty,
+            decimal returnShippingFee,
+            decimal exchangeShippingFee,
+            bool refundOriginalShipping,
+            decimal calculatedRefundAmount)
+        {
+            var clean = StripRmaFeeMeta(plainNotes);
+            var safeFault = string.IsNullOrWhiteSpace(faultParty) ? "CustomerFault" : faultParty.Trim();
+            var tag = string.Format(
+                CultureInfo.InvariantCulture,
+                "[RMA_FEE|fault={0}|retShip={1:0.##}|exShip={2:0.##}|origShip={3}|refund={4:0.##}]",
+                safeFault,
+                Math.Max(0m, returnShippingFee),
+                Math.Max(0m, exchangeShippingFee),
+                refundOriginalShipping ? "true" : "false",
+                Math.Max(0m, calculatedRefundAmount));
+
+            return string.IsNullOrWhiteSpace(clean) ? tag : clean + Environment.NewLine + tag;
+        }
+
+        private string GetRmaMeta(string key, string defaultValue)
+        {
+            if (string.IsNullOrWhiteSpace(Notes)) return defaultValue;
+            var matches = RmaFeeTagRegex.Matches(Notes);
+            if (matches.Count == 0) return defaultValue;
+            var payload = matches[matches.Count - 1].Groups[1].Value;
+            foreach (var part in payload.Split('|'))
+            {
+                var eq = part.IndexOf('=');
+                if (eq > 0 && string.Equals(part.Substring(0, eq).Trim(), key, StringComparison.OrdinalIgnoreCase))
+                {
+                    return part.Substring(eq + 1).Trim();
+                }
+            }
+            return defaultValue;
+        }
+
+        private decimal GetRmaDecimal(string key, decimal defaultValue)
+        {
+            var raw = GetRmaMeta(key, null);
+            return decimal.TryParse(raw, NumberStyles.Any, CultureInfo.InvariantCulture, out var val)
+                ? val
+                : defaultValue;
+        }
+
+        private bool GetRmaBool(string key, bool defaultValue)
+        {
+            var raw = GetRmaMeta(key, null);
+            return bool.TryParse(raw, out var val) ? val : defaultValue;
+        }
+    }
 
     [MetadataType(typeof(SizeMetadata))]
     public partial class Size { }

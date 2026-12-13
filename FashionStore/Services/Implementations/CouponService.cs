@@ -39,7 +39,7 @@ namespace FashionStore.Services.Implementations
             return _unitOfWork.Coupons.GetActiveCoupons();
         }
 
-        public void Create(Coupon coupon)
+        private static void ValidateAndNormalizeCoupon(Coupon coupon)
         {
             if (coupon == null)
                 throw new ArgumentNullException(nameof(coupon));
@@ -47,25 +47,49 @@ namespace FashionStore.Services.Implementations
             if (string.IsNullOrWhiteSpace(coupon.Code))
                 throw new ArgumentException("Mã giảm giá không được để trống.");
 
-            coupon.Code = coupon.Code.Trim().ToUpper();
-
-            if (_unitOfWork.Coupons.CodeExists(coupon.Code))
-                throw new ArgumentException("Mã giảm giá đã tồn tại.");
+            coupon.Code = coupon.Code.Trim().ToUpperInvariant();
 
             if (coupon.StartDate >= coupon.EndDate)
                 throw new ArgumentException("Ngày kết thúc phải sau ngày bắt đầu.");
 
+            if (coupon.MinimumOrderAmount.HasValue && coupon.MinimumOrderAmount < 0)
+                throw new ArgumentException("Giá trị đơn tối thiểu không được âm.");
+
+            if (coupon.MaximumDiscountAmount.HasValue && coupon.MaximumDiscountAmount < 0)
+                throw new ArgumentException("Giá trị giảm tối đa không được âm.");
+
+            if (coupon.UsageLimit.HasValue && coupon.UsageLimit <= 0)
+                throw new ArgumentException("Tổng số lượt sử dụng tối đa phải lớn hơn 0.");
+
+            if (coupon.UsageLimitPerUser.HasValue && coupon.UsageLimitPerUser <= 0)
+                throw new ArgumentException("Số lượt tối đa mỗi người dùng phải lớn hơn 0.");
+
             if (coupon.DiscountType == "Percentage")
             {
-                if (!coupon.DiscountPercentage.HasValue || coupon.DiscountPercentage < 0 || coupon.DiscountPercentage > 100)
-                    throw new ArgumentException("Phần trăm giảm giá phải từ 0 đến 100.");
+                if (!coupon.DiscountPercentage.HasValue || coupon.DiscountPercentage <= 0 || coupon.DiscountPercentage > 100)
+                    throw new ArgumentException("Phần trăm giảm giá phải lớn hơn 0 và tối đa 100.");
+                coupon.DiscountAmount = null;
             }
             else if (coupon.DiscountType == "FixedAmount")
             {
-                if (!coupon.DiscountAmount.HasValue || coupon.DiscountAmount < 0)
-                    throw new ArgumentException("Số tiền giảm giá phải >= 0.");
+                if (!coupon.DiscountAmount.HasValue || coupon.DiscountAmount <= 0)
+                    throw new ArgumentException("Số tiền giảm giá phải lớn hơn 0.");
+                coupon.DiscountPercentage = null;
             }
+            else
+            {
+                throw new ArgumentException("Loại giảm giá không hợp lệ (chỉ hỗ trợ Percentage hoặc FixedAmount).");
+            }
+        }
 
+        public void Create(Coupon coupon)
+        {
+            ValidateAndNormalizeCoupon(coupon);
+
+            if (_unitOfWork.Coupons.CodeExists(coupon.Code))
+                throw new ArgumentException("Mã giảm giá đã tồn tại.");
+
+            coupon.UsedCount = 0;
             coupon.CreatedDate = DateTime.Now;
             _unitOfWork.Coupons.Add(coupon);
             _unitOfWork.Complete();
@@ -73,23 +97,14 @@ namespace FashionStore.Services.Implementations
 
         public void Update(Coupon coupon)
         {
-            if (coupon == null)
-                throw new ArgumentNullException(nameof(coupon));
+            ValidateAndNormalizeCoupon(coupon);
 
             var existingCoupon = _unitOfWork.Coupons.GetById(coupon.Id);
             if (existingCoupon == null)
                 throw new ArgumentException("Mã giảm giá không tồn tại.");
 
-            if (string.IsNullOrWhiteSpace(coupon.Code))
-                throw new ArgumentException("Mã giảm giá không được để trống.");
-
-            coupon.Code = coupon.Code.Trim().ToUpper();
-
             if (_unitOfWork.Coupons.CodeExists(coupon.Code, coupon.Id))
                 throw new ArgumentException("Mã giảm giá đã tồn tại.");
-
-            if (coupon.StartDate >= coupon.EndDate)
-                throw new ArgumentException("Ngày kết thúc phải sau ngày bắt đầu.");
 
             existingCoupon.Code = coupon.Code;
             existingCoupon.Name = coupon.Name;
@@ -115,6 +130,9 @@ namespace FashionStore.Services.Implementations
             var coupon = _unitOfWork.Coupons.GetById(id);
             if (coupon == null)
                 throw new ArgumentException("Mã giảm giá không tồn tại.");
+
+            if (_unitOfWork.CouponUsages.Exists(cu => cu.CouponId == id))
+                throw new InvalidOperationException("Mã giảm giá đã được sử dụng trong đơn hàng, không thể xóa vĩnh viễn. Hãy tắt trạng thái Kích hoạt thay thế.");
 
             _unitOfWork.Coupons.Remove(coupon);
             _unitOfWork.Complete();
@@ -184,6 +202,9 @@ namespace FashionStore.Services.Implementations
 
         public decimal CalculateDiscount(string code, decimal orderAmount)
         {
+            if (orderAmount <= 0)
+                return 0;
+
             var coupon = GetByCode(code);
             if (coupon == null)
                 return 0;
@@ -191,11 +212,14 @@ namespace FashionStore.Services.Implementations
             if (!IsCouponValid(code))
                 return 0;
 
+            if (coupon.MinimumOrderAmount.HasValue && orderAmount < coupon.MinimumOrderAmount.Value)
+                return 0;
+
             decimal discount = 0;
 
             if (coupon.DiscountType == "Percentage" && coupon.DiscountPercentage.HasValue)
             {
-                discount = orderAmount * coupon.DiscountPercentage.Value / 100;
+                discount = Math.Round(orderAmount * coupon.DiscountPercentage.Value / 100m, 0);
             }
             else if (coupon.DiscountType == "FixedAmount" && coupon.DiscountAmount.HasValue)
             {

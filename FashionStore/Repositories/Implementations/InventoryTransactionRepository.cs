@@ -90,7 +90,7 @@ namespace FashionStore.Repositories.Implementations
         {
             if (productVariantId.HasValue)
             {
-                var variant = _context.Set<ProductVariant>().FirstOrDefault(v => v.Id == productVariantId.Value);
+                var variant = _context.Set<ProductVariant>().FirstOrDefault(v => v.Id == productVariantId.Value && v.ProductId == productId);
                 if (variant != null)
                 {
                     return variant.Stock;

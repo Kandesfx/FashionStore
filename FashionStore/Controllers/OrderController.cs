@@ -22,6 +22,7 @@ namespace FashionStore.Controllers
         private readonly IRefundService _refundService;
         private readonly IShippingService _shippingService;
         private readonly IProductReviewService _reviewService;
+        private readonly IPromotionService _promotionService;
 
         public OrderController(
             IOrderService orderService,
@@ -33,7 +34,8 @@ namespace FashionStore.Controllers
             IReturnService returnService,
             IRefundService refundService,
             IShippingService shippingService,
-            IProductReviewService reviewService)
+            IProductReviewService reviewService,
+            IPromotionService promotionService)
         {
             _orderService = orderService;
             _cartService = cartService;
@@ -45,6 +47,7 @@ namespace FashionStore.Controllers
             _refundService = refundService;
             _shippingService = shippingService;
             _reviewService = reviewService;
+            _promotionService = promotionService;
         }
 
         private static bool TransferAvailable()
@@ -69,7 +72,7 @@ namespace FashionStore.Controllers
             var totalQty = cart != null ? cart.TotalItems : 0;
             var subtotal = cart != null ? cart.TotalAmount : 0m;
 
-            ViewBag.InitialShipping = _shippingService.CalculateShippingFee(new ShippingFeeRequest
+            var initialShipping = _shippingService.CalculateShippingFee(new ShippingFeeRequest
             {
                 ToProvinceId = model?.ProvinceId,
                 ToProvinceName = model?.ProvinceName,
@@ -81,6 +84,25 @@ namespace FashionStore.Controllers
                 TotalQuantity = totalQty,
                 OrderSubtotal = subtotal
             });
+
+            if (cart != null && cart.Items != null && cart.Items.Any() && _promotionService != null)
+            {
+                var eval = _promotionService.EvaluateCartPromotions(cart.Items, initialShipping.Fee);
+                cart.AppliedPromotionId = eval.BestProductPromotionId;
+                cart.AppliedPromotionName = eval.BestProductPromotionName;
+                cart.AppliedPromotionType = eval.BestProductPromotionType;
+                cart.AppliedPromotionSummary = eval.BestProductPromotionSummary;
+                cart.PromotionDiscountAmount = eval.ProductDiscountAmount;
+                cart.PromotionShippingDiscount = eval.ShippingDiscountAmount;
+                cart.PromotionFreeUnits = eval.FreeUnits;
+                cart.PromotionHint = eval.HintMessage;
+                cart.AppliedPromotions = eval.Details;
+                var effShip = Math.Max(0m, initialShipping.Fee - eval.ShippingDiscountAmount);
+                var totDisc = Math.Min(cart.TotalAmount, cart.DiscountAmount + eval.ProductDiscountAmount);
+                cart.GrandTotal = Math.Max(0m, cart.TotalAmount - totDisc + effShip);
+            }
+
+            ViewBag.InitialShipping = initialShipping;
         }
 
         // GET: Order/Checkout
@@ -218,7 +240,6 @@ namespace FashionStore.Controllers
                 OrderSubtotal = subtotal
             });
             var shippingFee = shippingResult.Fee;
-            order.ShippingFee = shippingFee;
 
             // Apply coupon/discount
             var couponCode = Session["CouponCode"] as string;
@@ -229,7 +250,6 @@ namespace FashionStore.Controllers
                 {
                     discount = _couponService.CalculateDiscount(couponCode, subtotal);
                     order.CouponCode = couponCode;
-                    order.DiscountAmount = discount;
                 }
                 else
                 {
@@ -238,7 +258,25 @@ namespace FashionStore.Controllers
                 }
             }
 
-            order.TotalAmount = Math.Max(0, subtotal - discount + shippingFee);
+            // Apply automatic Promotion (BuyXGetY, Percentage, FixedAmount, FreeShipping)
+            var promoEval = _promotionService != null
+                ? _promotionService.EvaluateCartPromotions(cart2.Items, shippingFee)
+                : new PromotionEvaluationResult();
+
+            decimal effectiveShippingFee = Math.Max(0m, shippingFee - promoEval.ShippingDiscountAmount);
+            decimal totalDiscount = Math.Min(subtotal, discount + promoEval.ProductDiscountAmount);
+
+            order.ShippingFee = effectiveShippingFee;
+            order.DiscountAmount = totalDiscount;
+            order.TotalAmount = Math.Max(0, subtotal - totalDiscount + effectiveShippingFee);
+
+            if (promoEval.Details != null && promoEval.Details.Any())
+            {
+                var promoSummaryNotes = string.Join("; ", promoEval.Details.Select(d => $"{d.Name} ({d.Summary})"));
+                order.Notes = string.IsNullOrWhiteSpace(order.Notes)
+                    ? $"[Khuyến mãi tự động: {promoSummaryNotes}]"
+                    : order.Notes.Trim() + $" | [Khuyến mãi tự động: {promoSummaryNotes}]";
+            }
 
             try
             {
@@ -251,6 +289,21 @@ namespace FashionStore.Controllers
                     if (coupon != null)
                     {
                         _couponService.RecordUsage(coupon.Id, order.Id, userId, discount);
+                    }
+                }
+
+                // Ghi nhận lượt sử dụng khuyến mãi tự động
+                if (_promotionService != null)
+                {
+                    if (promoEval.BestProductPromotionId.HasValue && promoEval.ProductDiscountAmount > 0)
+                    {
+                        _promotionService.RecordUsage(promoEval.BestProductPromotionId.Value);
+                    }
+                    if (promoEval.BestShippingPromotionId.HasValue &&
+                        promoEval.ShippingDiscountAmount > 0 &&
+                        promoEval.BestShippingPromotionId != promoEval.BestProductPromotionId)
+                    {
+                        _promotionService.RecordUsage(promoEval.BestShippingPromotionId.Value);
                     }
                 }
 

@@ -199,7 +199,7 @@
                                        class="btn btn-sm btn-info" title="Xem chi tiết" aria-label="Xem chi tiết">
                                         <i class="fas fa-eye"></i>
                                     </a>
-                                    @if (review.Status == "Pending" || review.Status == "Reported")
+                                    @if (review.Status != "Approved")
                                     {
                                         <form method="post" action="@Url.Action("Approve", new { id = review.Id })" class="d-inline">
                                             @Html.AntiForgeryToken()
@@ -207,6 +207,9 @@
                                                 <i class="fas fa-check"></i>
                                             </button>
                                         </form>
+                                    }
+                                    @if (review.Status != "Rejected")
+                                    {
                                         <form method="post" action="@Url.Action("Reject", new { id = review.Id })" class="d-inline">
                                             @Html.AntiForgeryToken()
                                             <input type="hidden" name="reason" value="Không phù hợp" />

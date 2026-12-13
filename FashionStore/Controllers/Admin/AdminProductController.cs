@@ -48,7 +48,7 @@ namespace FashionStore.Controllers.Admin
         {
             int pageSize = 10;
             int totalCount;
-            var products = _productService.GetProductsWithPaging(page, pageSize, out totalCount);
+            var products = _productService.GetAllProductsWithPaging(page, pageSize, out totalCount);
             
             ViewBag.Products = products;
             ViewBag.CurrentPage = page;
@@ -307,10 +307,15 @@ namespace FashionStore.Controllers.Admin
                     CreatedDate = System.DateTime.Now
                 };
 
+                var variants = BuildVariantsFromInput(model.Variants);
+                if (variants.Any())
+                {
+                    product.Stock = variants.Sum(v => v.Stock);
+                }
+
                 _productService.Add(product);
 
                 // Save variants
-                var variants = BuildVariantsFromInput(model.Variants);
                 if (variants.Any())
                 {
                     _productVariantService.ReplaceVariants(product.Id, variants);
@@ -341,6 +346,7 @@ namespace FashionStore.Controllers.Admin
             }
 
             var variants = _productVariantService.GetByProductId(product.Id)
+                .Where(v => v.IsActive)
                 .Select(v => new ProductVariantInput
                 {
                     SKU = v.SKU,
@@ -397,7 +403,8 @@ namespace FashionStore.Controllers.Admin
             ProductViewModel model,
             HttpPostedFileBase imageFile = null,
             HttpPostedFileBase detail1File = null,
-            HttpPostedFileBase detail2File = null)
+            HttpPostedFileBase detail2File = null,
+            bool variantsSubmitted = false)
         {
             if (!ModelState.IsValid)
             {
@@ -425,6 +432,10 @@ namespace FashionStore.Controllers.Admin
                 if (!string.IsNullOrEmpty(uploadedDetail2))
                     model.Detail2 = uploadedDetail2;
 
+                var variants = (variantsSubmitted || model.Variants != null)
+                    ? BuildVariantsFromInput(model.Variants)
+                    : null;
+
                 product.ProductName = model.ProductName;
                 product.Description = model.Description;
                 product.Price = model.Price;
@@ -439,16 +450,15 @@ namespace FashionStore.Controllers.Admin
                 product.ImageUrl = model.ImageUrl;
                 product.Detail1 = model.Detail1;
                 product.Detail2 = model.Detail2;
-                product.Stock = model.Stock;
+                product.Stock = (variants != null && variants.Any()) ? variants.Sum(v => v.Stock) : model.Stock;
                 product.Featured = model.Featured;
                 product.IsActive = model.IsActive;
 
                 _productService.Update(product);
 
-                // Save variants
-                if (model.Variants != null)
+                // Save variants (cho phép xóa hết biến thể nếu form gửi variantsSubmitted=true)
+                if (variants != null)
                 {
-                    var variants = BuildVariantsFromInput(model.Variants);
                     _productVariantService.ReplaceVariants(product.Id, variants);
                 }
 

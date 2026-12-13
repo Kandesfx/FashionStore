@@ -49,21 +49,48 @@
                     </div>
                 </div>
 
-                <div class="row">
+                <div class="row" id="discountFields">
                     <div class="col-md-6">
                         <div class="mb-3">
                             @Html.LabelFor(m => m.DiscountPercentage, new { @class = "form-label" })
-                            @Html.TextBoxFor(m => m.DiscountPercentage, new { @class = "form-control", type = "number", min = "0", max = "100", step = "0.01", Value = (Model.DiscountPercentage.HasValue ? Model.DiscountPercentage.Value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) : "") })
+                            @Html.TextBoxFor(m => m.DiscountPercentage, new { @class = "form-control", type = "number", min = "0", max = "100", step = "0.01", Value = (Model.PromotionType != "BuyXGetY" && Model.DiscountPercentage.HasValue ? Model.DiscountPercentage.Value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) : "") })
                             @Html.ValidationMessageFor(m => m.DiscountPercentage, "", new { @class = "text-danger" })
-                            <small class="text-muted">Nhập từ 0 đến 100</small>
+                            <small class="text-muted">Nhập từ 0 đến 100 (%)</small>
                         </div>
                     </div>
                     <div class="col-md-6">
                         <div class="mb-3">
                             @Html.LabelFor(m => m.DiscountAmount, new { @class = "form-label" })
-                            @Html.TextBoxFor(m => m.DiscountAmount, new { @class = "form-control", type = "number", min = "0", step = "1", Value = (Model.DiscountAmount.HasValue ? Model.DiscountAmount.Value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) : "") })
+                            @Html.TextBoxFor(m => m.DiscountAmount, new { @class = "form-control", type = "number", min = "0", step = "1", Value = (Model.PromotionType != "BuyXGetY" && Model.DiscountAmount.HasValue ? Model.DiscountAmount.Value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) : "") })
                             @Html.ValidationMessageFor(m => m.DiscountAmount, "", new { @class = "text-danger" })
-                            <small class="text-muted">Nhập số tiền (VNĐ)</small>
+                            <small class="text-muted">Nhập số tiền giảm cố định (VNĐ)</small>
+                        </div>
+                    </div>
+                </div>
+
+                @{
+                    int initBuyX = ViewBag.BuyQuantity != null ? (int)ViewBag.BuyQuantity : (Model.PromotionType == "BuyXGetY" ? Model.BuyQuantity : 2);
+                    int initGetY = ViewBag.GetQuantity != null ? (int)ViewBag.GetQuantity : (Model.PromotionType == "BuyXGetY" ? Model.GetQuantity : 1);
+                }
+                <div class="row" id="buyXGetYFields" style="display:none;">
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label for="buyQuantity" class="form-label">Số lượng mua (X)</label>
+                            <input type="number" class="form-control" id="buyQuantity" name="buyQuantity" min="1" max="100" step="1" value="@initBuyX" />
+                            <small class="text-muted">Số sản phẩm khách phải mua (ví dụ: 2)</small>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label for="getQuantity" class="form-label">Số lượng tặng (Y)</label>
+                            <input type="number" class="form-control" id="getQuantity" name="getQuantity" min="1" step="1" value="@initGetY" />
+                            <small class="text-muted">Số sản phẩm giá thấp nhất được tặng miễn phí (ví dụ: 1)</small>
+                        </div>
+                    </div>
+                    <div class="col-12 mb-3">
+                        <div class="alert alert-info py-2 px-3 mb-0 small" id="buyXGetYPreview">
+                            <i class="fas fa-gift me-1"></i>
+                            Khách mua <strong>@(initBuyX + initGetY)</strong> sản phẩm hợp lệ sẽ được miễn phí <strong>@initGetY</strong> sản phẩm có giá thấp nhất (Mua <strong>@initBuyX</strong> tặng <strong>@initGetY</strong>).
                         </div>
                     </div>
                 </div>
@@ -145,29 +172,62 @@
         const discountAmount = document.getElementById('DiscountAmount');
         const percentageCol = discountPercentage ? discountPercentage.closest('.col-md-6') : null;
         const amountCol = discountAmount ? discountAmount.closest('.col-md-6') : null;
+        const buyXGetYFields = document.getElementById('buyXGetYFields');
+        const buyQtyInput = document.getElementById('buyQuantity');
+        const getQtyInput = document.getElementById('getQuantity');
+        const buyXGetYPreview = document.getElementById('buyXGetYPreview');
+
+        function updateBuyXGetYPreview() {
+            if (!buyXGetYPreview || !buyQtyInput || !getQtyInput) return;
+            const x = Math.max(1, parseInt(buyQtyInput.value || '1', 10) || 1);
+            const y = Math.max(1, parseInt(getQtyInput.value || '1', 10) || 1);
+            buyXGetYPreview.innerHTML = '<i class="fas fa-gift me-1"></i>Khách mua <strong>' + (x + y) +
+                '</strong> sản phẩm hợp lệ sẽ được miễn phí <strong>' + y +
+                '</strong> sản phẩm có giá thấp nhất (Mua <strong>' + x + '</strong> tặng <strong>' + y + '</strong>).';
+        }
 
         function toggleDiscountFields() {
             if (!promotionType || !percentageCol || !amountCol) return;
 
             const type = promotionType.value;
+            if (buyXGetYFields) buyXGetYFields.style.display = 'none';
+            if (buyQtyInput) buyQtyInput.disabled = true;
+            if (getQtyInput) getQtyInput.disabled = true;
+
             if (type === 'Percentage') {
                 percentageCol.style.display = '';
                 amountCol.style.display = 'none';
-                if (discountAmount) discountAmount.value = '';
+                if (discountPercentage) discountPercentage.disabled = false;
+                if (discountAmount) { discountAmount.value = ''; discountAmount.disabled = true; }
             } else if (type === 'FixedAmount') {
                 percentageCol.style.display = 'none';
                 amountCol.style.display = '';
-                if (discountPercentage) discountPercentage.value = '';
+                if (discountPercentage) { discountPercentage.value = ''; discountPercentage.disabled = true; }
+                if (discountAmount) discountAmount.disabled = false;
+            } else if (type === 'BuyXGetY') {
+                percentageCol.style.display = 'none';
+                amountCol.style.display = 'none';
+                if (discountPercentage) { discountPercentage.value = ''; discountPercentage.disabled = true; }
+                if (discountAmount) { discountAmount.value = ''; discountAmount.disabled = true; }
+                if (buyXGetYFields) buyXGetYFields.style.display = '';
+                if (buyQtyInput) buyQtyInput.disabled = false;
+                if (getQtyInput) getQtyInput.disabled = false;
+                updateBuyXGetYPreview();
             } else if (type === 'FreeShipping') {
                 percentageCol.style.display = 'none';
                 amountCol.style.display = 'none';
-                if (discountPercentage) discountPercentage.value = '';
-                if (discountAmount) discountAmount.value = '';
+                if (discountPercentage) { discountPercentage.value = ''; discountPercentage.disabled = true; }
+                if (discountAmount) { discountAmount.value = ''; discountAmount.disabled = true; }
             } else {
                 percentageCol.style.display = '';
                 amountCol.style.display = '';
+                if (discountPercentage) discountPercentage.disabled = false;
+                if (discountAmount) discountAmount.disabled = false;
             }
         }
+
+        if (buyQtyInput) buyQtyInput.addEventListener('input', updateBuyXGetYPreview);
+        if (getQtyInput) getQtyInput.addEventListener('input', updateBuyXGetYPreview);
 
         if (promotionType) {
             promotionType.addEventListener('change', toggleDiscountFields);

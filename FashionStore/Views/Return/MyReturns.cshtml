@@ -54,17 +54,46 @@
                         <tbody>
                             @foreach (var r in Model)
                             {
-                                var refund = refundByOrder.ContainsKey(r.OrderId) ? refundByOrder[r.OrderId] : null;
+                                var refund = r.Status != "Rejected" && refundByOrder.ContainsKey(r.OrderId) ? refundByOrder[r.OrderId] : null;
+                                string rmaStLabel = r.Status;
+                                string rmaStBadge = "bg-info";
+                                switch (r.Status)
+                                {
+                                    case "Requested": rmaStLabel = "Yêu cầu mới"; rmaStBadge = "bg-warning text-dark"; break;
+                                    case "Approved": rmaStLabel = "Đã duyệt"; rmaStBadge = "bg-info"; break;
+                                    case "Received": rmaStLabel = "Đã nhận hàng hoàn"; rmaStBadge = "bg-primary"; break;
+                                    case "Completed": rmaStLabel = "Hoàn tất"; rmaStBadge = "bg-success"; break;
+                                    case "Rejected": rmaStLabel = "Từ chối"; rmaStBadge = "bg-danger"; break;
+                                }
                                 <tr>
                                     <td><strong>#RMA-@r.Id</strong></td>
                                     <td><a href="@Url.Action("Details", "Order", new { id = r.OrderId })">Đơn #@FashionStore.Utilities.OrderCodeHelper.FormatOrderCode(r.OrderId)</a></td>
                                     <td>@(r.ReturnType == "Return" ? "Trả hàng / Hoàn tiền" : "Đổi hàng")</td>
-                                    <td>@r.Reason</td>
-                                    <td><span class="badge bg-info">@r.Status</span></td>
+                                    <td>
+                                        <div>@r.Reason</div>
+                                        @if (!string.IsNullOrWhiteSpace(r.Notes) && r.Notes.Contains("[RMA_FEE|"))
+                                        {
+                                            <small class="text-muted">Phí ship hoàn: @r.ReturnShippingFee.ToString("N0") đ (@r.FaultPartyDisplay)</small>
+                                        }
+                                    </td>
+                                    <td><span class="badge @rmaStBadge">@rmaStLabel</span></td>
                                     <td>
                                         @if (refund != null)
                                         {
-                                            <span>@refund.Amount.ToString("N0") đ (@refund.Status)</span>
+                                            string rfStLabel = refund.Status;
+                                            switch (refund.Status)
+                                            {
+                                                case "Pending": rfStLabel = "Chờ xử lý"; break;
+                                                case "Approved": rfStLabel = "Đã duyệt"; break;
+                                                case "Completed": rfStLabel = "Đã hoàn tất"; break;
+                                                case "Rejected": rfStLabel = "Từ chối"; break;
+                                            }
+                                            <span class="fw-semibold text-danger">@refund.Amount.ToString("N0") đ</span>
+                                            <small class="text-muted">(@rfStLabel)</small>
+                                        }
+                                        else if (r.ReturnType == "Return" && r.Status != "Rejected" && r.CalculatedRefundAmount > 0)
+                                        {
+                                            <small class="text-muted">Dự kiến: @r.CalculatedRefundAmount.ToString("N0") đ</small>
                                         }
                                         else
                                         {

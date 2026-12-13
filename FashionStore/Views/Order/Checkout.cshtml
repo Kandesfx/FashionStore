@@ -1017,8 +1017,10 @@
                     {
                         var cart = (FashionStore.Models.ViewModels.CartViewModel)ViewBag.Cart;
                         var initialShipping = ViewBag.InitialShipping as FashionStore.Models.Shipping.ShippingFeeResult;
-                        var shipping = initialShipping != null ? initialShipping.Fee : 30000m;
-                        var payable = Math.Max(0, cart.TotalAmount - cart.DiscountAmount + shipping);
+                        var rawShipping = initialShipping != null ? initialShipping.Fee : 30000m;
+                        var shipping = Math.Max(0m, rawShipping - cart.PromotionShippingDiscount);
+                        var totalDisc = Math.Min(cart.TotalAmount, cart.DiscountAmount + cart.PromotionDiscountAmount);
+                        var payable = Math.Max(0m, cart.TotalAmount - totalDisc + shipping);
 
                         <!-- Order Items -->
                         <div style="max-height: 300px; overflow-y: auto; margin-bottom: 20px;">
@@ -1047,8 +1049,34 @@
                         if (cart.DiscountAmount > 0)
                         {
                             <div class="summary-row">
-                                <span class="summary-label">Giảm giá (@cart.CouponCode)</span>
-                                <span class="summary-value">-@cart.DiscountAmount.ToString("N0")đ</span>
+                                <span class="summary-label">Mã giảm giá (@cart.CouponCode)</span>
+                                <span class="summary-value text-success">-@cart.DiscountAmount.ToString("N0")đ</span>
+                            </div>
+                        }
+                        if (cart.PromotionDiscountAmount > 0)
+                        {
+                            <div class="summary-row" id="promotionDiscountRow">
+                                <span class="summary-label">
+                                    Khuyến mãi (@cart.AppliedPromotionName: @cart.AppliedPromotionSummary)
+                                    @if (cart.PromotionFreeUnits > 0)
+                                    {
+                                        <span class="badge bg-warning text-dark ms-1">Tặng @cart.PromotionFreeUnits SP</span>
+                                    }
+                                </span>
+                                <span class="summary-value text-success" id="promotionDiscountDisplay">-@cart.PromotionDiscountAmount.ToString("N0")đ</span>
+                            </div>
+                        }
+                        if (!string.IsNullOrWhiteSpace(cart.PromotionHint))
+                        {
+                            <div class="alert alert-info py-2 px-3 small mb-2">
+                                <i class="fas fa-gift me-1"></i>@cart.PromotionHint
+                            </div>
+                        }
+                        if (cart.PromotionShippingDiscount > 0)
+                        {
+                            <div class="summary-row" id="shippingDiscountRow">
+                                <span class="summary-label">Ưu đãi vận chuyển</span>
+                                <span class="summary-value text-success" id="shippingDiscountDisplay">-@cart.PromotionShippingDiscount.ToString("N0")đ</span>
                             </div>
                         }
                         <div class="summary-row" style="align-items: flex-start;">
@@ -1225,6 +1253,12 @@
                             success: function(res) {
                                 if (res && res.success) {
                                     $('#shippingFeeDisplay').text(formatMoney(res.shippingFee));
+                                    if ($('#shippingDiscountDisplay').length && typeof res.shippingDiscount !== 'undefined') {
+                                        $('#shippingDiscountDisplay').text('-' + formatMoney(res.shippingDiscount));
+                                    }
+                                    if ($('#promotionDiscountDisplay').length && typeof res.promotionDiscount !== 'undefined') {
+                                        $('#promotionDiscountDisplay').text('-' + formatMoney(res.promotionDiscount));
+                                    }
                                     $('#grandTotalDisplay').text(formatMoney(res.grandTotal));
                                     var metaParts = [];
                                     if (res.serviceName) metaParts.push(res.serviceName);

@@ -57,6 +57,10 @@ namespace FashionStore.Services.Implementations
                 if (variant == null || variant.ProductId != productId)
                     throw new ArgumentException("Biến thể sản phẩm không hợp lệ.");
             }
+            else if (_unitOfWork.ProductVariants.Exists(v => v.ProductId == productId && v.IsActive))
+            {
+                throw new ArgumentException("Sản phẩm này có biến thể (Size/Màu). Vui lòng chọn biến thể cụ thể khi nhập kho.");
+            }
 
             var transaction = new InventoryTransaction
             {
@@ -91,9 +95,6 @@ namespace FashionStore.Services.Implementations
             if (quantity <= 0)
                 throw new ArgumentException("Số lượng xuất kho phải lớn hơn 0.");
 
-            if (!IsStockAvailable(productId, quantity, productVariantId))
-                throw new InvalidOperationException("Không đủ tồn kho để xuất.");
-
             var product = _unitOfWork.Products.GetById(productId);
             if (product == null)
                 throw new ArgumentException("Sản phẩm không tồn tại.");
@@ -105,6 +106,13 @@ namespace FashionStore.Services.Implementations
                 if (variant == null || variant.ProductId != productId)
                     throw new ArgumentException("Biến thể sản phẩm không hợp lệ.");
             }
+            else if (_unitOfWork.ProductVariants.Exists(v => v.ProductId == productId && v.IsActive))
+            {
+                throw new ArgumentException("Sản phẩm này có biến thể (Size/Màu). Vui lòng chọn biến thể cụ thể khi xuất kho.");
+            }
+
+            if (!IsStockAvailable(productId, quantity, productVariantId))
+                throw new InvalidOperationException("Không đủ tồn kho để xuất.");
 
             var transaction = new InventoryTransaction
             {
@@ -152,6 +160,14 @@ namespace FashionStore.Services.Implementations
                 if (variant == null || variant.ProductId != productId)
                     throw new ArgumentException("Biến thể sản phẩm không hợp lệ.");
             }
+            else if (_unitOfWork.ProductVariants.Exists(v => v.ProductId == productId && v.IsActive))
+            {
+                throw new ArgumentException("Sản phẩm này có biến thể (Size/Màu). Vui lòng chọn biến thể cụ thể khi điều chỉnh tồn kho.");
+            }
+
+            int currentStock = variant != null ? variant.Stock : product.Stock;
+            if (currentStock + quantity < 0)
+                throw new InvalidOperationException($"Số lượng điều chỉnh giảm ({quantity}) vượt quá tồn kho hiện tại ({currentStock}).");
 
             string transactionType = quantity > 0 ? "Adjustment_Increase" : "Adjustment_Decrease";
             int absQuantity = Math.Abs(quantity);
@@ -162,6 +178,7 @@ namespace FashionStore.Services.Implementations
                 ProductVariantId = productVariantId,
                 TransactionType = transactionType,
                 Quantity = absQuantity,
+                Reason = reason,
                 Notes = reason,
                 CreatedByUserId = userId,
                 CreatedDate = DateTime.Now
