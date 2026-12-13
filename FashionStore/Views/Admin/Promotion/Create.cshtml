@@ -14,17 +14,10 @@
         </a>
     </div>
 
-    @if (TempData["ErrorMessage"] != null)
-    {
-        <div class="alert alert-danger alert-dismissible fade show" role="alert">
-            <i class="fas fa-exclamation-circle me-2"></i>@TempData["ErrorMessage"]
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        </div>
-    }
-
     @using (Html.BeginForm("Create", "AdminPromotion", FormMethod.Post))
     {
         @Html.AntiForgeryToken()
+        @Html.ValidationSummary(true, "", new { @class = "alert alert-danger" })
 
         <div class="row">
             <div class="col-md-8">
@@ -59,7 +52,7 @@
                     <div class="col-md-6">
                         <div class="mb-3">
                             @Html.LabelFor(m => m.DiscountPercentage, new { @class = "form-label" })
-                            @Html.TextBoxFor(m => m.DiscountPercentage, new { @class = "form-control", type = "number", min = "0", max = "100", step = "0.01" })
+                            @Html.TextBoxFor(m => m.DiscountPercentage, new { @class = "form-control", type = "number", min = "0", max = "100", step = "0.01", Value = (Model != null && Model.DiscountPercentage.HasValue ? Model.DiscountPercentage.Value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) : "") })
                             @Html.ValidationMessageFor(m => m.DiscountPercentage, "", new { @class = "text-danger" })
                             <small class="text-muted">Nhập từ 0 đến 100</small>
                         </div>
@@ -67,7 +60,7 @@
                     <div class="col-md-6">
                         <div class="mb-3">
                             @Html.LabelFor(m => m.DiscountAmount, new { @class = "form-label" })
-                            @Html.TextBoxFor(m => m.DiscountAmount, new { @class = "form-control", type = "number", min = "0", step = "1000" })
+                            @Html.TextBoxFor(m => m.DiscountAmount, new { @class = "form-control", type = "number", min = "0", step = "1", Value = (Model != null && Model.DiscountAmount.HasValue ? Model.DiscountAmount.Value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) : "") })
                             @Html.ValidationMessageFor(m => m.DiscountAmount, "", new { @class = "text-danger" })
                             <small class="text-muted">Nhập số tiền (VNĐ)</small>
                         </div>
@@ -78,7 +71,7 @@
                     <div class="col-md-6">
                         <div class="mb-3">
                             @Html.LabelFor(m => m.MinimumOrderAmount, new { @class = "form-label" })
-                            @Html.TextBoxFor(m => m.MinimumOrderAmount, new { @class = "form-control", type = "number", min = "0", step = "1000" })
+                            @Html.TextBoxFor(m => m.MinimumOrderAmount, new { @class = "form-control", type = "number", min = "0", step = "1", Value = (Model != null && Model.MinimumOrderAmount.HasValue ? Model.MinimumOrderAmount.Value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) : "") })
                             @Html.ValidationMessageFor(m => m.MinimumOrderAmount, "", new { @class = "text-danger" })
                             <small class="text-muted">Đơn hàng tối thiểu để áp dụng (VNĐ)</small>
                         </div>
@@ -86,7 +79,7 @@
                     <div class="col-md-6">
                         <div class="mb-3">
                             @Html.LabelFor(m => m.MaximumDiscountAmount, new { @class = "form-label" })
-                            @Html.TextBoxFor(m => m.MaximumDiscountAmount, new { @class = "form-control", type = "number", min = "0", step = "1000" })
+                            @Html.TextBoxFor(m => m.MaximumDiscountAmount, new { @class = "form-control", type = "number", min = "0", step = "1", Value = (Model != null && Model.MaximumDiscountAmount.HasValue ? Model.MaximumDiscountAmount.Value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) : "") })
                             @Html.ValidationMessageFor(m => m.MaximumDiscountAmount, "", new { @class = "text-danger" })
                             <small class="text-muted">Giảm tối đa (VNĐ)</small>
                         </div>
@@ -97,14 +90,14 @@
                     <div class="col-md-6">
                         <div class="mb-3">
                             @Html.LabelFor(m => m.StartDate, new { @class = "form-label" })
-                            @Html.TextBoxFor(m => m.StartDate, new { @class = "form-control", type = "datetime-local", required = "required" })
+                            @Html.TextBoxFor(m => m.StartDate, "{0:yyyy-MM-ddTHH:mm}", new { @class = "form-control", type = "datetime-local", required = "required", Value = (Model != null && Model.StartDate > DateTime.MinValue ? Model.StartDate.ToString("yyyy-MM-ddTHH:mm") : "") })
                             @Html.ValidationMessageFor(m => m.StartDate, "", new { @class = "text-danger" })
                         </div>
                     </div>
                     <div class="col-md-6">
                         <div class="mb-3">
                             @Html.LabelFor(m => m.EndDate, new { @class = "form-label" })
-                            @Html.TextBoxFor(m => m.EndDate, new { @class = "form-control", type = "datetime-local", required = "required" })
+                            @Html.TextBoxFor(m => m.EndDate, "{0:yyyy-MM-ddTHH:mm}", new { @class = "form-control", type = "datetime-local", required = "required", Value = (Model != null && Model.EndDate > DateTime.MinValue ? Model.EndDate.ToString("yyyy-MM-ddTHH:mm") : "") })
                             @Html.ValidationMessageFor(m => m.EndDate, "", new { @class = "text-danger" })
                         </div>
                     </div>
@@ -122,8 +115,8 @@
                     <div class="col-md-6">
                         <div class="mb-3">
                             <div class="form-check mt-4">
-                                @Html.CheckBoxFor(m => m.IsActive, new { @class = "form-check-input", @checked = "checked" })
-                                @Html.LabelFor(m => m.IsActive, new { @class = "form-check-label" })
+                                @Html.CheckBox("IsActive", Model == null || Model.IsActive, new { @class = "form-check-input", id = "IsActive" })
+                                @Html.LabelFor(m => m.IsActive, new { @class = "form-check-label", @for = "IsActive" })
                             </div>
                         </div>
                     </div>
@@ -144,49 +137,54 @@
     }
 </div>
 
+@section scripts {
 <script>
-    // Set default datetime values and toggle discount fields
+    function toLocalDateTimeInput(d) {
+        const pad = n => String(n).padStart(2, '0');
+        return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+    }
+
+    // Set default datetime values (local timezone) and toggle discount fields
     document.addEventListener('DOMContentLoaded', function() {
         const now = new Date();
         const startDate = document.getElementById('StartDate');
         const endDate = document.getElementById('EndDate');
-        
+
         if (startDate && !startDate.value) {
-            startDate.value = now.toISOString().slice(0, 16);
+            startDate.value = toLocalDateTimeInput(now);
         }
         if (endDate && !endDate.value) {
             const tomorrow = new Date(now);
             tomorrow.setDate(tomorrow.getDate() + 1);
-            endDate.value = tomorrow.toISOString().slice(0, 16);
+            endDate.value = toLocalDateTimeInput(tomorrow);
         }
 
-        // Toggle discount fields based on promotion type
         const promotionType = document.getElementById('PromotionType');
         const discountPercentage = document.getElementById('DiscountPercentage');
         const discountAmount = document.getElementById('DiscountAmount');
-        const percentageField = discountPercentage?.closest('.mb-3');
-        const amountField = discountAmount?.closest('.mb-3');
+        const percentageCol = discountPercentage ? discountPercentage.closest('.col-md-6') : null;
+        const amountCol = discountAmount ? discountAmount.closest('.col-md-6') : null;
 
         function toggleDiscountFields() {
-            if (!promotionType || !percentageField || !amountField) return;
+            if (!promotionType || !percentageCol || !amountCol) return;
 
             const type = promotionType.value;
             if (type === 'Percentage') {
-                percentageField.style.display = 'block';
-                amountField.style.display = 'none';
+                percentageCol.style.display = '';
+                amountCol.style.display = 'none';
                 if (discountAmount) discountAmount.value = '';
             } else if (type === 'FixedAmount') {
-                percentageField.style.display = 'none';
-                amountField.style.display = 'block';
+                percentageCol.style.display = 'none';
+                amountCol.style.display = '';
                 if (discountPercentage) discountPercentage.value = '';
             } else if (type === 'FreeShipping') {
-                percentageField.style.display = 'none';
-                amountField.style.display = 'none';
+                percentageCol.style.display = 'none';
+                amountCol.style.display = 'none';
                 if (discountPercentage) discountPercentage.value = '';
                 if (discountAmount) discountAmount.value = '';
             } else {
-                percentageField.style.display = 'block';
-                amountField.style.display = 'block';
+                percentageCol.style.display = '';
+                amountCol.style.display = '';
             }
         }
 
@@ -196,4 +194,5 @@
         }
     });
 </script>
+}
 

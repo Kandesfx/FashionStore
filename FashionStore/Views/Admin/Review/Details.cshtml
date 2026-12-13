@@ -25,14 +25,6 @@
         </a>
     </div>
 
-    @if (TempData["SuccessMessage"] != null)
-    {
-        <div class="alert alert-success alert-dismissible fade show" role="alert">
-            <i class="fas fa-check-circle me-2"></i>@TempData["SuccessMessage"]
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        </div>
-    }
-
     <div class="row">
         <div class="col-md-8">
             <!-- Review Information -->
@@ -130,9 +122,11 @@
                             <div class="d-flex flex-wrap gap-2 mt-2">
                                 @foreach (var image in review.ReviewImages)
                                 {
-                                    <img src="@image.ImageUrl" alt="Review image" 
-                                         style="width: 100px; height: 100px; object-fit: cover; border-radius: 8px; cursor: pointer;"
-                                         onclick="window.open('@image.ImageUrl', '_blank')" />
+                                    <a href="@image.ImageUrl" target="_blank" rel="noopener noreferrer" title="Xem ảnh kích thước đầy đủ">
+                                        <img src="@image.ImageUrl" alt="Ảnh đánh giá"
+                                             style="width: 100px; height: 100px; object-fit: cover; border-radius: 8px;"
+                                             onerror="this.onerror=null;this.src='/Image/default-product.jpg';" />
+                                    </a>
                                 }
                             </div>
                         </div>
@@ -239,38 +233,41 @@
                                             {
                                                 <span class="badge bg-primary ms-2">Admin</span>
                                             }
+                                            @{
+                                                string cmtStLabel = comment.Status == "Approved" ? "Đã duyệt" : (comment.Status == "Rejected" ? "Đã từ chối" : "Chờ duyệt");
+                                            }
                                             <span class="badge ms-2 @(comment.Status == "Approved" ? "bg-success" : comment.Status == "Rejected" ? "bg-danger" : "bg-warning")">
-                                                @comment.Status
+                                                @cmtStLabel
                                             </span>
                                         </div>
                                         <small class="text-muted">@comment.CreatedDate.ToString("dd/MM/yyyy HH:mm")</small>
                                         <p class="mb-2 mt-2">@comment.CommentText</p>
                                     </div>
-                                    <div class="btn-group btn-group-sm">
+                                    <div class="action-buttons">
                                         @if (comment.Status != "Approved")
                                         {
-                                            <form method="post" action="@Url.Action("ApproveComment", new { commentId = comment.Id, reviewId = review.Id })" style="display: inline;">
+                                            <form method="post" action="@Url.Action("ApproveComment", new { commentId = comment.Id, reviewId = review.Id })" class="d-inline">
                                                 @Html.AntiForgeryToken()
-                                                <button type="submit" class="btn btn-success btn-sm" title="Duyệt">
+                                                <button type="submit" class="btn btn-success btn-sm" title="Duyệt" aria-label="Duyệt">
                                                     <i class="fas fa-check"></i>
                                                 </button>
                                             </form>
                                         }
                                         @if (comment.Status != "Rejected")
                                         {
-                                            <form method="post" action="@Url.Action("RejectComment", new { commentId = comment.Id, reviewId = review.Id })" style="display: inline;">
+                                            <form method="post" action="@Url.Action("RejectComment", new { commentId = comment.Id, reviewId = review.Id })" class="d-inline">
                                                 @Html.AntiForgeryToken()
                                                 <input type="hidden" name="reason" value="Không phù hợp" />
-                                                <button type="submit" class="btn btn-warning btn-sm" title="Từ chối">
+                                                <button type="submit" class="btn btn-warning btn-sm" title="Từ chối" aria-label="Từ chối">
                                                     <i class="fas fa-times"></i>
                                                 </button>
                                             </form>
                                         }
-                                        <form method="post" action="@Url.Action("DeleteComment", new { commentId = comment.Id, reviewId = review.Id })" 
-                                              style="display: inline;"
+                                        <form method="post" action="@Url.Action("DeleteComment", new { commentId = comment.Id, reviewId = review.Id })"
+                                              class="d-inline"
                                               onsubmit="return confirm('Bạn có chắc muốn xóa bình luận này?');">
                                             @Html.AntiForgeryToken()
-                                            <button type="submit" class="btn btn-danger btn-sm" title="Xóa">
+                                            <button type="submit" class="btn btn-danger btn-sm" title="Xóa" aria-label="Xóa">
                                                 <i class="fas fa-trash"></i>
                                             </button>
                                         </form>
@@ -299,12 +296,25 @@
                     <div class="card-body">
                         @foreach (var report in ViewBag.Reports)
                         {
+                            string repTypeLabel = report.ReportType;
+                            if (repTypeLabel == "Spam") { repTypeLabel = "Spam / Quảng cáo"; }
+                            else if (repTypeLabel == "Inappropriate") { repTypeLabel = "Nội dung không phù hợp"; }
+                            else if (repTypeLabel == "Offensive") { repTypeLabel = "Ngôn từ xúc phạm"; }
+                            else if (repTypeLabel == "Fake") { repTypeLabel = "Đánh giá giả mạo"; }
+                            else if (repTypeLabel == "Other") { repTypeLabel = "Khác"; }
+
+                            string repStLabel = report.Status;
+                            string repStBadge = "bg-secondary";
+                            if (repStLabel == "Pending") { repStLabel = "Chờ xử lý"; repStBadge = "bg-warning"; }
+                            else if (repStLabel == "Reviewed") { repStLabel = "Đã xem"; repStBadge = "bg-info"; }
+                            else if (repStLabel == "Resolved") { repStLabel = "Đã xử lý"; repStBadge = "bg-success"; }
+                            else if (repStLabel == "Dismissed") { repStLabel = "Đã bỏ qua"; repStBadge = "bg-secondary"; }
                             <div class="border-bottom pb-2 mb-2">
-                                <div class="d-flex justify-content-between">
+                                <div class="d-flex justify-content-between align-items-start gap-2">
                                     <div>
-                                        <strong>@report.ReportType</strong>
+                                        <strong>@repTypeLabel</strong>
                                         <br />
-                                        <small class="text-muted">Bởi: @(report.User?.Username ?? "N/A") - @report.CreatedDate.ToString("dd/MM/yyyy HH:mm")</small>
+                                        <small class="text-muted">Bởi: @(report.User?.Username ?? "-") - @report.CreatedDate.ToString("dd/MM/yyyy HH:mm")</small>
                                         <br />
                                         <small><strong>Lý do:</strong> @report.Reason</small>
                                         @if (!string.IsNullOrEmpty(report.Description))
@@ -313,8 +323,8 @@
                                             <small>@report.Description</small>
                                         }
                                     </div>
-                                    <span class="badge @(report.Status == "Pending" ? "bg-warning" : report.Status == "Resolved" ? "bg-success" : "bg-secondary")">
-                                        @report.Status
+                                    <span class="badge @repStBadge">
+                                        @repStLabel
                                     </span>
                                 </div>
                             </div>
@@ -353,14 +363,13 @@
                                 <label class="form-label">Lý do từ chối:</label>
                                 <textarea name="reason" class="form-control form-control-sm" rows="2" required></textarea>
                             </div>
-                            <button type="submit" class="btn btn-danger w-100" 
+                            <button type="submit" class="btn btn-danger w-100"
                                     onclick="return confirm('Bạn có chắc muốn từ chối đánh giá này?');">
                                 <i class="fas fa-times me-1"></i>Từ chối đánh giá
                             </button>
                         </form>
+                        <hr />
                     }
-
-                    <hr />
 
                     <form method="post" action="@Url.Action("Delete", new { id = review.Id })" 
                           onsubmit="return confirm('Bạn có chắc muốn xóa đánh giá này?');">

@@ -13,7 +13,7 @@
         </a>
     </div>
 
-    <div class="table-responsive p-3">
+    <div class="table-responsive">
         <table class="table table-hover align-middle">
             <thead>
                 <tr>
@@ -50,14 +50,17 @@
                                     <span class="badge bg-secondary">Đang ẩn</span>
                                 }
                             </td>
-                            <td class="text-end">
-                                <a href="@Url.Action("Edit", "AdminBrand", new { id = item.Id })" class="btn btn-sm btn-outline-primary">
+                            <td class="text-end text-nowrap">
+                                <a href="@Url.Action("Edit", "AdminBrand", new { id = item.Id })" class="btn btn-sm btn-outline-primary" title="Sửa thương hiệu" aria-label="Sửa thương hiệu">
                                     <i class="fas fa-edit"></i>
                                 </a>
-                                @using (Html.BeginForm("Delete", "AdminBrand", new { id = item.Id }, FormMethod.Post, new { @class = "d-inline", onsubmit = "return confirm('Bạn có chắc muốn ẩn thương hiệu này?');" }))
+                                @if (item.IsActive)
                                 {
-                                    @Html.AntiForgeryToken()
-                                    <button type="submit" class="btn btn-sm btn-outline-danger"><i class="fas fa-trash"></i></button>
+                                    using (Html.BeginForm("Delete", "AdminBrand", new { id = item.Id }, FormMethod.Post, new { @class = "d-inline", onsubmit = "return confirm('Bạn có chắc muốn ẩn thương hiệu này?');" }))
+                                    {
+                                        @Html.AntiForgeryToken()
+                                        <button type="submit" class="btn btn-sm btn-outline-danger" title="Ẩn thương hiệu" aria-label="Ẩn thương hiệu"><i class="fas fa-trash"></i></button>
+                                    }
                                 }
                             </td>
                         </tr>

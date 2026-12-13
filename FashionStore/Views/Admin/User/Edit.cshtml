@@ -27,7 +27,7 @@
                 <div class="mb-3">
                     @Html.LabelFor(m => m.Username, new { @class = "form-label" })
                     @Html.TextBoxFor(m => m.Username, new { @class = "form-control", @readonly = "readonly" })
-                    <small class="form-text text-muted">Username không thể thay đổi</small>
+                    <small class="form-text text-muted">Tên đăng nhập không thể thay đổi</small>
                 </div>
             </div>
             <div class="col-md-6">
@@ -95,8 +95,4 @@
         </div>
     }
 </div>
-
-@section scripts {
-    @Scripts.Render("~/bundles/jqueryval")
-}
 

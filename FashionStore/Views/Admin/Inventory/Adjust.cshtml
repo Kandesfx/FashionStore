@@ -13,14 +13,6 @@
         </a>
     </div>
 
-    @if (TempData["ErrorMessage"] != null)
-    {
-        <div class="alert alert-danger alert-dismissible fade show" role="alert">
-            <i class="fas fa-exclamation-circle me-2"></i>@TempData["ErrorMessage"]
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        </div>
-    }
-
     @using (Html.BeginForm("Adjust", "AdminInventory", FormMethod.Post))
     {
         @Html.AntiForgeryToken()
@@ -41,7 +33,7 @@
 
                 <div class="mb-3">
                     <label class="form-label">Số lượng điều chỉnh <span class="text-danger">*</span></label>
-                    <input type="number" name="quantity" class="form-control" required />
+                    <input type="number" name="quantity" class="form-control" placeholder="VD: +10 hoặc -5" required />
                     <small class="text-muted">
                         <strong>Dương (+):</strong> Tăng tồn kho<br />
                         <strong>Âm (-):</strong> Giảm tồn kho
@@ -72,6 +64,7 @@
     }
 </div>
 
+@section scripts {
 <script>
     document.addEventListener('DOMContentLoaded', function() {
         const productSelect = document.getElementById('productSelect');
@@ -82,7 +75,7 @@
                 const productId = this.value;
                 if (productId) {
                     currentStock.value = 'Đang tải...';
-                    
+
                     $.ajax({
                         url: '@Url.Action("GetProductStock", "AdminInventory")',
                         type: 'GET',
@@ -105,4 +98,5 @@
         }
     });
 </script>
+}
 

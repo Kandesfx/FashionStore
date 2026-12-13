@@ -3,6 +3,7 @@
     ViewBag.Title = "Chi tiết phiếu nhập kho";
     Layout = "~/Views/Shared/_AdminLayout.cshtml";
     var badgeClass = Model.Status == "Completed" ? "bg-success" : (Model.Status == "Cancelled" ? "bg-danger" : "bg-warning text-dark");
+    var statusLabel = Model.Status == "Completed" ? "Hoàn tất" : (Model.Status == "Cancelled" ? "Đã hủy" : (Model.Status == "Draft" ? "Nháp" : Model.Status));
 }
 
 <div class="admin-card">
@@ -14,12 +15,12 @@
     <div class="p-4">
         <div class="row mb-4">
             <div class="col-md-6">
-                <p class="mb-1"><strong>Nhà cung cấp:</strong> @(Model.Supplier?.SupplierName ?? "-") (@(Model.Supplier?.SupplierCode ?? ""))</p>
+                <p class="mb-1"><strong>Nhà cung cấp:</strong> @(Model.Supplier?.SupplierName ?? "-")@(!string.IsNullOrWhiteSpace(Model.Supplier?.SupplierCode) ? $" ({Model.Supplier.SupplierCode})" : "")</p>
                 <p class="mb-1"><strong>Ngày nhập:</strong> @Model.ReceiptDate.ToString("dd/MM/yyyy HH:mm")</p>
                 <p class="mb-0"><strong>Người lập:</strong> @(Model.ReceivedBy?.FullName ?? "-")</p>
             </div>
             <div class="col-md-6 text-md-end">
-                <p class="mb-1"><strong>Trạng thái:</strong> <span class="badge @badgeClass">@Model.Status</span></p>
+                <p class="mb-1"><strong>Trạng thái:</strong> <span class="badge @badgeClass">@statusLabel</span></p>
                 <p class="mb-1"><strong>Tổng giá trị:</strong> <span class="text-danger fs-5 fw-bold">@Model.TotalAmount.ToString("N0") đ</span></p>
                 <p class="mb-0 text-muted">@(Model.Notes ?? "")</p>
             </div>
@@ -27,13 +28,13 @@
 
         @if (Model.Status == "Draft")
         {
-            <div class="mb-3 d-flex gap-2">
-                @using (Html.BeginForm("Complete", "AdminStockReceipt", new { id = Model.Id }, FormMethod.Post))
+            <div class="mb-3 d-flex flex-wrap gap-2">
+                @using (Html.BeginForm("Complete", "AdminStockReceipt", new { id = Model.Id }, FormMethod.Post, new { onsubmit = "return confirm('Xác nhận hoàn tất và cộng tồn kho cho phiếu nhập này?');" }))
                 {
                     @Html.AntiForgeryToken()
-                    <button type="submit" class="btn btn-success btn-sm"><i class="fas fa-check me-1"></i>Hoàn tất & Nhập kho</button>
+                    <button type="submit" class="btn btn-success btn-sm"><i class="fas fa-check me-1"></i>Hoàn tất &amp; Nhập kho</button>
                 }
-                @using (Html.BeginForm("Cancel", "AdminStockReceipt", new { id = Model.Id }, FormMethod.Post))
+                @using (Html.BeginForm("Cancel", "AdminStockReceipt", new { id = Model.Id }, FormMethod.Post, new { onsubmit = "return confirm('Bạn có chắc muốn hủy phiếu nhập kho này?');" }))
                 {
                     @Html.AntiForgeryToken()
                     <button type="submit" class="btn btn-outline-danger btn-sm"><i class="fas fa-times me-1"></i>Hủy phiếu</button>
@@ -41,31 +42,36 @@
             </div>
         }
 
-        <table class="table table-bordered align-middle">
-            <thead class="table-light">
-                <tr>
-                    <th>Sản phẩm</th>
-                    <th>Biến thể</th>
-                    <th class="text-end">Số lượng</th>
-                    <th class="text-end">Đơn giá nhập</th>
-                    <th class="text-end">Thành tiền</th>
-                </tr>
-            </thead>
-            <tbody>
-                @if (Model.Details != null)
-                {
-                    foreach (var d in Model.Details)
+        <div class="table-responsive">
+            <table class="table table-bordered align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>Sản phẩm</th>
+                        <th>Biến thể</th>
+                        <th class="text-end">Số lượng</th>
+                        <th class="text-end">Đơn giá nhập</th>
+                        <th class="text-end">Thành tiền</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.Details != null)
                     {
-                        <tr>
-                            <td>@(d.Product?.ProductName ?? $"SP #{d.ProductId}")</td>
-                            <td>@(d.ProductVariant != null ? $"{d.ProductVariant.Size} / {d.ProductVariant.Color}" : "-")</td>
-                            <td class="text-end">@d.Quantity</td>
-                            <td class="text-end">@d.UnitCost.ToString("N0") đ</td>
-                            <td class="text-end"><strong>@d.SubTotal.ToString("N0") đ</strong></td>
-                        </tr>
+                        foreach (var d in Model.Details)
+                        {
+                            var variantText = d.ProductVariant != null
+                                ? string.Join(" / ", new[] { d.ProductVariant.Size, d.ProductVariant.Color }.Where(x => !string.IsNullOrWhiteSpace(x)))
+                                : "";
+                            <tr>
+                                <td>@(d.Product?.ProductName ?? $"SP #{d.ProductId}")</td>
+                                <td>@(string.IsNullOrWhiteSpace(variantText) ? "-" : variantText)</td>
+                                <td class="text-end">@d.Quantity</td>
+                                <td class="text-end">@d.UnitCost.ToString("N0") đ</td>
+                                <td class="text-end"><strong>@d.SubTotal.ToString("N0") đ</strong></td>
+                            </tr>
+                        }
                     }
-                }
-            </tbody>
-        </table>
+                </tbody>
+            </table>
+        </div>
     </div>
 </div>

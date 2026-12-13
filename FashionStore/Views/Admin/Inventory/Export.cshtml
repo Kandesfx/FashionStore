@@ -13,14 +13,6 @@
         </a>
     </div>
 
-    @if (TempData["ErrorMessage"] != null)
-    {
-        <div class="alert alert-danger alert-dismissible fade show" role="alert">
-            <i class="fas fa-exclamation-circle me-2"></i>@TempData["ErrorMessage"]
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        </div>
-    }
-
     @using (Html.BeginForm("Export", "AdminInventory", FormMethod.Post))
     {
         @Html.AntiForgeryToken()
@@ -68,58 +60,79 @@
     }
 </div>
 
+@section scripts {
 <script>
     document.addEventListener('DOMContentLoaded', function() {
         const productSelect = document.getElementById('productSelect');
         const currentStock = document.getElementById('currentStock');
         const quantityInput = document.getElementById('quantityInput');
 
+        function validateQuantity() {
+            if (!quantityInput) return;
+            const maxAttr = quantityInput.getAttribute('max');
+            if (maxAttr === null || maxAttr === '') {
+                quantityInput.setCustomValidity('');
+                return;
+            }
+            const maxStock = parseInt(maxAttr, 10);
+            const quantity = parseInt(quantityInput.value || '0', 10);
+            if (!isNaN(maxStock) && quantity > maxStock) {
+                quantityInput.setCustomValidity('Số lượng xuất không được vượt quá tồn kho hiện tại (' + maxStock + ')');
+            } else {
+                quantityInput.setCustomValidity('');
+            }
+        }
+
         if (productSelect && currentStock) {
             productSelect.addEventListener('change', function() {
                 const productId = this.value;
+                if (quantityInput) {
+                    quantityInput.setCustomValidity('');
+                }
                 if (productId) {
                     currentStock.value = 'Đang tải...';
-                    
-                    // Get current stock via AJAX
+
                     $.ajax({
                         url: '@Url.Action("GetProductStock", "AdminInventory")',
                         type: 'GET',
                         data: { productId: productId },
                         success: function(response) {
-                            if (response && response.stock !== undefined) {
+                            if (response && response.success && response.stock !== undefined) {
                                 currentStock.value = response.stock + ' sản phẩm';
                                 if (quantityInput) {
                                     quantityInput.setAttribute('max', response.stock);
+                                    validateQuantity();
                                 }
                             } else {
                                 currentStock.value = 'Không xác định';
+                                if (quantityInput) {
+                                    quantityInput.removeAttribute('max');
+                                    validateQuantity();
+                                }
                             }
                         },
                         error: function() {
                             currentStock.value = 'Lỗi khi tải dữ liệu';
+                            if (quantityInput) {
+                                quantityInput.removeAttribute('max');
+                                validateQuantity();
+                            }
                         }
                     });
                 } else {
                     currentStock.value = '';
                     if (quantityInput) {
                         quantityInput.removeAttribute('max');
+                        validateQuantity();
                     }
                 }
             });
 
-            // Validate quantity on input
             if (quantityInput) {
-                quantityInput.addEventListener('input', function() {
-                    const maxStock = parseInt(this.getAttribute('max') || '999999');
-                    const quantity = parseInt(this.value || '0');
-                    if (quantity > maxStock) {
-                        this.setCustomValidity('Số lượng xuất không được vượt quá tồn kho hiện tại (' + maxStock + ')');
-                    } else {
-                        this.setCustomValidity('');
-                    }
-                });
+                quantityInput.addEventListener('input', validateQuantity);
             }
         }
     });
 </script>
+}
 

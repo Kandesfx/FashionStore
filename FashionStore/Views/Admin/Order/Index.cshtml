@@ -142,56 +142,59 @@
 
 @section scripts {
 <script>
-$(document).ready(function() {
-    $('.status-select').on('change', function() {
-        var orderId = $(this).data('order-id');
-        var orderCode = $(this).data('order-code') || orderId;
-        var status = $(this).val();
-        var selectElement = $(this);
-        
-        if (confirm('Bạn có chắc muốn cập nhật trạng thái đơn hàng #' + orderCode + '?')) {
-            selectElement.prop('disabled', true);
-            
-            $.ajax({
-                url: '@Url.Action("UpdateStatus", "AdminOrder")',
-                type: 'POST',
-                data: {
-                    __RequestVerificationToken: $('#adminOrderAntiForgery input[name="__RequestVerificationToken"]').val(),
-                    orderId: orderId,
-                    status: status
-                },
-                success: function(response) {
-                    if (response.success) {
-                        // Show success message
-                        var alertHtml = '<div class="alert alert-success alert-dismissible fade show" role="alert">' +
-                            '<i class="fas fa-check-circle me-2"></i>Cập nhật trạng thái thành công' +
-                            '<button type="button" class="btn-close" data-bs-dismiss="alert"></button>' +
-                            '</div>';
-                        $('.admin-content').prepend(alertHtml);
-                        
-                        // Auto-hide after 3 seconds
-                        setTimeout(function() {
-                            $('.alert-success').fadeOut();
-                        }, 3000);
-                    } else {
-                        alert('Lỗi: ' + response.message);
-                        location.reload();
-                    }
-                },
-                error: function() {
-                    alert('Có lỗi xảy ra khi cập nhật trạng thái');
-                    location.reload();
-                },
-                complete: function() {
-                    selectElement.prop('disabled', false);
+        $(document).ready(function () {
+            $('.status-select').each(function () {
+                $(this).data('prev', $(this).val());
+            });
+
+            $('.status-select').on('change', function () {
+                var selectElement = $(this);
+                var prevVal = selectElement.data('prev');
+                var orderId = selectElement.data('order-id');
+                var orderCode = selectElement.data('order-code') || orderId;
+                var status = selectElement.val();
+
+                if (confirm('Bạn có chắc muốn cập nhật trạng thái đơn hàng #' + orderCode + '?')) {
+                    selectElement.prop('disabled', true);
+
+                    $.ajax({
+                        url: '@Url.Action("UpdateStatus", "AdminOrder")',
+                        type: 'POST',
+                        data: {
+                            __RequestVerificationToken: $('#adminOrderAntiForgery input[name="__RequestVerificationToken"]').val(),
+                            orderId: orderId,
+                            status: status
+                        },
+                        success: function (response) {
+                            if (response.success) {
+                                selectElement.data('prev', status);
+                                var alertEl = $('<div class="alert alert-success alert-dismissible fade show" role="alert">' +
+                                    '<i class="fas fa-check-circle me-2"></i>Cập nhật trạng thái thành công' +
+                                    '<button type="button" class="btn-close" data-bs-dismiss="alert"></button>' +
+                                    '</div>');
+                                $('.admin-content').prepend(alertEl);
+
+                                setTimeout(function () {
+                                    alertEl.fadeOut(300, function () { $(this).remove(); });
+                                }, 3000);
+                            } else {
+                                alert('Lỗi: ' + response.message);
+                                selectElement.val(prevVal);
+                            }
+                        },
+                        error: function () {
+                            alert('Có lỗi xảy ra khi cập nhật trạng thái');
+                            selectElement.val(prevVal);
+                        },
+                        complete: function () {
+                            selectElement.prop('disabled', false);
+                        }
+                    });
+                } else {
+                    selectElement.val(prevVal);
                 }
             });
-        } else {
-            // Reset to previous value if cancelled
-            location.reload();
-        }
-    });
-});
+        });
 </script>
 }
 

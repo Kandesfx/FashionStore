@@ -33,14 +33,17 @@
             <div class="col-md-4">
                 @Html.LabelFor(m => m.ContactName, new { @class = "form-label" })
                 @Html.TextBoxFor(m => m.ContactName, new { @class = "form-control" })
+                @Html.ValidationMessageFor(m => m.ContactName, "", new { @class = "text-danger" })
             </div>
             <div class="col-md-4">
                 @Html.LabelFor(m => m.Phone, new { @class = "form-label" })
                 @Html.TextBoxFor(m => m.Phone, new { @class = "form-control" })
+                @Html.ValidationMessageFor(m => m.Phone, "", new { @class = "text-danger" })
             </div>
             <div class="col-md-4">
                 @Html.LabelFor(m => m.Email, new { @class = "form-label" })
                 @Html.TextBoxFor(m => m.Email, new { @class = "form-control", type = "email" })
+                @Html.ValidationMessageFor(m => m.Email, "", new { @class = "text-danger" })
             </div>
         </div>
 
@@ -48,16 +51,19 @@
             <div class="col-md-8">
                 @Html.LabelFor(m => m.Address, new { @class = "form-label" })
                 @Html.TextBoxFor(m => m.Address, new { @class = "form-control" })
+                @Html.ValidationMessageFor(m => m.Address, "", new { @class = "text-danger" })
             </div>
             <div class="col-md-4">
                 @Html.LabelFor(m => m.TaxCode, new { @class = "form-label" })
                 @Html.TextBoxFor(m => m.TaxCode, new { @class = "form-control" })
+                @Html.ValidationMessageFor(m => m.TaxCode, "", new { @class = "text-danger" })
             </div>
         </div>
 
         <div class="mb-3">
             @Html.LabelFor(m => m.Notes, new { @class = "form-label" })
             @Html.TextAreaFor(m => m.Notes, new { @class = "form-control", rows = 2 })
+            @Html.ValidationMessageFor(m => m.Notes, "", new { @class = "text-danger" })
         </div>
 
         <div class="form-check form-switch mb-3">

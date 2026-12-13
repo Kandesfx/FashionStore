@@ -48,7 +48,7 @@ namespace FashionStore.Controllers.Admin
 
             var statistics = _orderService.GetOrderStatistics();
             var allOrders = _orderService.GetAll().ToList();
-            var recentOrders = _orderService.GetOrdersByStatus("Pending").Take(10);
+            var recentOrders = allOrders.OrderByDescending(o => o.OrderDate).Take(10).ToList();
 
             var dashboardStats = new DashboardStatisticsViewModel
             {
@@ -90,7 +90,7 @@ namespace FashionStore.Controllers.Admin
                 // Promotion & Coupon Statistics
                 ActivePromotions = _promotionService.GetActivePromotions().Count(),
                 ActiveCoupons = _couponService.GetActiveCoupons().Count(),
-                CouponUsagesThisMonth = GetCouponUsagesThisMonth(thisMonthStart, now),
+                CouponUsagesThisMonth = GetCouponUsagesThisMonth(allOrders, thisMonthStart, now),
 
                 // Top Products
                 TopSellingProducts = _orderService.GetTopSellingProducts(5).ToList(),
@@ -115,11 +115,15 @@ namespace FashionStore.Controllers.Admin
             return allReviews.Average(r => (double)r.Rating);
         }
 
-        private int GetCouponUsagesThisMonth(DateTime startDate, DateTime endDate)
+        private int GetCouponUsagesThisMonth(System.Collections.Generic.List<FashionStore.Models.Entities.Order> allOrders, DateTime startDate, DateTime endDate)
         {
-            // This is a simplified version - you may need to implement a method in CouponService
-            // For now, return 0 or implement based on your CouponUsage entity
-            return 0; // TODO: Implement if CouponUsage has date tracking
+            if (allOrders == null)
+                return 0;
+
+            return allOrders.Count(o => o.OrderDate >= startDate
+                && o.OrderDate <= endDate
+                && !string.IsNullOrWhiteSpace(o.CouponCode)
+                && !string.Equals(o.Status, "Cancelled", StringComparison.OrdinalIgnoreCase));
         }
     }
 }

@@ -13,22 +13,6 @@
         </a>
     </div>
 
-    @if (TempData["SuccessMessage"] != null)
-    {
-        <div class="alert alert-success alert-dismissible fade show" role="alert">
-            <i class="fas fa-check-circle me-2"></i>@TempData["SuccessMessage"]
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        </div>
-    }
-
-    @if (TempData["ErrorMessage"] != null)
-    {
-        <div class="alert alert-danger alert-dismissible fade show" role="alert">
-            <i class="fas fa-exclamation-circle me-2"></i>@TempData["ErrorMessage"]
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        </div>
-    }
-
     @if (ViewBag.Promotions != null && ((System.Collections.Generic.IEnumerable<dynamic>)ViewBag.Promotions).Any())
     {
         <div class="table-wrapper">
@@ -49,9 +33,18 @@
                     @foreach (var promotion in ViewBag.Promotions)
                     {
                         var now = DateTime.Now;
-                        bool isActive = promotion.IsActive && promotion.StartDate <= now && promotion.EndDate >= now;
+                        bool isOutOfLimit = promotion.UsageLimit != null && promotion.UsedCount >= promotion.UsageLimit;
                         bool isExpired = promotion.EndDate < now;
-                        
+                        bool isActive = promotion.IsActive && !isExpired && !isOutOfLimit && promotion.StartDate <= now;
+                        string typeLabel = promotion.PromotionType;
+                        switch (typeLabel)
+                        {
+                            case "Percentage": typeLabel = "Giảm theo %"; break;
+                            case "FixedAmount": typeLabel = "Giảm cố định"; break;
+                            case "BuyXGetY": typeLabel = "Mua X tặng Y"; break;
+                            case "FreeShipping": typeLabel = "Miễn phí vận chuyển"; break;
+                        }
+
                         <tr>
                             <td><strong>#@promotion.Id</strong></td>
                             <td>
@@ -63,16 +56,24 @@
                                 }
                             </td>
                             <td>
-                                <span class="badge bg-info">@promotion.PromotionType</span>
+                                <span class="badge bg-info">@typeLabel</span>
                             </td>
                             <td>
-                                @if (promotion.DiscountPercentage != null)
+                                @if (promotion.PromotionType == "FreeShipping")
                                 {
-                                    <span class="text-success">@promotion.DiscountPercentage%</span>
+                                    <span class="text-info fw-semibold">Miễn phí vận chuyển</span>
+                                }
+                                else if (promotion.DiscountPercentage != null)
+                                {
+                                    <span class="text-success fw-semibold">@(((decimal)promotion.DiscountPercentage).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))%</span>
                                 }
                                 else if (promotion.DiscountAmount != null)
                                 {
-                                    <span class="text-success">@promotion.DiscountAmount.ToString("N0") đ</span>
+                                    <span class="text-success fw-semibold">@promotion.DiscountAmount.ToString("N0") đ</span>
+                                }
+                                else
+                                {
+                                    <span class="text-muted">-</span>
                                 }
                                 @if (promotion.MinimumOrderAmount != null)
                                 {
@@ -109,6 +110,12 @@
                                         <i class="fas fa-clock me-1"></i>Hết hạn
                                     </span>
                                 }
+                                else if (isOutOfLimit)
+                                {
+                                    <span class="badge bg-secondary">
+                                        <i class="fas fa-ban me-1"></i>Hết lượt
+                                    </span>
+                                }
                                 else if (!promotion.IsActive)
                                 {
                                     <span class="badge bg-warning">
@@ -123,19 +130,18 @@
                                 }
                             </td>
                             <td>
-                                <div class="btn-group btn-group-sm">
-                                    <a href="@Url.Action("Details", new { id = promotion.Id })" 
-                                       class="btn btn-info" title="Xem chi tiết">
+                                <div class="action-buttons">
+                                    <a href="@Url.Action("Details", new { id = promotion.Id })"
+                                       class="btn btn-sm btn-info" title="Xem chi tiết" aria-label="Xem chi tiết">
                                         <i class="fas fa-eye"></i>
                                     </a>
-                                    <a href="@Url.Action("Edit", new { id = promotion.Id })" 
-                                       class="btn btn-warning" title="Sửa">
+                                    <a href="@Url.Action("Edit", new { id = promotion.Id })"
+                                       class="btn btn-sm btn-warning" title="Sửa" aria-label="Sửa">
                                         <i class="fas fa-edit"></i>
                                     </a>
-                                    <form method="post" action="@Url.Action("Delete", new { id = promotion.Id })" 
-                                          style="display: inline;" class="d-inline">
+                                    <form method="post" action="@Url.Action("Delete", new { id = promotion.Id })" class="d-inline">
                                         @Html.AntiForgeryToken()
-                                        <button type="submit" class="btn btn-danger" title="Xóa"
+                                        <button type="submit" class="btn btn-sm btn-danger" title="Xóa" aria-label="Xóa"
                                                 onclick="return confirm('Bạn có chắc muốn xóa khuyến mãi này?');">
                                             <i class="fas fa-trash"></i>
                                         </button>

@@ -18,7 +18,7 @@
             <p class="mb-0">
                 <strong>Ngưỡng cảnh báo:</strong> @ViewBag.Threshold sản phẩm
             </p>
-            <small class="text-muted">Các sản phẩm có tồn kho <= @ViewBag.Threshold sẽ được hiển thị ở đây</small>
+            <small class="text-muted">Các sản phẩm có tồn kho &le; @ViewBag.Threshold sẽ được hiển thị ở đây</small>
         </div>
     </div>
 
@@ -50,7 +50,7 @@
                             <td>
                                 @if (!string.IsNullOrEmpty(product.ImageUrl))
                                 {
-                                    <img src="@product.ImageUrl" alt="@product.ProductName" style="width: 50px; height: 50px; object-fit: cover; border-radius: 4px;" />
+                                    <img src="@product.ImageUrl" alt="@product.ProductName" style="width: 50px; height: 50px; object-fit: cover; border-radius: 4px;" onerror="this.onerror=null;this.src='/Image/default-product.jpg';" />
                                 }
                                 else
                                 {
@@ -63,7 +63,7 @@
                                 <strong>@product.ProductName</strong>
                             </td>
                             <td>
-                                @(product.Category?.CategoryName ?? "N/A")
+                                @(product.Category?.CategoryName ?? "-")
                             </td>
                             <td>
                                 @if (product.Stock <= 0)
@@ -79,11 +79,11 @@
                                 <strong>@product.Price.ToString("N0") đ</strong>
                             </td>
                             <td>
-                                <div class="btn-group btn-group-sm">
-                                    <a href="@Url.Action("Product", new { productId = product.Id })" class="btn btn-info" title="Xem lịch sử">
+                                <div class="action-buttons">
+                                    <a href="@Url.Action("Product", "AdminInventory", new { productId = product.Id })" class="btn btn-sm btn-info" title="Xem lịch sử" aria-label="Xem lịch sử">
                                         <i class="fas fa-history"></i>
                                     </a>
-                                    <a href="@Url.Action("Import", "AdminInventory", new { productId = product.Id })" class="btn btn-success" title="Nhập kho">
+                                    <a href="@Url.Action("Import", "AdminInventory", new { productId = product.Id })" class="btn btn-sm btn-success" title="Nhập kho" aria-label="Nhập kho">
                                         <i class="fas fa-plus"></i>
                                     </a>
                                 </div>
@@ -96,10 +96,10 @@
     }
     else
     {
-        <div class="text-center py-5">
-            <i class="fas fa-check-circle fa-3x text-success mb-3"></i>
-            <h5>Tất cả sản phẩm đều đủ tồn kho</h5>
-            <p class="text-muted">Không có sản phẩm nào ở mức tồn thấp.</p>
+        <div class="empty-state">
+            <i class="fas fa-check-circle text-success"></i>
+            <h4>Tất cả sản phẩm đều đủ tồn kho</h4>
+            <p>Không có sản phẩm nào ở mức tồn thấp.</p>
         </div>
     }
 </div>

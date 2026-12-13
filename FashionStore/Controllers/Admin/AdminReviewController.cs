@@ -194,23 +194,38 @@ namespace FashionStore.Controllers.Admin
                     return HttpNotFound();
                 }
 
+                var prodReviews = _reviewService.GetProductReviews(productId.Value, false).ToList();
                 ViewBag.Product = product;
                 ViewBag.AverageRating = _reviewService.GetAverageRating(productId.Value);
                 ViewBag.RatingDistribution = _reviewService.GetRatingDistribution(productId.Value);
-                ViewBag.TotalReviews = _reviewService.GetReviewCount(productId.Value);
+                ViewBag.TotalReviews = prodReviews.Count;
+                ViewBag.VerifiedPurchaseCount = prodReviews.Count(r => r.IsVerifiedPurchase);
+                ViewBag.ReviewsWithImagesCount = prodReviews.Count(r => r.ReviewImages != null && r.ReviewImages.Any());
             }
             else
             {
                 // Overall statistics
                 var allReviews = _reviewService.GetProductReviews(0, false).ToList();
-                ViewBag.TotalReviews = allReviews.Count();
+                ViewBag.TotalReviews = allReviews.Count;
                 ViewBag.PendingReviews = allReviews.Count(r => r.Status == "Pending");
                 ViewBag.ReportedReviews = allReviews.Count(r => r.Status == "Reported");
-                
-                // Calculate overall average rating
-                if (allReviews.Any())
+
+                var dist = new System.Collections.Generic.Dictionary<int, int>();
+                for (int star = 1; star <= 5; star++)
                 {
-                    ViewBag.AverageRating = allReviews.Where(r => r.Status == "Approved").Average(r => (double?)r.Rating) ?? 0.0;
+                    dist[star] = allReviews.Count(r => r.Rating == star);
+                }
+                ViewBag.RatingDistribution = dist;
+
+                // Calculate overall average rating
+                var approvedReviews = allReviews.Where(r => r.Status == "Approved").ToList();
+                if (approvedReviews.Any())
+                {
+                    ViewBag.AverageRating = approvedReviews.Average(r => (double)r.Rating);
+                }
+                else if (allReviews.Any())
+                {
+                    ViewBag.AverageRating = allReviews.Average(r => (double)r.Rating);
                 }
                 else
                 {

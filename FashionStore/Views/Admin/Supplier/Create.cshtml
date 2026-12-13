@@ -23,7 +23,7 @@
             </div>
             <div class="col-md-8">
                 @Html.LabelFor(m => m.SupplierName, new { @class = "form-label" })
-                @Html.TextBoxFor(m => m.SupplierName, new { @class = "form-control" })
+                @Html.TextBoxFor(m => m.SupplierName, new { @class = "form-control", placeholder = "VD: Công ty TNHH May Mặc Việt" })
                 @Html.ValidationMessageFor(m => m.SupplierName, "", new { @class = "text-danger" })
             </div>
         </div>
@@ -31,32 +31,38 @@
         <div class="row mb-3">
             <div class="col-md-4">
                 @Html.LabelFor(m => m.ContactName, new { @class = "form-label" })
-                @Html.TextBoxFor(m => m.ContactName, new { @class = "form-control" })
+                @Html.TextBoxFor(m => m.ContactName, new { @class = "form-control", placeholder = "Họ tên người liên hệ" })
+                @Html.ValidationMessageFor(m => m.ContactName, "", new { @class = "text-danger" })
             </div>
             <div class="col-md-4">
                 @Html.LabelFor(m => m.Phone, new { @class = "form-label" })
-                @Html.TextBoxFor(m => m.Phone, new { @class = "form-control" })
+                @Html.TextBoxFor(m => m.Phone, new { @class = "form-control", placeholder = "Số điện thoại" })
+                @Html.ValidationMessageFor(m => m.Phone, "", new { @class = "text-danger" })
             </div>
             <div class="col-md-4">
                 @Html.LabelFor(m => m.Email, new { @class = "form-label" })
-                @Html.TextBoxFor(m => m.Email, new { @class = "form-control", type = "email" })
+                @Html.TextBoxFor(m => m.Email, new { @class = "form-control", type = "email", placeholder = "email@nhacungcap.vn" })
+                @Html.ValidationMessageFor(m => m.Email, "", new { @class = "text-danger" })
             </div>
         </div>
 
         <div class="row mb-3">
             <div class="col-md-8">
                 @Html.LabelFor(m => m.Address, new { @class = "form-label" })
-                @Html.TextBoxFor(m => m.Address, new { @class = "form-control" })
+                @Html.TextBoxFor(m => m.Address, new { @class = "form-control", placeholder = "Địa chỉ trụ sở / kho" })
+                @Html.ValidationMessageFor(m => m.Address, "", new { @class = "text-danger" })
             </div>
             <div class="col-md-4">
                 @Html.LabelFor(m => m.TaxCode, new { @class = "form-label" })
-                @Html.TextBoxFor(m => m.TaxCode, new { @class = "form-control" })
+                @Html.TextBoxFor(m => m.TaxCode, new { @class = "form-control", placeholder = "Mã số thuế" })
+                @Html.ValidationMessageFor(m => m.TaxCode, "", new { @class = "text-danger" })
             </div>
         </div>
 
         <div class="mb-3">
             @Html.LabelFor(m => m.Notes, new { @class = "form-label" })
-            @Html.TextAreaFor(m => m.Notes, new { @class = "form-control", rows = 2 })
+            @Html.TextAreaFor(m => m.Notes, new { @class = "form-control", rows = 2, placeholder = "Ghi chú thêm..." })
+            @Html.ValidationMessageFor(m => m.Notes, "", new { @class = "text-danger" })
         </div>
 
         <div class="form-check form-switch mb-3">

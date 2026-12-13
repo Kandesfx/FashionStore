@@ -12,7 +12,7 @@
 <div class="mb-3 mt-3 p-3 border rounded bg-light">
     <div class="d-flex justify-content-between align-items-center mb-2">
         <label class="form-label mb-0 fw-semibold">
-            <i class="fas fa-images me-1"></i>Thư viện ảnh sản phẩm theo màu (ProductImage)
+            <i class="fas fa-images me-1"></i>Thư viện ảnh sản phẩm theo màu
         </label>
         <button type="button" class="btn btn-outline-primary btn-sm" onclick="addGalleryRow()">
             <i class="fas fa-plus me-1"></i>Thêm ảnh vào thư viện
@@ -24,7 +24,7 @@
                 <tr>
                     <th style="width: 34%">Đường dẫn ảnh</th>
                     <th style="width: 22%">Màu sắc (tùy chọn)</th>
-                    <th style="width: 24%">Mô tả ảnh (AltText)</th>
+                    <th style="width: 24%">Mô tả ảnh</th>
                     <th style="width: 10%" class="text-center">Ảnh chính</th>
                     <th style="width: 10%" class="text-center">Xóa</th>
                 </tr>
@@ -64,7 +64,7 @@
                             <input type="checkbox" name="GalleryImages[@i].IsPrimary" value="true" class="form-check-input gallery-primary-check" @(imgItem.IsPrimary ? "checked" : "") onclick="selectSinglePrimary(this)" />
                         </td>
                         <td class="text-center">
-                            <button type="button" class="btn btn-sm btn-danger" onclick="removeGalleryRow(this)"><i class="fas fa-trash"></i></button>
+                            <button type="button" class="btn btn-sm btn-danger" onclick="removeGalleryRow(this)" title="Xóa ảnh" aria-label="Xóa ảnh"><i class="fas fa-trash"></i></button>
                         </td>
                     </tr>
                 }
@@ -75,8 +75,8 @@
 </div>
 
 <script>
-    const galleryUrlOptionsHtml = `<option value="">-- Chọn ảnh --</option>@foreach (var u in allImages) { <text><option value="@u">@u</option></text> }`;
-    const galleryColorOptionsHtml = `<option value="">-- Chung --</option>@foreach (var c in colors) { <text><option value="@c.Id">@c.ColorName</option></text> }`;
+    const galleryUrlOptionsHtml = @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject("<option value=\"\">-- Chọn ảnh --</option>" + string.Join("", allImages.Select(u => $"<option value=\"{System.Web.HttpUtility.HtmlAttributeEncode(u)}\">{System.Web.HttpUtility.HtmlEncode(u)}</option>"))));
+    const galleryColorOptionsHtml = @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject("<option value=\"\">-- Chung --</option>" + string.Join("", colors.Select(c => $"<option value=\"{c.Id}\">{System.Web.HttpUtility.HtmlEncode(c.ColorName)}</option>"))));
 
     function addGalleryRow() {
         const tbody = document.querySelector('#galleryTable tbody');
@@ -87,7 +87,7 @@
             <td><select name="GalleryImages[${index}].ColorId" class="form-select form-select-sm">${galleryColorOptionsHtml}</select></td>
             <td><input type="text" name="GalleryImages[${index}].AltText" class="form-control form-control-sm" placeholder="Mô tả ảnh" /><input type="hidden" name="GalleryImages[${index}].DisplayOrder" value="${index + 1}" /></td>
             <td class="text-center"><input type="checkbox" name="GalleryImages[${index}].IsPrimary" value="true" class="form-check-input gallery-primary-check" onclick="selectSinglePrimary(this)" /></td>
-            <td class="text-center"><button type="button" class="btn btn-sm btn-danger" onclick="removeGalleryRow(this)"><i class="fas fa-trash"></i></button></td>
+            <td class="text-center"><button type="button" class="btn btn-sm btn-danger" onclick="removeGalleryRow(this)" title="Xóa ảnh" aria-label="Xóa ảnh"><i class="fas fa-trash"></i></button></td>
         `;
         tbody.appendChild(row);
     }

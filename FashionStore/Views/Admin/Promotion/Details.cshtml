@@ -14,7 +14,17 @@
 @{
     var promotion = ViewBag.Promotion;
     var now = DateTime.Now;
-    bool isActive = promotion.IsActive && promotion.StartDate <= now && promotion.EndDate >= now;
+    bool isOutOfLimit = promotion.UsageLimit != null && promotion.UsedCount >= promotion.UsageLimit;
+    bool isExpired = promotion.EndDate < now;
+    bool isActive = promotion.IsActive && !isExpired && !isOutOfLimit && promotion.StartDate <= now;
+    string typeLabel = promotion.PromotionType;
+    switch (typeLabel)
+    {
+        case "Percentage": typeLabel = "Giảm theo %"; break;
+        case "FixedAmount": typeLabel = "Giảm cố định"; break;
+        case "BuyXGetY": typeLabel = "Mua X tặng Y"; break;
+        case "FreeShipping": typeLabel = "Miễn phí vận chuyển"; break;
+    }
 }
 
 <div class="admin-card">
@@ -22,7 +32,7 @@
         <h5 class="card-title">
             <i class="fas fa-tag me-2"></i>Chi tiết khuyến mãi #@promotion.Id
         </h5>
-        <div>
+        <div class="d-flex gap-2">
             <a href="@Url.Action("Edit", new { id = promotion.Id })" class="btn btn-warning">
                 <i class="fas fa-edit me-1"></i>Sửa
             </a>
@@ -46,7 +56,7 @@
                         </div>
                         <div class="col-md-6">
                             <strong>Loại:</strong><br />
-                            <span class="badge bg-info fs-6">@promotion.PromotionType</span>
+                            <span class="badge bg-info fs-6">@typeLabel</span>
                         </div>
                     </div>
 
@@ -61,24 +71,39 @@
                     <div class="row mb-3">
                         <div class="col-md-6">
                             <strong>Giảm giá:</strong><br />
-                            @if (promotion.DiscountPercentage.HasValue)
+                            @if (promotion.PromotionType == "FreeShipping")
                             {
-                                <span class="text-success fs-4">@promotion.DiscountPercentage%</span>
+                                <span class="text-info fs-5 fw-semibold">Miễn phí vận chuyển</span>
+                            }
+                            else if (promotion.DiscountPercentage.HasValue)
+                            {
+                                <span class="text-success fs-4">@promotion.DiscountPercentage.Value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)%</span>
                             }
                             else if (promotion.DiscountAmount.HasValue)
                             {
                                 <span class="text-success fs-4">@promotion.DiscountAmount.Value.ToString("N0") đ</span>
                             }
+                            else
+                            {
+                                <span class="text-muted">Chưa thiết lập</span>
+                            }
                         </div>
                         <div class="col-md-6">
                             <strong>Điều kiện:</strong><br />
-                            @if (promotion.MinimumOrderAmount.HasValue)
+                            @if (promotion.MinimumOrderAmount.HasValue || promotion.MaximumDiscountAmount.HasValue)
                             {
-                                <span>Đơn tối thiểu: <strong>@promotion.MinimumOrderAmount.Value.ToString("N0") đ</strong></span><br />
+                                if (promotion.MinimumOrderAmount.HasValue)
+                                {
+                                    <span>Đơn tối thiểu: <strong>@promotion.MinimumOrderAmount.Value.ToString("N0") đ</strong></span><br />
+                                }
+                                if (promotion.MaximumDiscountAmount.HasValue)
+                                {
+                                    <span>Giảm tối đa: <strong>@promotion.MaximumDiscountAmount.Value.ToString("N0") đ</strong></span>
+                                }
                             }
-                            @if (promotion.MaximumDiscountAmount.HasValue)
+                            else
                             {
-                                <span>Giảm tối đa: <strong>@promotion.MaximumDiscountAmount.Value.ToString("N0") đ</strong></span>
+                                <span class="text-muted">Không giới hạn</span>
                             }
                         </div>
                     </div>
@@ -93,13 +118,15 @@
                         </div>
                         <div class="col-md-6">
                             <strong>Sử dụng:</strong><br />
-                            @if (promotion.UsageLimit.HasValue)
+                            @if (promotion.UsageLimit.HasValue && promotion.UsageLimit.Value > 0)
                             {
+                                var usagePct = Math.Min(100.0, Math.Max(0.0, promotion.UsedCount * 100.0 / promotion.UsageLimit.Value));
+                                var usagePctCss = usagePct.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
                                 <span>@promotion.UsedCount / @promotion.UsageLimit lượt</span>
                                 <div class="progress mt-2" style="height: 20px;">
-                                    <div class="progress-bar" role="progressbar" 
-                                         style="width: @((promotion.UsedCount * 100.0 / promotion.UsageLimit.Value))%">
-                                        @((promotion.UsedCount * 100.0 / promotion.UsageLimit.Value).ToString("F0"))%
+                                    <div class="progress-bar" role="progressbar"
+                                         style="width: @(usagePctCss)%">
+                                        @usagePct.ToString("F0")%
                                     </div>
                                 </div>
                             }
@@ -138,10 +165,16 @@
                                 <i class="fas fa-check-circle me-1"></i>Đang hoạt động
                             </span>
                         }
-                        else if (promotion.EndDate < now)
+                        else if (isExpired)
                         {
                             <span class="badge bg-secondary fs-6">
                                 <i class="fas fa-clock me-1"></i>Hết hạn
+                            </span>
+                        }
+                        else if (isOutOfLimit)
+                        {
+                            <span class="badge bg-secondary fs-6">
+                                <i class="fas fa-ban me-1"></i>Hết lượt
                             </span>
                         }
                         else if (!promotion.IsActive)

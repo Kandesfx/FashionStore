@@ -1,7 +1,7 @@
 @model FashionStore.Models.Entities.User
 
 @{
-    ViewBag.Title = "Xóa người dùng";
+    ViewBag.Title = "Vô hiệu hóa người dùng";
     Layout = "~/Views/Shared/_AdminLayout.cshtml";
 }
 
@@ -24,7 +24,7 @@
         <div class="row mb-4">
             <div class="col-md-6">
                 <div class="mb-3">
-                    <strong>Username:</strong>
+                    <strong>Tên đăng nhập:</strong>
                     <p class="mb-0">@Model.Username</p>
                 </div>
             </div>
@@ -51,26 +51,27 @@
                         {
                             if (Model.Role.RoleName == "Admin")
                             {
-                                <span class="badge badge-danger">@Model.Role.RoleName</span>
+                                <span class="badge bg-danger">@Model.Role.RoleName</span>
                             }
                             else
                             {
-                                <span class="badge badge-info">@Model.Role.RoleName</span>
+                                <span class="badge bg-info">@Model.Role.RoleName</span>
                             }
                         }
                         else
                         {
-                            <span class="badge badge-secondary">N/A</span>
+                            <span class="badge bg-secondary">-</span>
                         }
                     </p>
                 </div>
             </div>
         </div>
 
-        @using (Html.BeginForm("DeleteConfirmed", "AdminUser", FormMethod.Post))
+        @using (Html.BeginForm("Delete", "AdminUser", FormMethod.Post))
         {
             @Html.AntiForgeryToken()
             @Html.Hidden("id", Model.Id)
+            @Html.ValidationSummary(true, "", new { @class = "alert alert-danger" })
 
             <div class="d-flex gap-2">
                 <button type="submit" class="btn btn-danger" onclick="return confirm('Bạn có chắc chắn muốn vô hiệu hóa người dùng này?');">

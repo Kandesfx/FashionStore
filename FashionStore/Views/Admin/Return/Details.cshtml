@@ -20,7 +20,19 @@
                         <p><strong>Đơn hàng:</strong> <a href="@Url.Action("Details", "AdminOrder", new { id = Model.OrderId })">#@FashionStore.Utilities.OrderCodeHelper.FormatOrderCode(Model.OrderId)</a> (Tổng: <strong>@((Model.Order?.TotalAmount ?? 0).ToString("N0")) đ</strong>)</p>
                         <p><strong>Khách hàng:</strong> @(Model.Order?.User?.FullName ?? Model.Order?.User?.Username ?? "N/A")</p>
                         <p><strong>Loại yêu cầu:</strong> @(Model.ReturnType == "Return" ? "Trả hàng / Hoàn tiền" : "Đổi hàng")</p>
-                        <p><strong>Trạng thái hiện tại:</strong> <span class="badge bg-info">@Model.Status</span></p>
+                        @{
+                            string curStLabel = Model.Status;
+                            string curStBadge = "bg-info";
+                            switch (Model.Status)
+                            {
+                                case "Requested": curStLabel = "Yêu cầu mới"; curStBadge = "bg-warning"; break;
+                                case "Approved": curStLabel = "Đã duyệt"; curStBadge = "bg-info"; break;
+                                case "Received": curStLabel = "Đã nhận hàng hoàn"; curStBadge = "bg-primary"; break;
+                                case "Completed": curStLabel = "Hoàn tất"; curStBadge = "bg-success"; break;
+                                case "Rejected": curStLabel = "Từ chối"; curStBadge = "bg-danger"; break;
+                            }
+                        }
+                        <p><strong>Trạng thái hiện tại:</strong> <span class="badge @curStBadge">@curStLabel</span></p>
                         <p><strong>Lý do:</strong> @Model.Reason</p>
                         @if (!string.IsNullOrEmpty(Model.Description))
                         {
@@ -54,7 +66,7 @@
                                                 @(d.Product?.ProductName ?? ("SP #" + d.ProductId))
                                                 @if (!string.IsNullOrEmpty(d.Size) || !string.IsNullOrEmpty(d.Color))
                                                 {
-                                                    <div class="small text-muted">@d.Size / @d.Color</div>
+                                                    <div class="small text-muted">@string.Join(" / ", new[] { d.Size, d.Color }.Where(x => !string.IsNullOrWhiteSpace(x)))</div>
                                                 }
                                             </td>
                                             <td>@d.Quantity</td>
@@ -80,9 +92,19 @@
                             <div class="mb-3">
                                 <label class="form-label">Trạng thái mới</label>
                                 <select name="status" class="form-select">
-                                    @foreach (var st in new[] { "Requested", "Approved", "Received", "Completed", "Rejected" })
+                                    @{
+                                        var rmaStatuses = new[]
+                                        {
+                                            new { Key = "Requested", Label = "Yêu cầu mới" },
+                                            new { Key = "Approved", Label = "Đã duyệt" },
+                                            new { Key = "Received", Label = "Đã nhận hàng hoàn" },
+                                            new { Key = "Completed", Label = "Hoàn tất" },
+                                            new { Key = "Rejected", Label = "Từ chối" }
+                                        };
+                                    }
+                                    @foreach (var st in rmaStatuses)
                                     {
-                                        <option value="@st" @(Model.Status == st ? "selected" : "")>@st</option>
+                                        <option value="@st.Key" @(Model.Status == st.Key ? "selected" : "")>@st.Label</option>
                                     }
                                 </select>
                             </div>
@@ -100,7 +122,7 @@
                             <div class="form-check mb-2">
                                 <input class="form-check-input" type="checkbox" name="restockInventory" value="true" id="restockChk" checked />
                                 <label class="form-check-label" for="restockChk">
-                                    Tự động hoàn tồn kho khi trạng thái là <strong>Received / Completed</strong>
+                                    Tự động hoàn tồn kho khi trạng thái là <strong>Đã nhận hàng hoàn / Hoàn tất</strong>
                                 </label>
                             </div>
 
@@ -128,8 +150,17 @@
                         <div class="card-body">
                             @foreach (var rf in refunds)
                             {
+                                string rfStLabel = rf.Status;
+                                string rfStBadge = "bg-info";
+                                switch (rf.Status)
+                                {
+                                    case "Pending": rfStLabel = "Chờ xử lý"; rfStBadge = "bg-warning"; break;
+                                    case "Approved": rfStLabel = "Đã duyệt"; rfStBadge = "bg-info"; break;
+                                    case "Completed": rfStLabel = "Hoàn tất"; rfStBadge = "bg-success"; break;
+                                    case "Rejected": rfStLabel = "Từ chối"; rfStBadge = "bg-danger"; break;
+                                }
                                 <div class="border rounded p-2 mb-2">
-                                    <div><strong>#@rf.Id</strong> — @rf.Amount.ToString("N0") đ (<span class="badge bg-info">@rf.Status</span>)</div>
+                                    <div><strong>#@rf.Id</strong> — @rf.Amount.ToString("N0") đ (<span class="badge @rfStBadge">@rfStLabel</span>)</div>
                                     <div class="small text-muted">@rf.Reason</div>
                                 </div>
                             }

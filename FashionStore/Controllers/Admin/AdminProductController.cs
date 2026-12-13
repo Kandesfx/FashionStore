@@ -114,6 +114,7 @@ namespace FashionStore.Controllers.Admin
         {
             try
             {
+                var supportedExtensions = new[] { ".jpg", ".jpeg", ".png", ".gif", ".webp" };
                 var detailImages = new List<string>();
                 var imageFolder = Server.MapPath("~/Image");
                 if (Directory.Exists(imageFolder))
@@ -124,6 +125,19 @@ namespace FashionStore.Controllers.Admin
                         .Select(f => "/Image/" + Path.GetFileName(f))
                         .OrderBy(f => f)
                         .ToList();
+
+                    var uploadFolder = Path.Combine(imageFolder, "Uploads");
+                    if (Directory.Exists(uploadFolder))
+                    {
+                        var prefix = Path.GetFileNameWithoutExtension(suffix);
+                        var uploaded = Directory
+                            .GetFiles(uploadFolder)
+                            .Where(f => supportedExtensions.Contains(Path.GetExtension(f).ToLower())
+                                     && Path.GetFileNameWithoutExtension(f).IndexOf(prefix, StringComparison.OrdinalIgnoreCase) >= 0)
+                            .Select(f => "/Image/Uploads/" + Path.GetFileName(f))
+                            .OrderByDescending(f => f);
+                        detailImages.InsertRange(0, uploaded);
+                    }
                 }
                 return detailImages;
             }

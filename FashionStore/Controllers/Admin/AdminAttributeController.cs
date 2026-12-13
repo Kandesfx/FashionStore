@@ -67,7 +67,7 @@ namespace FashionStore.Controllers.Admin
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public ActionResult AddSize(string sizeCode, string sizeName, string sizeGroup, int displayOrder = 0)
+        public ActionResult AddSize(string sizeCode, string sizeName, string sizeGroup, int? displayOrder = 0)
         {
             try
             {
@@ -76,7 +76,7 @@ namespace FashionStore.Controllers.Admin
                     SizeCode = sizeCode,
                     SizeName = string.IsNullOrWhiteSpace(sizeName) ? $"Size {sizeCode}" : sizeName,
                     SizeGroup = sizeGroup,
-                    DisplayOrder = displayOrder,
+                    DisplayOrder = displayOrder ?? 0,
                     IsActive = true
                 });
                 TempData["SuccessMessage"] = "Đã thêm kích cỡ mới.";
@@ -106,7 +106,7 @@ namespace FashionStore.Controllers.Admin
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public ActionResult AddColor(string colorName, string hexCode, int displayOrder = 0)
+        public ActionResult AddColor(string colorName, string hexCode, int? displayOrder = 0)
         {
             try
             {
@@ -114,7 +114,7 @@ namespace FashionStore.Controllers.Admin
                 {
                     ColorName = colorName,
                     HexCode = hexCode,
-                    DisplayOrder = displayOrder,
+                    DisplayOrder = displayOrder ?? 0,
                     IsActive = true
                 });
                 TempData["SuccessMessage"] = "Đã thêm màu sắc mới.";

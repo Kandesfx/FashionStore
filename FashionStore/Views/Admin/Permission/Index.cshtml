@@ -6,26 +6,49 @@
     var selectedRole = ViewBag.SelectedRole as FashionStore.Models.Entities.Role;
     var selectedPermissionIds = ViewBag.SelectedPermissionIds as System.Collections.Generic.List<int> ?? new System.Collections.Generic.List<int>();
     var grouped = permissions.GroupBy(p => p.Module).OrderBy(g => g.Key).ToList();
+    var moduleNames = new System.Collections.Generic.Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    {
+        { "Catalog", "Danh mục & Thuộc tính" },
+        { "Inventory", "Kho hàng & Nhập kho" },
+        { "Order", "Đơn hàng" },
+        { "Permission", "Phân quyền" },
+        { "Product", "Sản phẩm" },
+        { "Promotion", "Khuyến mãi & Mã giảm giá" },
+        { "Report", "Báo cáo & Thống kê" },
+        { "Return", "Đổi trả & Hoàn tiền" },
+        { "Review", "Đánh giá" },
+        { "User", "Người dùng" }
+    };
 }
 
 <div class="row g-4">
     <div class="col-lg-4">
         <div class="admin-card">
             <div class="card-header">
-                <h6 class="card-title mb-0"><i class="fas fa-user-shield me-2"></i>Danh sách Vai trò (Role)</h6>
+                <h6 class="card-title mb-0"><i class="fas fa-user-shield me-2"></i>Danh sách Vai trò</h6>
             </div>
             <div class="p-3">
-                <div class="list-group mb-4">
-                    @foreach (var r in roles)
-                    {
-                        bool active = selectedRole != null && r.Id == selectedRole.Id;
-                        <a href="@Url.Action("Index", "AdminPermission", new { roleId = r.Id })"
-                           class="list-group-item list-group-item-action @(active ? "active" : "")">
-                            <div class="fw-semibold">@r.RoleName</div>
-                            <small class="@(active ? "text-light" : "text-muted")">@r.Description</small>
-                        </a>
-                    }
-                </div>
+                @if (roles.Any())
+                {
+                    <div class="list-group mb-4">
+                        @foreach (var r in roles)
+                        {
+                            bool active = selectedRole != null && r.Id == selectedRole.Id;
+                            <a href="@Url.Action("Index", "AdminPermission", new { roleId = r.Id })"
+                               class="list-group-item list-group-item-action @(active ? "active" : "")">
+                                <div class="fw-semibold">@r.RoleName</div>
+                                @if (!string.IsNullOrWhiteSpace(r.Description))
+                                {
+                                    <small class="@(active ? "text-light" : "text-muted")">@r.Description</small>
+                                }
+                            </a>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <p class="text-muted small mb-4">Chưa có vai trò nào trong hệ thống.</p>
+                }
 
                 <hr />
                 <h6 class="fw-semibold mb-2">Thêm vai trò mới</h6>
@@ -50,13 +73,17 @@
         <div class="admin-card">
             <div class="card-header">
                 <h6 class="card-title mb-0">
-                    <i class="fas fa-key me-2"></i>Quyền chi tiết cho vai trò: <strong>@(selectedRole?.RoleName ?? "N/A")</strong>
+                    <i class="fas fa-key me-2"></i>Quyền chi tiết cho vai trò: <strong>@(selectedRole?.RoleName ?? "-")</strong>
                 </h6>
             </div>
             <div class="p-4">
                 @if (selectedRole == null)
                 {
-                    <p class="text-muted">Chưa có vai trò nào được chọn.</p>
+                    <p class="text-muted mb-0">Chưa có vai trò nào được chọn.</p>
+                }
+                else if (!grouped.Any())
+                {
+                    <p class="text-muted mb-0">Chưa có danh sách quyền nào được cấu hình.</p>
                 }
                 else
                 {
@@ -68,19 +95,26 @@
                         <div class="row g-3">
                             @foreach (var grp in grouped)
                             {
+                                var moduleLabel = !string.IsNullOrWhiteSpace(grp.Key) && moduleNames.ContainsKey(grp.Key)
+                                    ? moduleNames[grp.Key]
+                                    : (grp.Key ?? "Khác");
                                 <div class="col-md-6">
                                     <div class="border rounded p-3 h-100 bg-light">
-                                        <div class="fw-bold mb-2 text-primary">@grp.Key</div>
+                                        <div class="fw-bold mb-2 text-primary">@moduleLabel</div>
                                         @foreach (var perm in grp)
                                         {
                                             bool checkedPerm = selectedPermissionIds.Contains(perm.Id);
-                                            <div class="form-check mb-1">
+                                            <div class="form-check mb-2">
                                                 <input class="form-check-input" type="checkbox" name="permissionIds" value="@perm.Id" id="perm_@perm.Id" @(checkedPerm ? "checked" : "") />
                                                 <label class="form-check-label small" for="perm_@perm.Id">
-                                                    <strong>@perm.Name</strong>
                                                     @if (!string.IsNullOrEmpty(perm.Description))
                                                     {
-                                                        <div class="text-muted">@perm.Description</div>
+                                                        <span class="fw-semibold d-block">@perm.Description</span>
+                                                        <code class="text-muted" style="font-size: 11px;">@perm.Name</code>
+                                                    }
+                                                    else
+                                                    {
+                                                        <strong>@perm.Name</strong>
                                                     }
                                                 </label>
                                             </div>

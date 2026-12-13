@@ -17,7 +17,7 @@
                 <thead>
                     <tr>
                         <th>ID</th>
-                        <th>Username</th>
+                        <th>Tên đăng nhập</th>
                         <th>Họ tên</th>
                         <th>Email</th>
                         <th>Số điện thoại</th>
@@ -36,32 +36,32 @@
                             </td>
                             <td>@user.FullName</td>
                             <td>@user.Email</td>
-                            <td>@(user.Phone ?? "N/A")</td>
+                            <td>@(string.IsNullOrWhiteSpace(user.Phone) ? "-" : user.Phone)</td>
                             <td>
                                 @if (user.Role != null)
                                 {
                                     if (user.Role.RoleName == "Admin")
                                     {
-                                        <span class="badge badge-danger">@user.Role.RoleName</span>
+                                        <span class="badge bg-danger">@user.Role.RoleName</span>
                                     }
                                     else
                                     {
-                                        <span class="badge badge-info">@user.Role.RoleName</span>
+                                        <span class="badge bg-info">@user.Role.RoleName</span>
                                     }
                                 }
                                 else
                                 {
-                                    <span class="badge badge-secondary">N/A</span>
+                                    <span class="badge bg-secondary">-</span>
                                 }
                             </td>
                             <td>
                                 @if (user.IsActive)
                                 {
-                                    <span class="badge badge-success">Kích hoạt</span>
+                                    <span class="badge bg-success">Kích hoạt</span>
                                 }
                                 else
                                 {
-                                    <span class="badge badge-secondary">Tắt</span>
+                                    <span class="badge bg-secondary">Vô hiệu hóa</span>
                                 }
                             </td>
                             <td>
@@ -72,8 +72,8 @@
                                     <a href="@Url.Action("Edit", "AdminUser", new { id = user.Id })" class="btn btn-sm btn-warning" title="Sửa">
                                         <i class="fas fa-edit"></i>
                                     </a>
-                                    <a href="@Url.Action("Delete", "AdminUser", new { id = user.Id })" class="btn btn-sm btn-danger" title="Xóa">
-                                        <i class="fas fa-trash"></i>
+                                    <a href="@Url.Action("Delete", "AdminUser", new { id = user.Id })" class="btn btn-sm btn-danger" title="Vô hiệu hóa">
+                                        <i class="fas fa-user-slash"></i>
                                     </a>
                                 </div>
                             </td>

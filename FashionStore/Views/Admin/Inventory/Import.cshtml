@@ -13,14 +13,6 @@
         </a>
     </div>
 
-    @if (TempData["ErrorMessage"] != null)
-    {
-        <div class="alert alert-danger alert-dismissible fade show" role="alert">
-            <i class="fas fa-exclamation-circle me-2"></i>@TempData["ErrorMessage"]
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        </div>
-    }
-
     @using (Html.BeginForm("Import", "AdminInventory", FormMethod.Post))
     {
         @Html.AntiForgeryToken()
@@ -77,12 +69,21 @@
     }
 </div>
 
+@section scripts {
 <script>
     document.addEventListener('DOMContentLoaded', function() {
         const productSelect = document.getElementById('productSelect');
         const variantWrapper = document.getElementById('variantWrapper');
         const variantSelect = document.getElementById('variantSelect');
         const currentStock = document.getElementById('currentStock');
+
+        function resetVariantOptions() {
+            variantSelect.innerHTML = '';
+            const defaultOpt = document.createElement('option');
+            defaultOpt.value = '';
+            defaultOpt.textContent = 'Chọn biến thể';
+            variantSelect.appendChild(defaultOpt);
+        }
 
         function loadStock(productId, productVariantId) {
             if (!productId) {
@@ -110,7 +111,8 @@
         function loadVariants(productId) {
             if (!productId) {
                 variantWrapper.style.display = 'none';
-                variantSelect.innerHTML = '<option value=\"\">Chọn biến thể</option>';
+                variantSelect.required = false;
+                resetVariantOptions();
                 loadStock(null, null);
                 return;
             }
@@ -120,29 +122,33 @@
                 type: 'GET',
                 data: { productId: productId },
                 success: function(response) {
+                    resetVariantOptions();
                     if (response && response.success && response.variants && response.variants.length > 0) {
                         variantWrapper.style.display = 'block';
-                        const options = ['<option value=\"\">Chọn biến thể</option>'];
+                        variantSelect.required = true;
                         response.variants.forEach(v => {
                             const nameParts = [];
                             if (v.VariantName) nameParts.push(v.VariantName);
                             if (v.Size) nameParts.push('Size: ' + v.Size);
                             if (v.Color) nameParts.push('Màu: ' + v.Color);
                             const label = nameParts.length ? nameParts.join(' | ') : ('Biến thể #' + v.Id);
-                            options.push(`<option value=\"${v.Id}\" data-stock=\"${v.Stock ?? 0}\">${label} (Tồn: ${v.Stock ?? 0})</option>`);
+                            const opt = document.createElement('option');
+                            opt.value = v.Id;
+                            opt.setAttribute('data-stock', v.Stock != null ? v.Stock : 0);
+                            opt.textContent = label + ' (Tồn: ' + (v.Stock != null ? v.Stock : 0) + ')';
+                            variantSelect.appendChild(opt);
                         });
-                        variantSelect.innerHTML = options.join('');
                     } else {
                         variantWrapper.style.display = 'none';
-                        variantSelect.innerHTML = '<option value=\"\">Chọn biến thể</option>';
+                        variantSelect.required = false;
                     }
-                    // Sau khi load variants, cập nhật tồn kho theo sản phẩm hoặc biến thể đã chọn
                     const selectedVariantId = variantSelect.value || null;
                     loadStock(productId, selectedVariantId);
                 },
                 error: function() {
                     variantWrapper.style.display = 'none';
-                    variantSelect.innerHTML = '<option value=\"\">Chọn biến thể</option>';
+                    variantSelect.required = false;
+                    resetVariantOptions();
                     loadStock(productId, null);
                 }
             });
@@ -150,23 +156,20 @@
 
         if (productSelect) {
             productSelect.addEventListener('change', function() {
-                const productId = this.value;
-                loadVariants(productId);
+                loadVariants(this.value);
             });
         }
 
         if (variantSelect) {
             variantSelect.addEventListener('change', function() {
-                const productId = productSelect.value;
-                const variantId = this.value || null;
-                loadStock(productId, variantId);
+                loadStock(productSelect.value, this.value || null);
             });
         }
 
-        // Khởi động nếu đã có sẵn productId
         if (productSelect && productSelect.value) {
             loadVariants(productSelect.value);
         }
     });
 </script>
+}
 

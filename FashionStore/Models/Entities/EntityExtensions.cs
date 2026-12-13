@@ -364,7 +364,7 @@ namespace FashionStore.Models.Entities
         [Display(Name = "Số lượt đã dùng")]
         public int UsedCount { get; set; }
 
-        [Display(Name = "Giới hạn số lượt mỗi user")]
+        [Display(Name = "Giới hạn lượt mỗi khách")]
         public int? UsageLimitPerUser { get; set; }
 
         [Required]
@@ -672,7 +672,7 @@ namespace FashionStore.Models.Entities
         public decimal? MinimumOrderAmount { get; set; }
 
         [Range(0, double.MaxValue)]
-        [Display(Name = "Giá trị đơn tối đa")]
+        [Display(Name = "Giá trị giảm tối đa")]
         public decimal? MaximumDiscountAmount { get; set; }
 
         [Required]

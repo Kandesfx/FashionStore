@@ -3,19 +3,26 @@
     ViewBag.Title = "Quản lý hoàn tiền";
     Layout = "~/Views/Shared/_AdminLayout.cshtml";
     var curStatus = ViewBag.CurrentStatus as string;
+    var refundStatusMap = new[]
+    {
+        new { Key = "Pending", Label = "Chờ xử lý" },
+        new { Key = "Approved", Label = "Đã duyệt" },
+        new { Key = "Completed", Label = "Hoàn tất" },
+        new { Key = "Rejected", Label = "Từ chối" }
+    };
 }
 
 <div class="admin-card">
     <div class="card-header">
-        <h5 class="card-title"><i class="fas fa-money-bill-wave me-2"></i>Danh sách Hoàn tiền (Refund)</h5>
+        <h5 class="card-title"><i class="fas fa-money-bill-wave me-2"></i>Danh sách Hoàn tiền</h5>
         <a href="@Url.Action("Index", "AdminReturn")" class="btn btn-sm btn-secondary">Về Đổi / Trả hàng</a>
     </div>
 
     <div class="p-3 border-bottom d-flex flex-wrap gap-2">
         <a href="@Url.Action("Refunds", "AdminReturn")" class="btn btn-sm @(string.IsNullOrEmpty(curStatus) ? "btn-dark" : "btn-outline-secondary")">Tất cả</a>
-        @foreach (var st in new[] { "Pending", "Approved", "Completed", "Rejected" })
+        @foreach (var st in refundStatusMap)
         {
-            <a href="@Url.Action("Refunds", "AdminReturn", new { status = st })" class="btn btn-sm @(curStatus == st ? "btn-dark" : "btn-outline-secondary")">@st</a>
+            <a href="@Url.Action("Refunds", "AdminReturn", new { status = st.Key })" class="btn btn-sm @(string.Equals(curStatus, st.Key, StringComparison.OrdinalIgnoreCase) ? "btn-dark" : "btn-outline-secondary")">@st.Label</a>
         }
     </div>
 
@@ -38,27 +45,36 @@
                 {
                     foreach (var rf in Model)
                     {
+                        string rfStLabel = rf.Status;
+                        string rfStBadge = "bg-info";
+                        switch (rf.Status)
+                        {
+                            case "Pending": rfStLabel = "Chờ xử lý"; rfStBadge = "bg-warning"; break;
+                            case "Approved": rfStLabel = "Đã duyệt"; rfStBadge = "bg-info"; break;
+                            case "Completed": rfStLabel = "Hoàn tất"; rfStBadge = "bg-success"; break;
+                            case "Rejected": rfStLabel = "Từ chối"; rfStBadge = "bg-danger"; break;
+                        }
                         <tr>
                             <td>#@rf.Id</td>
                             <td><a href="@Url.Action("Details", "AdminOrder", new { id = rf.OrderId })">#@FashionStore.Utilities.OrderCodeHelper.FormatOrderCode(rf.OrderId)</a></td>
-                            <td>@(rf.Order?.User?.FullName ?? rf.Order?.User?.Username ?? "N/A")</td>
+                            <td>@(rf.Order?.User?.FullName ?? rf.Order?.User?.Username ?? "-")</td>
                             <td class="fw-bold text-danger">@rf.Amount.ToString("N0") đ</td>
-                            <td>@rf.RefundType</td>
+                            <td>@(rf.RefundType == "Full" ? "Toàn phần" : (rf.RefundType == "Partial" ? "Một phần" : rf.RefundType))</td>
                             <td>@rf.Reason</td>
-                            <td><span class="badge bg-info">@rf.Status</span></td>
+                            <td><span class="badge @rfStBadge">@rfStLabel</span></td>
                             <td>
                                 @using (Html.BeginForm("UpdateRefundStatus", "AdminReturn", FormMethod.Post, new { @class = "d-flex gap-1 align-items-center" }))
                                 {
                                     @Html.AntiForgeryToken()
                                     <input type="hidden" name="id" value="@rf.Id" />
-                                    <select name="status" class="form-select form-select-sm" style="width: 120px;">
-                                        @foreach (var st in new[] { "Pending", "Approved", "Completed", "Rejected" })
+                                    <select name="status" class="form-select form-select-sm" style="min-width: 140px;">
+                                        @foreach (var st in refundStatusMap)
                                         {
-                                            <option value="@st" @(rf.Status == st ? "selected" : "")>@st</option>
+                                            <option value="@st.Key" @(rf.Status == st.Key ? "selected" : "")>@st.Label</option>
                                         }
                                     </select>
-                                    <input type="text" name="refundTransactionId" value="@rf.RefundTransactionId" class="form-control form-control-sm" style="width: 130px;" placeholder="Mã GD hoàn" />
-                                    <button type="submit" class="btn btn-sm btn-primary">Lưu</button>
+                                    <input type="text" name="refundTransactionId" value="@rf.RefundTransactionId" class="form-control form-control-sm" style="min-width: 130px;" placeholder="Mã GD hoàn" />
+                                    <button type="submit" class="btn btn-sm btn-primary text-nowrap">Lưu</button>
                                 }
                             </td>
                         </tr>

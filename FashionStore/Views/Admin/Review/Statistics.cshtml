@@ -111,7 +111,8 @@
                     {
                         int count = distribution != null && distribution.ContainsKey(rating) ? distribution[rating] : 0;
                         double percentage = total > 0 ? (count * 100.0 / total) : 0;
-                        
+                        string pctCss = percentage.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+
                         <div class="mb-3">
                             <div class="d-flex justify-content-between align-items-center mb-1">
                                 <div>
@@ -122,15 +123,15 @@
                                     <span class="ms-2">@rating sao</span>
                                 </div>
                                 <div>
-                                    <strong>@count</strong> 
+                                    <strong>@count</strong>
                                     <small class="text-muted">(@percentage.ToString("F1")%)</small>
                                 </div>
                             </div>
                             <div class="progress" style="height: 25px;">
-                                <div class="progress-bar bg-warning" role="progressbar" 
-                                     style="width: @percentage%" 
-                                     aria-valuenow="@percentage" 
-                                     aria-valuemin="0" 
+                                <div class="progress-bar bg-warning text-dark fw-semibold" role="progressbar"
+                                     style="width: @(pctCss)%"
+                                     aria-valuenow="@pctCss"
+                                     aria-valuemin="0"
                                      aria-valuemax="100">
                                     @if (percentage > 5)
                                     {

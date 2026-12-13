@@ -122,6 +122,7 @@ namespace FashionStore.Controllers.Admin
 
                 _userService.Add(existingUser);
                 _auditLogService.Log("User", existingUser.Id, "Update", Session["UserId"] as int?, "Role/Status", null, $"RoleId={existingUser.RoleId}, IsActive={existingUser.IsActive}", Request?.UserHostAddress, $"Cập nhật người dùng {existingUser.Username}");
+                TempData["SuccessMessage"] = "Cập nhật người dùng thành công.";
                 return RedirectToAction("Index");
             }
             catch (System.Exception ex)
@@ -164,6 +165,7 @@ namespace FashionStore.Controllers.Admin
                     user.IsActive = false;
                     _userService.Add(user);
                     _auditLogService.Log("User", id, "Delete", Session["UserId"] as int?, "IsActive", "True", "False", Request?.UserHostAddress, $"Vô hiệu hóa người dùng {user.Username}");
+                    TempData["SuccessMessage"] = "Đã vô hiệu hóa người dùng thành công.";
                 }
                 return RedirectToAction("Index");
             }

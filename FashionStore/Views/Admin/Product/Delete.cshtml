@@ -25,7 +25,7 @@
             <div class="col-md-4">
                 @if (!string.IsNullOrEmpty(Model.ImageUrl))
                 {
-                    <img src="@Model.ImageUrl" alt="@Model.ProductName" class="img-fluid rounded" />
+                    <img src="@Model.ImageUrl" alt="@Model.ProductName" class="img-fluid rounded" style="max-height: 220px; object-fit: cover;" onerror="this.onerror=null;this.src='/Image/default-product.jpg';" />
                 }
             </div>
             <div class="col-md-8">
@@ -38,7 +38,12 @@
                     </div>
                     <div class="col-md-6">
                         <strong>Giá:</strong>
-                        <p><strong>@Model.FinalPrice.ToString("N0") đ</strong></p>
+                        @{
+                            var displayPrice = (Model.DiscountPrice.HasValue && Model.DiscountPrice.Value > 0 && Model.DiscountPrice.Value < Model.Price)
+                                ? Model.DiscountPrice.Value
+                                : Model.Price;
+                        }
+                        <p><strong>@displayPrice.ToString("N0") đ</strong></p>
                     </div>
                 </div>
                 <div class="row">
@@ -48,7 +53,7 @@
                     </div>
                     <div class="col-md-6">
                         <strong>Danh mục:</strong>
-                        <p>@(Model.Category?.CategoryName ?? "N/A")</p>
+                        <p>@(Model.Category?.CategoryName ?? "-")</p>
                     </div>
                 </div>
             </div>
@@ -58,6 +63,7 @@
         {
             @Html.AntiForgeryToken()
             @Html.Hidden("id", Model.Id)
+            @Html.ValidationSummary(true, "", new { @class = "alert alert-danger" })
 
             <div class="d-flex gap-2">
                 <button type="submit" class="btn btn-danger" onclick="return confirm('Bạn có chắc chắn muốn xóa sản phẩm này?');">

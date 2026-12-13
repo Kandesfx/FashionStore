@@ -17,7 +17,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
 
     <!-- Admin CSS -->
-    <link href="~/Content/admin.css" rel="stylesheet" />
+    <link href="~/Content/admin.css?v=20261213" rel="stylesheet" />
 </head>
 <body>
     <div class="admin-wrapper">
@@ -193,7 +193,7 @@
             <main class="admin-content">
                 @if (TempData["SuccessMessage"] != null)
                 {
-                    <div class="alert alert-success alert-dismissible fade show" role="alert">
+                    <div class="alert alert-success alert-dismissible fade show admin-flash-alert" role="alert">
                         <i class="fas fa-check-circle me-2"></i>
                         @TempData["SuccessMessage"]
                         <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
@@ -202,7 +202,7 @@
 
                 @if (TempData["ErrorMessage"] != null)
                 {
-                    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                    <div class="alert alert-danger alert-dismissible fade show admin-flash-alert" role="alert">
                         <i class="fas fa-exclamation-circle me-2"></i>
                         @TempData["ErrorMessage"]
                         <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
@@ -248,9 +248,9 @@
             }
         });
 
-        // Auto-hide alerts after 5 seconds
+        // Auto-hide flash alerts after 5 seconds
         setTimeout(function() {
-            const alerts = document.querySelectorAll('.alert');
+            const alerts = document.querySelectorAll('.admin-flash-alert');
             alerts.forEach(function(alert) {
                 const bsAlert = new bootstrap.Alert(alert);
                 bsAlert.close();

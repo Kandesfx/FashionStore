@@ -8,7 +8,7 @@
 
 <div class="mb-4 p-3 border rounded bg-light">
     <h6 class="fw-semibold mb-2">
-        <i class="fas fa-bullseye me-2"></i>Phạm vi áp dụng khuyến mãi (PromotionTarget)
+        <i class="fas fa-bullseye me-2"></i>Phạm vi áp dụng khuyến mãi
     </h6>
     <div class="mb-3">
         <label for="targetTypeSelect" class="form-label">Áp dụng cho</label>
@@ -23,13 +23,20 @@
     <div id="targetGroupCategory" class="target-group" style="display:none;">
         <label class="form-label">Chọn danh mục áp dụng</label>
         <div class="border rounded bg-white p-2" style="max-height: 200px; overflow-y: auto;">
-            @foreach (var cat in categories)
+            @if (categories.Any())
             {
-                bool checkedItem = selectedTargetType == "Category" && selectedIds.Contains(cat.Id);
-                <div class="form-check">
-                    <input class="form-check-input target-checkbox-Category" type="checkbox" name="targetIds" value="@cat.Id" id="cat_@cat.Id" @(checkedItem ? "checked" : "") />
-                    <label class="form-check-label" for="cat_@cat.Id">@cat.CategoryName</label>
-                </div>
+                foreach (var cat in categories)
+                {
+                    bool checkedItem = selectedTargetType == "Category" && selectedIds.Contains(cat.Id);
+                    <div class="form-check">
+                        <input class="form-check-input target-checkbox-Category" type="checkbox" name="targetIds" value="@cat.Id" id="cat_@cat.Id" @(checkedItem ? "checked" : "") />
+                        <label class="form-check-label" for="cat_@cat.Id">@cat.CategoryName</label>
+                    </div>
+                }
+            }
+            else
+            {
+                <div class="text-muted small py-1">Chưa có danh mục nào đang hoạt động.</div>
             }
         </div>
     </div>
@@ -37,13 +44,20 @@
     <div id="targetGroupBrand" class="target-group" style="display:none;">
         <label class="form-label">Chọn thương hiệu áp dụng</label>
         <div class="border rounded bg-white p-2" style="max-height: 200px; overflow-y: auto;">
-            @foreach (var brand in brands)
+            @if (brands.Any())
             {
-                bool checkedItem = selectedTargetType == "Brand" && selectedIds.Contains(brand.Id);
-                <div class="form-check">
-                    <input class="form-check-input target-checkbox-Brand" type="checkbox" name="targetIds" value="@brand.Id" id="brand_@brand.Id" @(checkedItem ? "checked" : "") />
-                    <label class="form-check-label" for="brand_@brand.Id">@brand.BrandName</label>
-                </div>
+                foreach (var brand in brands)
+                {
+                    bool checkedItem = selectedTargetType == "Brand" && selectedIds.Contains(brand.Id);
+                    <div class="form-check">
+                        <input class="form-check-input target-checkbox-Brand" type="checkbox" name="targetIds" value="@brand.Id" id="brand_@brand.Id" @(checkedItem ? "checked" : "") />
+                        <label class="form-check-label" for="brand_@brand.Id">@brand.BrandName</label>
+                    </div>
+                }
+            }
+            else
+            {
+                <div class="text-muted small py-1">Chưa có thương hiệu nào đang hoạt động.</div>
             }
         </div>
     </div>
@@ -51,13 +65,20 @@
     <div id="targetGroupProduct" class="target-group" style="display:none;">
         <label class="form-label">Chọn sản phẩm áp dụng</label>
         <div class="border rounded bg-white p-2" style="max-height: 220px; overflow-y: auto;">
-            @foreach (var prod in products)
+            @if (products.Any())
             {
-                bool checkedItem = selectedTargetType == "Product" && selectedIds.Contains(prod.Id);
-                <div class="form-check">
-                    <input class="form-check-input target-checkbox-Product" type="checkbox" name="targetIds" value="@prod.Id" id="prod_@prod.Id" @(checkedItem ? "checked" : "") />
-                    <label class="form-check-label" for="prod_@prod.Id">@prod.ProductName (@prod.Price.ToString("N0") đ)</label>
-                </div>
+                foreach (var prod in products)
+                {
+                    bool checkedItem = selectedTargetType == "Product" && selectedIds.Contains(prod.Id);
+                    <div class="form-check">
+                        <input class="form-check-input target-checkbox-Product" type="checkbox" name="targetIds" value="@prod.Id" id="prod_@prod.Id" @(checkedItem ? "checked" : "") />
+                        <label class="form-check-label" for="prod_@prod.Id">@prod.ProductName (@prod.Price.ToString("N0") đ)</label>
+                    </div>
+                }
+            }
+            else
+            {
+                <div class="text-muted small py-1">Chưa có sản phẩm nào đang hoạt động.</div>
             }
         </div>
     </div>

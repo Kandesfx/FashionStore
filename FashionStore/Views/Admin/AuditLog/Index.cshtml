@@ -1,20 +1,42 @@
 @model IEnumerable<FashionStore.Models.Entities.AuditLog>
 @{
-    ViewBag.Title = "Nhật ký hệ thống (AuditLog)";
+    ViewBag.Title = "Nhật ký hệ thống";
     Layout = "~/Views/Shared/_AdminLayout.cshtml";
     var tableName = ViewBag.TableName as string;
     var actionType = ViewBag.ActionType as string;
     int currentPage = ViewBag.CurrentPage ?? 1;
     int totalPages = ViewBag.TotalPages ?? 1;
+
+    var tableLabels = new System.Collections.Generic.Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    {
+        { "Product", "Sản phẩm" },
+        { "Order", "Đơn hàng" },
+        { "Shipment", "Vận đơn" },
+        { "Return", "Đổi / Trả hàng" },
+        { "Refund", "Hoàn tiền" },
+        { "StockReceipt", "Phiếu nhập kho" },
+        { "Promotion", "Khuyến mãi" },
+        { "Collection", "Bộ sưu tập" },
+        { "User", "Người dùng" },
+        { "Role", "Vai trò" },
+        { "RolePermission", "Phân quyền" },
+        { "Coupon", "Mã giảm giá" }
+    };
+    var actionLabels = new System.Collections.Generic.Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    {
+        { "Create", "Tạo mới" },
+        { "Update", "Cập nhật" },
+        { "Delete", "Xóa" }
+    };
 }
 
 <div class="admin-card">
     <div class="card-header">
-        <h5 class="card-title"><i class="fas fa-history me-2"></i>Nhật ký thao tác quản trị (AuditLog)</h5>
+        <h5 class="card-title"><i class="fas fa-history me-2"></i>Nhật ký thao tác quản trị</h5>
         <span class="badge bg-dark">Tổng: @(ViewBag.TotalCount ?? 0) bản ghi</span>
     </div>
 
-    <div class="p-3 border-bottom">
+    <div class="pb-3 mb-3 border-bottom">
         @using (Html.BeginForm("Index", "AdminAuditLog", FormMethod.Get, new { @class = "row g-2 align-items-end" }))
         {
             <div class="col-md-4">
@@ -23,7 +45,8 @@
                     <option value="">-- Tất cả bảng --</option>
                     @foreach (var tbl in new[] { "Product", "Order", "Shipment", "Return", "Refund", "StockReceipt", "Promotion", "Collection", "User", "Role", "RolePermission" })
                     {
-                        <option value="@tbl" @(tableName == tbl ? "selected" : "")>@tbl</option>
+                        var tblLabel = tableLabels.ContainsKey(tbl) ? tableLabels[tbl] : tbl;
+                        <option value="@tbl" @(tableName == tbl ? "selected" : "")>@tblLabel</option>
                     }
                 </select>
             </div>
@@ -33,7 +56,8 @@
                     <option value="">-- Tất cả hành động --</option>
                     @foreach (var act in new[] { "Create", "Update", "Delete" })
                     {
-                        <option value="@act" @(actionType == act ? "selected" : "")>@act</option>
+                        var actLabel = actionLabels.ContainsKey(act) ? actionLabels[act] : act;
+                        <option value="@act" @(actionType == act ? "selected" : "")>@actLabel</option>
                     }
                 </select>
             </div>
@@ -62,21 +86,32 @@
                 {
                     foreach (var log in Model)
                     {
+                        var tblText = !string.IsNullOrWhiteSpace(log.TableName) && tableLabels.ContainsKey(log.TableName) ? tableLabels[log.TableName] : log.TableName;
+                        var actText = !string.IsNullOrWhiteSpace(log.Action) && actionLabels.ContainsKey(log.Action) ? actionLabels[log.Action] : log.Action;
+                        var actorText = log.User != null ? log.User.Username : (log.UserId.HasValue ? ("Tài khoản #" + log.UserId.Value) : "Hệ thống");
                         <tr>
-                            <td class="small text-muted">@log.CreatedDate.ToString("dd/MM/yyyy HH:mm:ss")</td>
-                            <td>@(log.User?.Username ?? ("User #" + (log.UserId?.ToString() ?? "System")))</td>
-                            <td><code>@log.TableName</code></td>
+                            <td class="small text-muted text-nowrap">@log.CreatedDate.ToString("dd/MM/yyyy HH:mm:ss")</td>
+                            <td>@actorText</td>
+                            <td><span class="badge bg-light text-dark border">@tblText</span></td>
                             <td>#@log.RecordId</td>
                             <td>
-                                <span class="badge @(log.Action == "Delete" ? "bg-danger" : (log.Action == "Create" ? "bg-success" : "bg-info"))">@log.Action</span>
+                                <span class="badge @(log.Action == "Delete" ? "bg-danger" : (log.Action == "Create" ? "bg-success" : "bg-info"))">@actText</span>
                             </td>
-                            <td class="small">
-                                @if (!string.IsNullOrEmpty(log.OldValue) || !string.IsNullOrEmpty(log.NewValue))
+                            <td class="small text-break">
+                                @if (!string.IsNullOrEmpty(log.OldValue) && !string.IsNullOrEmpty(log.NewValue))
                                 {
                                     <span>@log.OldValue &rarr; <strong>@log.NewValue</strong></span>
                                 }
+                                else if (!string.IsNullOrEmpty(log.NewValue))
+                                {
+                                    <strong>@log.NewValue</strong>
+                                }
+                                else if (!string.IsNullOrEmpty(log.OldValue))
+                                {
+                                    <span class="text-muted">@log.OldValue</span>
+                                }
                             </td>
-                            <td class="small">@log.Notes</td>
+                            <td class="small text-break">@log.Notes</td>
                         </tr>
                     }
                 }
@@ -92,12 +127,15 @@
 
     @if (totalPages > 1)
     {
-        <div class="p-3 d-flex justify-content-center gap-1">
-            @for (int p = 1; p <= totalPages; p++)
-            {
-                <a href="@Url.Action("Index", "AdminAuditLog", new { tableName, actionType, page = p })"
-                   class="btn btn-sm @(p == currentPage ? "btn-dark" : "btn-outline-secondary")">@p</a>
-            }
-        </div>
+        <nav class="pt-3" aria-label="Phân trang nhật ký">
+            <ul class="pagination justify-content-center flex-wrap mb-0">
+                @for (int p = 1; p <= totalPages; p++)
+                {
+                    <li class="page-item @(p == currentPage ? "active" : "")">
+                        <a href="@Url.Action("Index", "AdminAuditLog", new { tableName, actionType, page = p })" class="page-link">@p</a>
+                    </li>
+                }
+            </ul>
+        </nav>
     }
 </div>

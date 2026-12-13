@@ -14,7 +14,10 @@
 @{
     var coupon = ViewBag.Coupon;
     var now = DateTime.Now;
-    bool isActive = coupon.IsActive && coupon.StartDate <= now && coupon.EndDate >= now;
+    bool isOutOfLimit = coupon.UsageLimit != null && coupon.UsedCount >= coupon.UsageLimit;
+    bool isExpired = coupon.EndDate < now;
+    bool isActive = coupon.IsActive && !isExpired && !isOutOfLimit && coupon.StartDate <= now;
+    string discountTypeLabel = coupon.DiscountType == "Percentage" ? "Giảm theo %" : (coupon.DiscountType == "FixedAmount" ? "Giảm cố định" : coupon.DiscountType);
 }
 
 <div class="admin-card">
@@ -22,7 +25,7 @@
         <h5 class="card-title">
             <i class="fas fa-ticket-alt me-2"></i>Chi tiết mã giảm giá #@coupon.Id
         </h5>
-        <div>
+        <div class="d-flex gap-2">
             <a href="@Url.Action("Edit", new { id = coupon.Id })" class="btn btn-warning">
                 <i class="fas fa-edit me-1"></i>Sửa
             </a>
@@ -61,17 +64,25 @@
                     <div class="row mb-3">
                         <div class="col-md-6">
                             <strong>Loại:</strong><br />
-                            <span class="badge bg-info fs-6">@coupon.DiscountType</span>
+                            <span class="badge bg-info fs-6">@discountTypeLabel</span>
                         </div>
                         <div class="col-md-6">
                             <strong>Giảm giá:</strong><br />
-                            @if (coupon.DiscountPercentage.HasValue)
+                            @if (coupon.DiscountType == "Percentage" && coupon.DiscountPercentage.HasValue)
                             {
-                                <span class="text-success fs-4">@coupon.DiscountPercentage%</span>
+                                <span class="text-success fs-4">@coupon.DiscountPercentage.Value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)%</span>
                             }
                             else if (coupon.DiscountAmount.HasValue)
                             {
                                 <span class="text-success fs-4">@coupon.DiscountAmount.Value.ToString("N0") đ</span>
+                            }
+                            else if (coupon.DiscountPercentage.HasValue)
+                            {
+                                <span class="text-success fs-4">@coupon.DiscountPercentage.Value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)%</span>
+                            }
+                            else
+                            {
+                                <span class="text-muted">Chưa thiết lập</span>
                             }
                         </div>
                     </div>
@@ -79,13 +90,20 @@
                     <div class="row mb-3">
                         <div class="col-md-6">
                             <strong>Điều kiện:</strong><br />
-                            @if (coupon.MinimumOrderAmount.HasValue)
+                            @if (coupon.MinimumOrderAmount.HasValue || coupon.MaximumDiscountAmount.HasValue)
                             {
-                                <span>Đơn tối thiểu: <strong>@coupon.MinimumOrderAmount.Value.ToString("N0") đ</strong></span><br />
+                                if (coupon.MinimumOrderAmount.HasValue)
+                                {
+                                    <span>Đơn tối thiểu: <strong>@coupon.MinimumOrderAmount.Value.ToString("N0") đ</strong></span><br />
+                                }
+                                if (coupon.MaximumDiscountAmount.HasValue)
+                                {
+                                    <span>Giảm tối đa: <strong>@coupon.MaximumDiscountAmount.Value.ToString("N0") đ</strong></span>
+                                }
                             }
-                            @if (coupon.MaximumDiscountAmount.HasValue)
+                            else
                             {
-                                <span>Giảm tối đa: <strong>@coupon.MaximumDiscountAmount.Value.ToString("N0") đ</strong></span>
+                                <span class="text-muted">Không giới hạn</span>
                             }
                         </div>
                         <div class="col-md-6">
@@ -100,13 +118,15 @@
                     <div class="row mb-3">
                         <div class="col-md-6">
                             <strong>Giới hạn sử dụng:</strong><br />
-                            @if (coupon.UsageLimit.HasValue)
+                            @if (coupon.UsageLimit.HasValue && coupon.UsageLimit.Value > 0)
                             {
+                                var usagePct = Math.Min(100.0, Math.Max(0.0, coupon.UsedCount * 100.0 / coupon.UsageLimit.Value));
+                                var usagePctCss = usagePct.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
                                 <span>Tổng: <strong>@coupon.UsedCount / @coupon.UsageLimit</strong></span>
                                 <div class="progress mt-2" style="height: 20px;">
-                                    <div class="progress-bar" role="progressbar" 
-                                         style="width: @((coupon.UsedCount * 100.0 / coupon.UsageLimit.Value))%">
-                                        @((coupon.UsedCount * 100.0 / coupon.UsageLimit.Value).ToString("F0"))%
+                                    <div class="progress-bar" role="progressbar"
+                                         style="width: @(usagePctCss)%">
+                                        @usagePct.ToString("F0")%
                                     </div>
                                 </div>
                             }
@@ -117,7 +137,7 @@
                             @if (coupon.UsageLimitPerUser.HasValue)
                             {
                                 <br />
-                                <span>Mỗi user: <strong>@coupon.UsageLimitPerUser</strong> lượt</span>
+                                <span>Mỗi khách: <strong>@coupon.UsageLimitPerUser</strong> lượt</span>
                             }
                         </div>
                         <div class="col-md-6">
@@ -128,10 +148,16 @@
                                     <i class="fas fa-check-circle me-1"></i>Đang hoạt động
                                 </span>
                             }
-                            else if (coupon.EndDate < now)
+                            else if (isExpired)
                             {
                                 <span class="badge bg-secondary fs-6">
                                     <i class="fas fa-clock me-1"></i>Hết hạn
+                                </span>
+                            }
+                            else if (isOutOfLimit)
+                            {
+                                <span class="badge bg-secondary fs-6">
+                                    <i class="fas fa-ban me-1"></i>Hết lượt
                                 </span>
                             }
                             else if (!coupon.IsActive)
@@ -182,7 +208,7 @@
                                 <thead>
                                     <tr>
                                         <th>Ngày sử dụng</th>
-                                        <th>User</th>
+                                        <th>Khách hàng</th>
                                         <th>Đơn hàng</th>
                                         <th>Số tiền giảm</th>
                                     </tr>
@@ -192,10 +218,10 @@
                                     {
                                         <tr>
                                             <td>@usage.UsedDate.ToString("dd/MM/yyyy HH:mm")</td>
-                                            <td>@usage.User.Username</td>
+                                            <td>@(usage.User?.Username ?? "-")</td>
                                             <td>
                                                 <a href="@Url.Action("Details", "AdminOrder", new { id = usage.OrderId })" target="_blank">
-                                                    #@usage.OrderId
+                                                    #@FashionStore.Utilities.OrderCodeHelper.FormatOrderCode((int)usage.OrderId)
                                                 </a>
                                             </td>
                                             <td class="text-success">@usage.DiscountAmount.ToString("N0") đ</td>

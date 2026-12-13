@@ -1,53 +1,90 @@
 @model FashionStore.Models.Entities.Collection
 @{
-    var imageOptions = ViewBag.ImageOptions as System.Collections.Generic.IEnumerable<string> ?? Enumerable.Empty<string>();
-    var products = ViewBag.Products as System.Collections.Generic.IEnumerable<FashionStore.Models.Entities.Product> ?? Enumerable.Empty<FashionStore.Models.Entities.Product>();
+    var imageOptions = (ViewBag.ImageOptions as System.Collections.Generic.IEnumerable<string> ?? Enumerable.Empty<string>()).ToList();
+    if (!string.IsNullOrWhiteSpace(Model?.ImageUrl) && !imageOptions.Contains(Model.ImageUrl))
+    {
+        imageOptions.Insert(0, Model.ImageUrl);
+    }
+    var products = (ViewBag.Products as System.Collections.Generic.IEnumerable<FashionStore.Models.Entities.Product> ?? Enumerable.Empty<FashionStore.Models.Entities.Product>()).ToList();
     var selectedIds = ViewBag.SelectedProductIds as System.Collections.Generic.List<int> ?? new System.Collections.Generic.List<int>();
 }
 
 <div class="row g-3">
     <div class="col-md-6">
         @Html.LabelFor(m => m.Name, new { @class = "form-label" })
-        @Html.TextBoxFor(m => m.Name, new { @class = "form-control", required = "required" })
+        @Html.TextBoxFor(m => m.Name, new { @class = "form-control", required = "required", placeholder = "VD: Bộ sưu tập Thu Đông" })
         @Html.ValidationMessageFor(m => m.Name, "", new { @class = "text-danger" })
     </div>
     <div class="col-md-3">
         @Html.LabelFor(m => m.Slug, new { @class = "form-label" })
         @Html.TextBoxFor(m => m.Slug, new { @class = "form-control", placeholder = "Tự tạo nếu để trống" })
+        @Html.ValidationMessageFor(m => m.Slug, "", new { @class = "text-danger" })
     </div>
     <div class="col-md-3">
         @Html.LabelFor(m => m.DisplayOrder, new { @class = "form-label" })
-        @Html.TextBoxFor(m => m.DisplayOrder, new { @class = "form-control", type = "number" })
+        @Html.TextBoxFor(m => m.DisplayOrder, new { @class = "form-control", type = "number", Value = (Model != null ? Model.DisplayOrder : 0) })
+        @Html.ValidationMessageFor(m => m.DisplayOrder, "", new { @class = "text-danger" })
     </div>
     <div class="col-12">
         @Html.LabelFor(m => m.Description, new { @class = "form-label" })
-        @Html.TextAreaFor(m => m.Description, new { @class = "form-control", rows = 3 })
+        @Html.TextAreaFor(m => m.Description, new { @class = "form-control", rows = 3, placeholder = "Mô tả ngắn cho bộ sưu tập..." })
+        @Html.ValidationMessageFor(m => m.Description, "", new { @class = "text-danger" })
     </div>
     <div class="col-md-6">
         @Html.LabelFor(m => m.ImageUrl, new { @class = "form-label" })
-        @Html.DropDownListFor(m => m.ImageUrl, new SelectList(imageOptions, Model?.ImageUrl), "-- Chọn ảnh bìa --", new { @class = "form-select" })
+        @Html.DropDownListFor(m => m.ImageUrl, new SelectList(imageOptions, Model?.ImageUrl), "-- Chọn ảnh bìa --", new { @class = "form-select", id = "collectionImageSelect" })
+        @Html.ValidationMessageFor(m => m.ImageUrl, "", new { @class = "text-danger" })
+        <div class="mt-2" id="collectionImagePreviewWrap" style="display:@(string.IsNullOrWhiteSpace(Model?.ImageUrl) ? "none" : "block");">
+            <img id="collectionImagePreview" src="@(Model?.ImageUrl)" alt="Ảnh bìa bộ sưu tập" style="max-width: 140px; max-height: 100px; object-fit: cover; border-radius: 6px; border: 1px solid #e0e6ed;" onerror="this.onerror=null;this.src='/Image/default-product.jpg';" />
+        </div>
     </div>
     <div class="col-md-6 d-flex align-items-end">
         <div class="form-check form-switch mb-2">
-            @Html.CheckBoxFor(m => m.IsActive, new { @class = "form-check-input" })
-            @Html.LabelFor(m => m.IsActive, new { @class = "form-check-label" })
+            @Html.CheckBoxFor(m => m.IsActive, new { @class = "form-check-input", id = "IsActive" })
+            @Html.LabelFor(m => m.IsActive, new { @class = "form-check-label", @for = "IsActive" })
         </div>
     </div>
     <div class="col-12">
         <label class="form-label fw-semibold">Chọn sản phẩm thuộc bộ sưu tập</label>
         <div class="border rounded p-3 bg-light" style="max-height: 280px; overflow-y: auto;">
-            <div class="row g-2">
-                @foreach (var p in products)
-                {
-                    bool isChecked = selectedIds.Contains(p.Id);
-                    <div class="col-md-6">
-                        <div class="form-check">
-                            <input class="form-check-input" type="checkbox" name="productIds" value="@p.Id" id="colProd_@p.Id" @(isChecked ? "checked" : "") />
-                            <label class="form-check-label" for="colProd_@p.Id">@p.ProductName (@p.Price.ToString("N0") đ)</label>
+            @if (products.Any())
+            {
+                <div class="row g-2">
+                    @foreach (var p in products)
+                    {
+                        bool isChecked = selectedIds.Contains(p.Id);
+                        <div class="col-md-6">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="productIds" value="@p.Id" id="colProd_@p.Id" @(isChecked ? "checked" : "") />
+                                <label class="form-check-label" for="colProd_@p.Id">@p.ProductName (@p.Price.ToString("N0") đ)</label>
+                            </div>
                         </div>
-                    </div>
-                }
-            </div>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="text-muted small">Chưa có sản phẩm nào đang hoạt động.</div>
+            }
         </div>
     </div>
 </div>
+
+<script>
+    (function () {
+        const sel = document.getElementById('collectionImageSelect');
+        const wrap = document.getElementById('collectionImagePreviewWrap');
+        const img = document.getElementById('collectionImagePreview');
+        if (sel && wrap && img) {
+            sel.addEventListener('change', function () {
+                if (this.value) {
+                    img.src = this.value;
+                    wrap.style.display = 'block';
+                } else {
+                    img.src = '';
+                    wrap.style.display = 'none';
+                }
+            });
+        }
+    })();
+</script>

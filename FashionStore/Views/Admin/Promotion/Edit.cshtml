@@ -14,18 +14,11 @@
         </a>
     </div>
 
-    @if (TempData["ErrorMessage"] != null)
-    {
-        <div class="alert alert-danger alert-dismissible fade show" role="alert">
-            <i class="fas fa-exclamation-circle me-2"></i>@TempData["ErrorMessage"]
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        </div>
-    }
-
     @using (Html.BeginForm("Edit", "AdminPromotion", FormMethod.Post))
     {
         @Html.AntiForgeryToken()
         @Html.HiddenFor(m => m.Id)
+        @Html.ValidationSummary(true, "", new { @class = "alert alert-danger" })
 
         <div class="row">
             <div class="col-md-8">
@@ -60,15 +53,17 @@
                     <div class="col-md-6">
                         <div class="mb-3">
                             @Html.LabelFor(m => m.DiscountPercentage, new { @class = "form-label" })
-                            @Html.TextBoxFor(m => m.DiscountPercentage, new { @class = "form-control", type = "number", min = "0", max = "100", step = "0.01" })
+                            @Html.TextBoxFor(m => m.DiscountPercentage, new { @class = "form-control", type = "number", min = "0", max = "100", step = "0.01", Value = (Model.DiscountPercentage.HasValue ? Model.DiscountPercentage.Value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) : "") })
                             @Html.ValidationMessageFor(m => m.DiscountPercentage, "", new { @class = "text-danger" })
+                            <small class="text-muted">Nhập từ 0 đến 100</small>
                         </div>
                     </div>
                     <div class="col-md-6">
                         <div class="mb-3">
                             @Html.LabelFor(m => m.DiscountAmount, new { @class = "form-label" })
-                            @Html.TextBoxFor(m => m.DiscountAmount, new { @class = "form-control", type = "number", min = "0", step = "1000" })
+                            @Html.TextBoxFor(m => m.DiscountAmount, new { @class = "form-control", type = "number", min = "0", step = "1", Value = (Model.DiscountAmount.HasValue ? Model.DiscountAmount.Value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) : "") })
                             @Html.ValidationMessageFor(m => m.DiscountAmount, "", new { @class = "text-danger" })
+                            <small class="text-muted">Nhập số tiền (VNĐ)</small>
                         </div>
                     </div>
                 </div>
@@ -77,15 +72,17 @@
                     <div class="col-md-6">
                         <div class="mb-3">
                             @Html.LabelFor(m => m.MinimumOrderAmount, new { @class = "form-label" })
-                            @Html.TextBoxFor(m => m.MinimumOrderAmount, new { @class = "form-control", type = "number", min = "0", step = "1000" })
+                            @Html.TextBoxFor(m => m.MinimumOrderAmount, new { @class = "form-control", type = "number", min = "0", step = "1", Value = (Model.MinimumOrderAmount.HasValue ? Model.MinimumOrderAmount.Value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) : "") })
                             @Html.ValidationMessageFor(m => m.MinimumOrderAmount, "", new { @class = "text-danger" })
+                            <small class="text-muted">Đơn hàng tối thiểu để áp dụng (VNĐ)</small>
                         </div>
                     </div>
                     <div class="col-md-6">
                         <div class="mb-3">
                             @Html.LabelFor(m => m.MaximumDiscountAmount, new { @class = "form-label" })
-                            @Html.TextBoxFor(m => m.MaximumDiscountAmount, new { @class = "form-control", type = "number", min = "0", step = "1000" })
+                            @Html.TextBoxFor(m => m.MaximumDiscountAmount, new { @class = "form-control", type = "number", min = "0", step = "1", Value = (Model.MaximumDiscountAmount.HasValue ? Model.MaximumDiscountAmount.Value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) : "") })
                             @Html.ValidationMessageFor(m => m.MaximumDiscountAmount, "", new { @class = "text-danger" })
+                            <small class="text-muted">Giảm tối đa (VNĐ)</small>
                         </div>
                     </div>
                 </div>
@@ -140,34 +137,35 @@
     }
 </div>
 
+@section scripts {
 <script>
     document.addEventListener('DOMContentLoaded', function() {
         const promotionType = document.getElementById('PromotionType');
         const discountPercentage = document.getElementById('DiscountPercentage');
         const discountAmount = document.getElementById('DiscountAmount');
-        const percentageField = discountPercentage?.closest('.mb-3');
-        const amountField = discountAmount?.closest('.mb-3');
+        const percentageCol = discountPercentage ? discountPercentage.closest('.col-md-6') : null;
+        const amountCol = discountAmount ? discountAmount.closest('.col-md-6') : null;
 
         function toggleDiscountFields() {
-            if (!promotionType || !percentageField || !amountField) return;
+            if (!promotionType || !percentageCol || !amountCol) return;
 
             const type = promotionType.value;
             if (type === 'Percentage') {
-                percentageField.style.display = 'block';
-                amountField.style.display = 'none';
+                percentageCol.style.display = '';
+                amountCol.style.display = 'none';
                 if (discountAmount) discountAmount.value = '';
             } else if (type === 'FixedAmount') {
-                percentageField.style.display = 'none';
-                amountField.style.display = 'block';
+                percentageCol.style.display = 'none';
+                amountCol.style.display = '';
                 if (discountPercentage) discountPercentage.value = '';
             } else if (type === 'FreeShipping') {
-                percentageField.style.display = 'none';
-                amountField.style.display = 'none';
+                percentageCol.style.display = 'none';
+                amountCol.style.display = 'none';
                 if (discountPercentage) discountPercentage.value = '';
                 if (discountAmount) discountAmount.value = '';
             } else {
-                percentageField.style.display = 'block';
-                amountField.style.display = 'block';
+                percentageCol.style.display = '';
+                amountCol.style.display = '';
             }
         }
 
@@ -177,4 +175,5 @@
         }
     });
 </script>
+}
 

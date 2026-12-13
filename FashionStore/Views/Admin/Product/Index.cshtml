@@ -37,7 +37,7 @@
                             <td>
                                 @if (!string.IsNullOrEmpty(product.ImageUrl))
                                 {
-                                    <img src="@product.ImageUrl" alt="@product.ProductName" style="width: 50px; height: 50px; object-fit: cover; border-radius: 4px;" />
+                                    <img src="@product.ImageUrl" alt="@product.ProductName" style="width: 50px; height: 50px; object-fit: cover; border-radius: 4px;" onerror="this.onerror=null;this.src='/Image/default-product.jpg';" />
                                 }
                                 else
                                 {
@@ -50,10 +50,10 @@
                                 <strong>@product.ProductName</strong>
                                 @if (product.Featured)
                                 {
-                                    <span class="badge badge-warning ms-2">Nổi bật</span>
+                                    <span class="badge bg-warning ms-2">Nổi bật</span>
                                 }
                             </td>
-                            <td>@(product.Category?.CategoryName ?? "N/A")</td>
+                            <td>@(product.Category?.CategoryName ?? "-")</td>
                             <td>
                                 @if (product.DiscountPrice > 0 && product.DiscountPrice < product.Price)
                                 {
@@ -69,21 +69,21 @@
                             <td>
                                 @if (product.Stock > 0)
                                 {
-                                    <span class="badge badge-success">@product.Stock</span>
+                                    <span class="badge bg-success">@product.Stock</span>
                                 }
                                 else
                                 {
-                                    <span class="badge badge-danger">Hết hàng</span>
+                                    <span class="badge bg-danger">Hết hàng</span>
                                 }
                             </td>
                             <td>
                                 @if (product.IsActive)
                                 {
-                                    <span class="badge badge-success">Kích hoạt</span>
+                                    <span class="badge bg-success">Kích hoạt</span>
                                 }
                                 else
                                 {
-                                    <span class="badge badge-secondary">Tắt</span>
+                                    <span class="badge bg-secondary">Đã ẩn</span>
                                 }
                             </td>
                             <td>

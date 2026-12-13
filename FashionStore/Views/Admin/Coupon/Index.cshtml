@@ -107,9 +107,8 @@
 
     @if (ViewBag.Coupons != null && ((System.Collections.Generic.IEnumerable<dynamic>)ViewBag.Coupons).Any())
     {
-        <div class="scroll-x">
-            <div class="table-wrapper coupon-table ">
-                <table class="table align-middle mb-0">
+        <div class="table-wrapper coupon-table">
+            <table class="table align-middle mb-0">
                     <thead>
                         <tr>
                             <th>ID</th>
@@ -126,8 +125,10 @@
                         @foreach (var coupon in ViewBag.Coupons)
                         {
                             var now = DateTime.Now;
-                            bool isActive = coupon.IsActive && coupon.StartDate <= now && coupon.EndDate >= now;
+                            bool isOutOfLimit = coupon.UsageLimit != null && coupon.UsedCount >= coupon.UsageLimit;
                             bool isExpired = coupon.EndDate < now;
+                            bool isActive = coupon.IsActive && !isExpired && !isOutOfLimit && coupon.StartDate <= now;
+                            string discountTypeLabel = coupon.DiscountType == "Percentage" ? "Giảm theo %" : (coupon.DiscountType == "FixedAmount" ? "Giảm cố định" : coupon.DiscountType);
 
                             <tr>
                                 <td><strong>#@coupon.Id</strong></td>
@@ -140,17 +141,25 @@
                                     </button>
                                 </td>
 
-                                <td><span class="badge bg-info">@coupon.DiscountType</span></td>
+                                <td><span class="badge bg-info">@discountTypeLabel</span></td>
 
                                 <td>
                                     <div class="d-flex flex-column small" style="min-width:140px;">
-                                        @if (coupon.DiscountPercentage != null)
+                                        @if (coupon.DiscountType == "Percentage" && coupon.DiscountPercentage != null)
                                         {
-                                            <span class="text-success">@coupon.DiscountPercentage%</span>
+                                            <span class="text-success fw-semibold">@(((decimal)coupon.DiscountPercentage).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))%</span>
                                         }
                                         else if (coupon.DiscountAmount != null)
                                         {
-                                            <span class="text-success">@coupon.DiscountAmount.ToString("N0") đ</span>
+                                            <span class="text-success fw-semibold">@coupon.DiscountAmount.ToString("N0") đ</span>
+                                        }
+                                        else if (coupon.DiscountPercentage != null)
+                                        {
+                                            <span class="text-success fw-semibold">@(((decimal)coupon.DiscountPercentage).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))%</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted">-</span>
                                         }
 
                                         @if (coupon.MinimumOrderAmount != null)
@@ -169,6 +178,10 @@
                                     {
                                         <span class="badge bg-secondary">Hết hạn</span>
                                     }
+                                    else if (isOutOfLimit)
+                                    {
+                                        <span class="badge bg-secondary">Hết lượt</span>
+                                    }
                                     else if (!coupon.IsActive)
                                     {
                                         <span class="badge bg-warning">Tạm dừng</span>
@@ -180,16 +193,16 @@
                                 </td>
 
                                 <td class="text-nowrap">
-                                    <div class="btn-group btn-group-sm">
-                                        <a href="@Url.Action("Details", new { id = coupon.Id })" class="btn btn-info">
+                                    <div class="action-buttons">
+                                        <a href="@Url.Action("Details", new { id = coupon.Id })" class="btn btn-sm btn-info" title="Xem chi tiết" aria-label="Xem chi tiết">
                                             <i class="fas fa-eye"></i>
                                         </a>
-                                        <a href="@Url.Action("Edit", new { id = coupon.Id })" class="btn btn-warning">
+                                        <a href="@Url.Action("Edit", new { id = coupon.Id })" class="btn btn-sm btn-warning" title="Sửa" aria-label="Sửa">
                                             <i class="fas fa-edit"></i>
                                         </a>
                                         <form method="post" action="@Url.Action("Delete", new { id = coupon.Id })" class="d-inline">
                                             @Html.AntiForgeryToken()
-                                            <button type="submit" class="btn btn-danger"
+                                            <button type="submit" class="btn btn-sm btn-danger" title="Xóa" aria-label="Xóa"
                                                     onclick="return confirm('Bạn có chắc muốn xóa mã giảm giá này?');">
                                                 <i class="fas fa-trash"></i>
                                             </button>
@@ -224,7 +237,7 @@
                                             <div class="mt-1 text-muted">
                                                 @if (coupon.UsageLimit != null)
                                                 {
-                                                    <div>@coupon.UsedCount / @coupon.UsageLimit</div>
+                                                    <div>@coupon.UsedCount / @coupon.UsageLimit lượt</div>
                                                 }
                                                 else
                                                 {
@@ -232,7 +245,7 @@
                                                 }
                                                 @if (coupon.UsageLimitPerUser != null)
                                                 {
-                                                    <div>@coupon.UsageLimitPerUser / user</div>
+                                                    <div>@coupon.UsageLimitPerUser lượt / người dùng</div>
                                                 }
                                             </div>
                                         </div>
@@ -242,7 +255,6 @@
                         }
                     </tbody>
                 </table>
-            </div>
         </div>
 
         @* Pagination *@
@@ -262,8 +274,13 @@
     }
     else
     {
-        <div class="text-center py-5">
-            <p class="text-muted">Chưa có mã giảm giá nào.</p>
+        <div class="empty-state">
+            <i class="fas fa-ticket-alt"></i>
+            <h4>Chưa có mã giảm giá nào</h4>
+            <p>Hãy tạo mã giảm giá đầu tiên để thu hút khách hàng.</p>
+            <a href="@Url.Action("Create", "AdminCoupon")" class="btn btn-primary mt-2">
+                <i class="fas fa-plus me-1"></i>Thêm mã giảm giá mới
+            </a>
         </div>
     }
 </div>

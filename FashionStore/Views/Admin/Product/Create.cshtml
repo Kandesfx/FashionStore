@@ -85,7 +85,7 @@
                                 <td><input type="number" step="0.01" min="0" name="Variants[0].Price" class="form-control form-control-sm" placeholder="Giá biến thể" /></td>
                                 <td><input type="number" min="0" name="Variants[0].Stock" class="form-control form-control-sm" placeholder="Tồn" value="0" /></td>
                                 <td>
-                                    <button type="button" class="btn btn-sm btn-danger" onclick="removeVariantRow(this)"><i class="fas fa-trash"></i></button>
+                                    <button type="button" class="btn btn-sm btn-danger" onclick="removeVariantRow(this)" title="Xóa biến thể" aria-label="Xóa biến thể"><i class="fas fa-trash"></i></button>
                                 </td>
                             </tr>
                         </tbody>
@@ -103,7 +103,7 @@
                 <div class="mb-3">
                     @Html.LabelFor(m => m.Price, new { @class = "form-label" })
                     <div class="input-group">
-                        @Html.TextBoxFor(m => m.Price, new { @class = "form-control", type = "number", step = "0.01", placeholder = "0" })
+                        @Html.TextBoxFor(m => m.Price, new { @class = "form-control", type = "number", step = "0.01", min = "0", placeholder = "0", Value = (Model != null && Model.Price > 0 ? Model.Price.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) : "") })
                         <span class="input-group-text">đ</span>
                     </div>
                     @Html.ValidationMessageFor(m => m.Price, "", new { @class = "text-danger" })
@@ -113,7 +113,7 @@
                 <div class="mb-3">
                     @Html.LabelFor(m => m.DiscountPrice, new { @class = "form-label" })
                     <div class="input-group">
-                        @Html.TextBoxFor(m => m.DiscountPrice, new { @class = "form-control", type = "number", step = "0.01", placeholder = "0 (tùy chọn)" })
+                        @Html.TextBoxFor(m => m.DiscountPrice, new { @class = "form-control", type = "number", step = "0.01", min = "0", placeholder = "0 (tùy chọn)", Value = (Model != null && Model.DiscountPrice.HasValue ? Model.DiscountPrice.Value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) : "") })
                         <span class="input-group-text">đ</span>
                     </div>
                     @Html.ValidationMessageFor(m => m.DiscountPrice, "", new { @class = "text-danger" })
@@ -166,13 +166,13 @@
             <div class="col-md-2">
                 <div class="mb-3">
                     @Html.LabelFor(m => m.CostPrice, new { @class = "form-label" })
-                    @Html.TextBoxFor(m => m.CostPrice, new { @class = "form-control", type = "number", step = "1000", min = "0", placeholder = "Giá vốn" })
+                    @Html.TextBoxFor(m => m.CostPrice, new { @class = "form-control", type = "number", step = "0.01", min = "0", placeholder = "Giá vốn", Value = (Model != null && Model.CostPrice.HasValue ? Model.CostPrice.Value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) : "") })
                 </div>
             </div>
             <div class="col-md-2">
                 <div class="mb-3">
                     @Html.LabelFor(m => m.Stock, new { @class = "form-label" })
-                    @Html.TextBoxFor(m => m.Stock, new { @class = "form-control", type = "number", placeholder = "0" })
+                    @Html.TextBoxFor(m => m.Stock, new { @class = "form-control", type = "number", min = "0", placeholder = "0" })
                     @Html.ValidationMessageFor(m => m.Stock, "", new { @class = "text-danger" })
                 </div>
             </div>
@@ -193,7 +193,7 @@
                         <input type="file" name="imageFile" id="ImageFileInput" class="form-control form-control-sm" accept=".jpg,.jpeg,.png,.gif,.webp" />
                     </div>
                     <div class="mt-2" id="imagePreviewContainer" style="display:@(string.IsNullOrEmpty(Model.ImageUrl) ? "none" : "block")">
-                        <img id="imagePreview" src="@Model.ImageUrl" alt="Preview" style="max-width: 200px; border-radius: 4px;" />
+                        <img id="imagePreview" src="@Model.ImageUrl" alt="Preview" style="max-width: 200px; border-radius: 4px;" onerror="this.onerror=null;this.src='/Image/default-product.jpg';" />
                     </div>
                     <div class="mt-3">
                         <label for="Detail1Select" class="form-label">Chi tiết hình ảnh 1</label>
@@ -205,7 +205,7 @@
                         <small class="text-muted d-block mt-1">Chọn file sẵn có hoặc tải ảnh chi tiết 1 lên Server:</small>
                         <input type="file" name="detail1File" id="Detail1FileInput" class="form-control form-control-sm mt-1" accept=".jpg,.jpeg,.png,.gif,.webp" />
                         <div class="mt-2" id="detail1PreviewContainer" style="display:@(string.IsNullOrEmpty(Model.Detail1) ? "none" : "block")">
-                            <img id="detail1Preview" src="@Model.Detail1" alt="Preview detail 1" style="max-width: 200px; border-radius: 4px;" />
+                            <img id="detail1Preview" src="@Model.Detail1" alt="Preview detail 1" style="max-width: 200px; border-radius: 4px;" onerror="this.onerror=null;this.src='/Image/default-product.jpg';" />
                         </div>
                     </div>
                     <div class="mt-3">
@@ -218,7 +218,7 @@
                         <small class="text-muted d-block mt-1">Chọn file sẵn có hoặc tải ảnh chi tiết 2 lên Server:</small>
                         <input type="file" name="detail2File" id="Detail2FileInput" class="form-control form-control-sm mt-1" accept=".jpg,.jpeg,.png,.gif,.webp" />
                         <div class="mt-2" id="detail2PreviewContainer" style="display:@(string.IsNullOrEmpty(Model.Detail2) ? "none" : "block")">
-                            <img id="detail2Preview" src="@Model.Detail2" alt="Preview detail 2" style="max-width: 200px; border-radius: 4px;" />
+                            <img id="detail2Preview" src="@Model.Detail2" alt="Preview detail 2" style="max-width: 200px; border-radius: 4px;" onerror="this.onerror=null;this.src='/Image/default-product.jpg';" />
                         </div>
                     </div>
                     @Html.Partial("~/Views/Admin/Product/_GalleryImagesSection.cshtml", Model)
@@ -235,7 +235,7 @@
             </div>
             <div class="col-md-6">
                 <div class="form-check form-switch mb-3">
-                    @Html.CheckBoxFor(m => m.IsActive, new { @class = "form-check-input", @id = "IsActive", @checked = "checked" })
+                    @Html.CheckBoxFor(m => m.IsActive, new { @class = "form-check-input", @id = "IsActive" })
                     @Html.LabelFor(m => m.IsActive, new { @class = "form-check-label", @for = "IsActive" })
                 </div>
             </div>
@@ -250,10 +250,12 @@
             </a>
         </div>
     }
+</div>
 
+@section scripts {
 <script>
-    const sizeOptionsHtml = `<option value="">-- Size --</option>@foreach (var s in sizes) { <text><option value="@s.Id">@s.SizeCode (@s.SizeGroup)</option></text> }`;
-    const colorOptionsHtml = `<option value="">-- Màu --</option>@foreach (var c in colors) { <text><option value="@c.Id">@c.ColorName</option></text> }`;
+    const sizeOptionsHtml = @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject("<option value=\"\">-- Size --</option>" + string.Join("", sizes.Select(s => $"<option value=\"{s.Id}\">{System.Web.HttpUtility.HtmlEncode(s.SizeCode)} ({System.Web.HttpUtility.HtmlEncode(s.SizeGroup)})</option>"))));
+    const colorOptionsHtml = @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject("<option value=\"\">-- Màu --</option>" + string.Join("", colors.Select(c => $"<option value=\"{c.Id}\">{System.Web.HttpUtility.HtmlEncode(c.ColorName)}</option>"))));
 
     function addVariantRow() {
         const table = document.querySelector('#variantTable tbody');
@@ -265,7 +267,7 @@
             <td><input type="text" name="Variants[${index}].SKU" class="form-control form-control-sm" placeholder="SKU" /></td>
             <td><input type="number" step="0.01" min="0" name="Variants[${index}].Price" class="form-control form-control-sm" placeholder="Giá biến thể" /></td>
             <td><input type="number" min="0" name="Variants[${index}].Stock" class="form-control form-control-sm" placeholder="Tồn" value="0" /></td>
-            <td><button type="button" class="btn btn-sm btn-danger" onclick="removeVariantRow(this)"><i class="fas fa-trash"></i></button></td>
+            <td><button type="button" class="btn btn-sm btn-danger" onclick="removeVariantRow(this)" title="Xóa biến thể" aria-label="Xóa biến thể"><i class="fas fa-trash"></i></button></td>
         `;
         table.appendChild(row);
     }
@@ -323,9 +325,5 @@
     bindImagePreview('Detail1Select', 'Detail1FileInput', 'detail1PreviewContainer', 'detail1Preview');
     bindImagePreview('Detail2Select', 'Detail2FileInput', 'detail2PreviewContainer', 'detail2Preview');
 </script>
-</div>
-
-@section scripts {
-    @Scripts.Render("~/bundles/jqueryval")
 }
 

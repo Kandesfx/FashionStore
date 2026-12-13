@@ -13,7 +13,7 @@
             </h5>
             @if (!string.IsNullOrEmpty(Model.ImageUrl))
             {
-                <img src="@Model.ImageUrl" alt="@Model.ProductName" class="img-fluid rounded" style="max-height: 400px; object-fit: cover;" />
+                <img src="@Model.ImageUrl" alt="@Model.ProductName" class="img-fluid rounded" style="max-height: 400px; object-fit: cover;" onerror="this.onerror=null;this.src='/Image/default-product.jpg';" />
             }
             else
             {
@@ -50,7 +50,7 @@
                     <div class="col-md-6">
                         <strong>Danh mục:</strong>
                         <p class="mb-0">
-                            <span class="badge badge-info">@(Model.Category?.CategoryName ?? "N/A")</span>
+                            <span class="badge bg-info">@(Model.Category?.CategoryName ?? "-")</span>
                         </p>
                     </div>
                 </div>
@@ -88,11 +88,11 @@
                         <p class="mb-0">
                             @if (Model.Stock > 0)
                             {
-                                <span class="badge badge-success">@Model.Stock sản phẩm</span>
+                                <span class="badge bg-success">@Model.Stock sản phẩm</span>
                             }
                             else
                             {
-                                <span class="badge badge-danger">Hết hàng</span>
+                                <span class="badge bg-danger">Hết hàng</span>
                             }
                         </p>
                     </div>
@@ -101,11 +101,11 @@
                         <p class="mb-0">
                             @if (Model.IsActive)
                             {
-                                <span class="badge badge-success">Kích hoạt</span>
+                                <span class="badge bg-success">Kích hoạt</span>
                             }
                             else
                             {
-                                <span class="badge badge-secondary">Tắt</span>
+                                <span class="badge bg-secondary">Đã ẩn</span>
                             }
                         </p>
                     </div>
@@ -117,13 +117,13 @@
                         <p class="mb-0">
                             @if (Model.Featured)
                             {
-                                <span class="badge badge-warning">
+                                <span class="badge bg-warning">
                                     <i class="fas fa-star me-1"></i>Có
                                 </span>
                             }
                             else
                             {
-                                <span class="badge badge-secondary">Không</span>
+                                <span class="badge bg-secondary">Không</span>
                             }
                         </p>
                     </div>

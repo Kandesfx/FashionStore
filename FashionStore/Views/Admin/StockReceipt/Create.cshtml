@@ -17,11 +17,11 @@
 
         <div class="row mb-3">
             <div class="col-md-4">
-                <label class="form-label">Mã phiếu nhập</label>
+                <label class="form-label">Mã phiếu nhập <span class="text-danger">*</span></label>
                 <input type="text" name="receiptCode" class="form-control" value="@ViewBag.SuggestedCode" required />
             </div>
             <div class="col-md-5">
-                <label class="form-label">Nhà cung cấp</label>
+                <label class="form-label">Nhà cung cấp <span class="text-danger">*</span></label>
                 <select name="supplierId" class="form-select" required>
                     <option value="">-- Chọn nhà cung cấp --</option>
                     @foreach (var s in suppliers)
@@ -69,7 +69,7 @@
                                     <option value="">-- Chọn SP --</option>
                                     @foreach (var p in products)
                                     {
-                                        <option value="@p.Id">@p.ProductName (@p.SKU)</option>
+                                        <option value="@p.Id">@p.ProductName@(!string.IsNullOrWhiteSpace(p.SKU) ? $" ({p.SKU})" : "")</option>
                                     }
                                 </select>
                             </td>
@@ -78,9 +78,9 @@
                                     <option value="">(Theo SP chung)</option>
                                 </select>
                             </td>
-                            <td><input type="number" name="quantities" class="form-control form-control-sm" min="1" value="10" required /></td>
-                            <td><input type="number" name="unitCosts" class="form-control form-control-sm" min="0" step="1000" value="100000" required /></td>
-                            <td><button type="button" class="btn btn-sm btn-danger" onclick="removeReceiptRow(this)"><i class="fas fa-trash"></i></button></td>
+                            <td><input type="number" name="quantities" class="form-control form-control-sm" min="1" value="1" required /></td>
+                            <td><input type="number" name="unitCosts" class="form-control form-control-sm" min="0" step="1" value="0" required /></td>
+                            <td><button type="button" class="btn btn-sm btn-danger" onclick="removeReceiptRow(this)" title="Xóa dòng" aria-label="Xóa dòng"><i class="fas fa-trash"></i></button></td>
                         </tr>
                     </tbody>
                 </table>
@@ -116,6 +116,10 @@
             var newRow = firstRow.cloneNode(true);
             newRow.querySelector('.product-select').value = '';
             newRow.querySelector('.variant-select').innerHTML = '<option value="">(Theo SP chung)</option>';
+            var qtyInput = newRow.querySelector('input[name="quantities"]');
+            if (qtyInput) qtyInput.value = '1';
+            var costInput = newRow.querySelector('input[name="unitCosts"]');
+            if (costInput) costInput.value = '0';
             tbody.appendChild(newRow);
         }
 

@@ -33,10 +33,12 @@
             <div class="col-md-6">
                 @Html.LabelFor(m => m.Slug, new { @class = "form-label" })
                 @Html.TextBoxFor(m => m.Slug, new { @class = "form-control", placeholder = "VD: ao-so-mi" })
+                @Html.ValidationMessageFor(m => m.Slug, "", new { @class = "text-danger" })
             </div>
             <div class="col-md-3">
                 @Html.LabelFor(m => m.DisplayOrder, new { @class = "form-label" })
-                @Html.TextBoxFor(m => m.DisplayOrder, new { @class = "form-control", type = "number" })
+                @Html.TextBoxFor(m => m.DisplayOrder, new { @class = "form-control", type = "number", Value = (Model != null ? Model.DisplayOrder : 0) })
+                @Html.ValidationMessageFor(m => m.DisplayOrder, "", new { @class = "text-danger" })
             </div>
             <div class="col-md-3 d-flex align-items-end">
                 <div class="form-check form-switch mb-2">
@@ -49,6 +51,7 @@
         <div class="mb-3">
             @Html.LabelFor(m => m.Description, new { @class = "form-label" })
             @Html.TextAreaFor(m => m.Description, new { @class = "form-control", rows = 3 })
+            @Html.ValidationMessageFor(m => m.Description, "", new { @class = "text-danger" })
         </div>
 
         <button type="submit" class="btn btn-primary"><i class="fas fa-save me-1"></i>Tạo mới</button>
