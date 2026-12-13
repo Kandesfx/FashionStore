@@ -634,8 +634,23 @@
 
         <!-- Page Header -->
         <div class="page-header">
-            <h1 class="page-title">Khám Phá Sản Phẩm</h1>
-            <p class="page-subtitle">Tìm kiếm những sản phẩm thời trang yêu thích của bạn</p>
+            @if (!string.IsNullOrWhiteSpace(ViewBag.SearchTerm as string))
+            {
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                    <div>
+                        <h1 class="page-title">Kết Quả Tìm Kiếm: "@ViewBag.SearchTerm"</h1>
+                        <p class="page-subtitle">Tìm thấy <strong>@(ViewBag.TotalCount ?? 0)</strong> sản phẩm phù hợp</p>
+                    </div>
+                    <a href="@Url.Action("Index", "Product")" class="btn btn-outline-secondary btn-sm">
+                        <i class="fas fa-times me-1"></i>Xóa từ khóa
+                    </a>
+                </div>
+            }
+            else
+            {
+                <h1 class="page-title">Khám Phá Sản Phẩm</h1>
+                <p class="page-subtitle">Tìm kiếm những sản phẩm thời trang yêu thích của bạn</p>
+            }
         </div>
 
         <div class="row">

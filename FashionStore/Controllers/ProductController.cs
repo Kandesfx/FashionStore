@@ -203,18 +203,11 @@ namespace FashionStore.Controllers
                 return RedirectToAction("Index");
             }
 
-            var products = _productService.SearchProducts(q).ToList();
-
-            int pageSize = 12;
-            int totalCount = products.Count;
-            var pagedProducts = products.Skip((page - 1) * pageSize).Take(pageSize).ToList();
-
-            ViewBag.SearchTerm = q;
-            ViewBag.Products = pagedProducts;
-            ViewBag.CurrentPage = page;
-            ViewBag.TotalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
-
-            return View();
+            return RedirectToAction("Index", new
+            {
+                q = q.Trim(),
+                page = page > 1 ? (int?)page : null
+            });
         }
     }
 }

@@ -76,6 +76,7 @@
             border-bottom: 1px solid var(--border-color);
             box-shadow: 0 2px 12px rgba(0,0,0,0.04);
             transition: all 0.25s ease;
+            z-index: 1040;
         }
 
         .navbar.scrolled {
@@ -546,26 +547,40 @@
         /* Live Search Dropdown */
         .live-search-dropdown {
             position: absolute;
-            top: calc(100% + 5px);
-            left: 0;
+            top: calc(100% + 8px);
             right: 0;
+            left: auto;
+            width: 390px;
+            max-width: calc(100vw - 24px);
             background: white;
             border: 1px solid var(--border-color);
-            border-radius: 10px;
-            box-shadow: 0 5px 20px rgba(0,0,0,0.15);
-            max-height: 500px;
+            border-radius: 12px;
+            box-shadow: 0 12px 32px rgba(0,0,0,0.16);
+            max-height: min(460px, calc(100vh - 100px));
             overflow-y: auto;
-            z-index: 1000;
+            overflow-x: hidden;
+            z-index: 1060;
+        }
+
+        #mobileLiveSearchDropdown {
+            left: 0;
+            right: 0;
+            width: 100%;
+            max-width: 100%;
+        }
+
+        #mobileNav.show {
+            overflow: visible;
         }
 
         .live-search-item {
-            padding: 15px;
+            padding: 12px 14px;
             border-bottom: 1px solid var(--border-color);
             cursor: pointer;
-            transition: all 0.2s ease;
+            transition: background-color 0.2s ease;
             display: flex;
             align-items: center;
-            gap: 15px;
+            gap: 12px;
         }
 
         .live-search-item:last-child {
@@ -577,39 +592,51 @@
         }
 
         .live-search-item img {
-            width: 60px;
-            height: 60px;
+            width: 56px;
+            height: 56px;
+            flex-shrink: 0;
             object-fit: cover;
-            border-radius: 5px;
+            border-radius: 6px;
+            border: 1px solid #f0eee9;
         }
 
         .live-search-item-info {
             flex: 1;
+            min-width: 0;
         }
 
         .live-search-item-name {
             font-weight: 500;
             color: var(--text-color);
-            margin-bottom: 5px;
+            margin-bottom: 4px;
             font-size: 14px;
+            line-height: 1.35;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            word-break: break-word;
         }
 
         .live-search-item-price {
             display: flex;
             align-items: center;
-            gap: 10px;
+            flex-wrap: wrap;
+            gap: 4px 8px;
         }
 
         .live-search-price-current {
             color: #dc3545;
             font-weight: 600;
-            font-size: 15px;
+            font-size: 14.5px;
+            white-space: nowrap;
         }
 
         .live-search-price-old {
             color: var(--text-light);
             text-decoration: line-through;
-            font-size: 13px;
+            font-size: 12.5px;
+            white-space: nowrap;
         }
 
         .live-search-price-discount {
@@ -619,6 +646,27 @@
             border-radius: 3px;
             font-size: 11px;
             font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .live-search-footer {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 10px 14px;
+            background: var(--bg-light);
+            border-top: 1px solid var(--border-color);
+            color: var(--primary-color);
+            font-size: 13px;
+            font-weight: 600;
+            text-decoration: none;
+            transition: color 0.2s ease, background-color 0.2s ease;
+        }
+
+        .live-search-footer:hover {
+            background: #efede8;
+            color: var(--accent-hover);
         }
 
         .live-search-empty {
@@ -825,8 +873,8 @@
 
                 <!-- Search Bar (Desktop) -->
                 <div class="search-bar d-none d-xl-flex position-relative">
-                    <form class="d-flex w-100" action="@Url.Action("Search", "Product")" method="get" id="searchForm">
-                        <input class="form-control search-input" type="search" name="q" id="searchInput" placeholder="Tìm sản phẩm..." aria-label="Search" autocomplete="off">
+                    <form class="d-flex w-100" action="@Url.Action("Index", "Product")" method="get" id="searchForm">
+                        <input class="form-control search-input" type="search" name="q" id="searchInput" value="@(ViewBag.SearchTerm ?? Request.QueryString["q"])" placeholder="Tìm sản phẩm..." aria-label="Search" autocomplete="off">
                         <button class="btn search-btn" type="submit" aria-label="Tìm kiếm">
                             <i class="fas fa-search"></i>
                         </button>
@@ -918,8 +966,8 @@
 
                             <!-- Mobile Search -->
                             <div class="p-3 position-relative">
-                                <form class="d-flex" action="@Url.Action("Search", "Product")" method="get" id="mobileSearchForm">
-                                    <input class="form-control me-2" type="search" name="q" id="mobileSearchInput" placeholder="Tìm kiếm..." aria-label="Search" autocomplete="off">
+                                <form class="d-flex" action="@Url.Action("Index", "Product")" method="get" id="mobileSearchForm">
+                                    <input class="form-control me-2" type="search" name="q" id="mobileSearchInput" value="@(ViewBag.SearchTerm ?? Request.QueryString["q"])" placeholder="Tìm kiếm..." aria-label="Search" autocomplete="off">
                                     <button class="btn btn-outline-dark" type="submit">
                                         <i class="fas fa-search"></i>
                                     </button>
@@ -1107,21 +1155,27 @@
                 return discount > 0 ? discount : null;
             }
 
-            function renderSearchResults(products, container) {
+            function escapeHtml(text) {
+                return (text || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+            }
+
+            function renderSearchResults(products, container, keyword) {
                 if (!container) return;
-                
+
                 if (!products || products.length === 0) {
                     container.innerHTML = '<div class="live-search-empty">Không tìm thấy sản phẩm nào</div>';
                     return;
                 }
 
-                    const baseUrl = '@Url.Action("Details", "Product")';
-                container.innerHTML = products.map(product => {
+                const baseUrl = '@Url.Action("Details", "Product")';
+                const catalogUrl = '@Url.Action("Index", "Product")';
+                const safeKeyword = escapeHtml(keyword);
+                const itemsHtml = products.map(product => {
                     const discount = product.hasDiscount ? calculateDiscount(product.price, product.discountPrice) : null;
                     const imageUrl = product.imageUrl || '/Image/default-product.jpg';
                     const finalPrice = product.finalPrice || product.price;
                     const productUrl = baseUrl.replace(/\/\d+$/, '') + '/' + product.id;
-                    const productName = (product.productName || '').replace(/'/g, "&#39;").replace(/"/g, "&quot;");
+                    const productName = escapeHtml(product.productName || '');
 
                     return `
                         <div class="live-search-item" onclick="window.location.href='${productUrl}'">
@@ -1137,6 +1191,12 @@
                         </div>
                     `;
                 }).join('');
+
+                const footerHtml = keyword
+                    ? `<a class="live-search-footer" href="${catalogUrl}?q=${encodeURIComponent(keyword)}">Xem tất cả kết quả cho &laquo;${safeKeyword}&raquo; <i class="fas fa-arrow-right"></i></a>`
+                    : '';
+
+                container.innerHTML = itemsHtml + footerHtml;
             }
 
             function performLiveSearch(keyword, isMobile = false) {
@@ -1152,7 +1212,6 @@
                 // Build API URL
                 const baseApiUrl = '@Url.Content("~/")';
                 const apiUrl = (baseApiUrl.endsWith('/') ? baseApiUrl : baseApiUrl + '/') + 'api/products/search/live?keyword=' + encodeURIComponent(keyword) + '&limit=5';
-                console.log('Searching for:', keyword, 'URL:', apiUrl);
 
                 fetch(apiUrl)
                     .then(response => {
@@ -1162,25 +1221,23 @@
                         return response.json();
                     })
                     .then(data => {
-                        console.log('Search results:', data);
                         if (data.success && data.data) {
                             if (isMobile) {
                                 if (mobileLiveSearchResults) {
-                                    renderSearchResults(data.data, mobileLiveSearchResults);
+                                    renderSearchResults(data.data, mobileLiveSearchResults, keyword);
                                 }
                                 if (mobileLiveSearchDropdown) {
                                     mobileLiveSearchDropdown.style.display = 'block';
                                 }
                             } else {
                                 if (liveSearchResults) {
-                                    renderSearchResults(data.data, liveSearchResults);
+                                    renderSearchResults(data.data, liveSearchResults, keyword);
                                 }
                                 if (liveSearchDropdown) {
                                     liveSearchDropdown.style.display = 'block';
                                 }
                             }
                         } else {
-                            console.warn('No data in response:', data);
                             if (isMobile && mobileLiveSearchDropdown) {
                                 mobileLiveSearchDropdown.style.display = 'none';
                             } else if (liveSearchDropdown) {
@@ -1198,6 +1255,25 @@
                     });
             }
 
+            const searchForm = document.getElementById('searchForm');
+            const mobileSearchForm = document.getElementById('mobileSearchForm');
+
+            function bindSearchSubmit(formEl, inputEl, dropdownEl) {
+                if (!formEl || !inputEl) return;
+                formEl.addEventListener('submit', function(e) {
+                    const trimmed = inputEl.value.trim();
+                    inputEl.value = trimmed;
+                    if (dropdownEl) dropdownEl.style.display = 'none';
+                    if (!trimmed) {
+                        e.preventDefault();
+                        window.location.href = '@Url.Action("Index", "Product")';
+                    }
+                });
+            }
+
+            bindSearchSubmit(searchForm, searchInput, liveSearchDropdown);
+            bindSearchSubmit(mobileSearchForm, mobileSearchInput, mobileLiveSearchDropdown);
+
             // Desktop search
             if (searchInput) {
                 searchInput.addEventListener('input', function(e) {
@@ -1212,6 +1288,12 @@
                 searchInput.addEventListener('focus', function(e) {
                     if (e.target.value.trim().length > 0) {
                         performLiveSearch(e.target.value.trim(), false);
+                    }
+                });
+
+                searchInput.addEventListener('keydown', function(e) {
+                    if (e.key === 'Escape' && liveSearchDropdown) {
+                        liveSearchDropdown.style.display = 'none';
                     }
                 });
 
@@ -1239,6 +1321,12 @@
                 mobileSearchInput.addEventListener('focus', function(e) {
                     if (e.target.value.trim().length > 0) {
                         performLiveSearch(e.target.value.trim(), true);
+                    }
+                });
+
+                mobileSearchInput.addEventListener('keydown', function(e) {
+                    if (e.key === 'Escape' && mobileLiveSearchDropdown) {
+                        mobileLiveSearchDropdown.style.display = 'none';
                     }
                 });
 
